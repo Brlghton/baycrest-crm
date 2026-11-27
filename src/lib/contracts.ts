@@ -10,9 +10,9 @@ export const DEFAULT_PRICE_PER_CONSULTATION = 1700;
 export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/cNi3cv6F4eUBbwY7yU48002";
 export const DEFAULT_PAYMENT_LINK_TOTAL = 8500;
 export const DEFAULT_CALL_WINDOW = 15;
-/** Prefilled on new drafts. Brighton fills the bracketed parts per firm. */
+/** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
 export const DEFAULT_QUALIFICATION_CRITERIA =
-  "A Qualified Inquiry is a person who (1) was injured in an accident, (2) says they were not at fault, (3) does not already have a lawyer for the matter, (4) is located in [Firm's states], (5) has a case type within [Firm's case types], and (6) had the incident within [timeframe].";
+  "(1) Was injured in an accident. (2) Says they were not at fault. (3) Does not already have a lawyer for the matter. (4) Is located in [Firm's states]. (5) Has a case type within [Firm's case types]. (6) Had the incident within [timeframe].";
 
 export type DraftTerms = {
   firmName: string;
@@ -163,7 +163,6 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string) {
     "Signer Title": terms.signerTitle,
     "Signer Email": terms.signerEmail,
     "Effective Date": effectiveDate,
-    "Start Date": terms.startDate,
     "Number of Batches": String(terms.batches),
     "Consultations per Batch": String(terms.consultationsPerBatch),
     "Price per Consultation": formatAmount(terms.pricePerConsultation),

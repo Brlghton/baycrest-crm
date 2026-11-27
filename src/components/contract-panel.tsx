@@ -247,7 +247,6 @@ export function ContractPanel({
       <section className="grid gap-4 rounded-3xl border border-ink/10 bg-card p-5 sm:grid-cols-2">
         <h2 className="text-base font-semibold sm:col-span-2">Terms</h2>
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
-        <Field label="Start date">{input("startDate", { placeholder: "e.g. December 1, 2026" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Consultations per batch">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
         <Field label="Price per consultation (USD)">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
@@ -265,7 +264,7 @@ export function ContractPanel({
         <Field label="Payment link" hint="Default is the Stripe link for $8,500 USD (1 batch of 5). Use a different link if the total changes." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
-        <Field label="Exclusivity area" wide>
+        <Field label="Exclusivity area" hint="The firm's service area" wide>
           {input("exclusivityArea", { placeholder: "e.g. Harris County, Texas" })}
         </Field>
         <Field label="Qualification criteria" hint="Schedule A. Fill in the bracketed parts for this firm." wide>

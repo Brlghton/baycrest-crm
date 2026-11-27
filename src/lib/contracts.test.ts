@@ -94,6 +94,7 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(byName["Number of Batches"].default_value, "1");
   assert.equal(byName["Effective Date"].default_value, "2026-11-20");
   assert.equal(byName["Call Window"].default_value, "15");
+  assert.equal(byName["Start Date"], undefined);
   assert.equal(byName["Call Hours"], undefined);
   assert.equal(byName["Payment Link"], undefined);
   assert.equal(byName["Qualification Criteria"], undefined);
@@ -109,6 +110,7 @@ test("call hours and criteria map into the submission", () => {
       ...terms,
       callWindow: 10,
       callHours: "Mon to Fri 8am to 6pm Central",
+      startDate: "December 1, 2026",
       qualificationCriteria: DEFAULT_QUALIFICATION_CRITERIA,
     },
     effectiveDate: "2026-11-22",
@@ -119,10 +121,13 @@ test("call hours and criteria map into the submission", () => {
   const byName = Object.fromEntries(req.submitters[0].fields.map((x) => [x.name, x.default_value]));
   assert.equal(byName["Call Window"], "10");
   assert.equal(byName["Call Hours"], "Mon to Fri 8am to 6pm Central");
+  assert.equal(byName["Start Date"], undefined);
   assert.equal(byName["Qualification Criteria"], DEFAULT_QUALIFICATION_CRITERIA);
   assert.ok(hasBracketedBlanks(DEFAULT_QUALIFICATION_CRITERIA));
   assert.ok(!hasBracketedBlanks("Injured in Texas within 2 years"));
   assert.ok(!/leads?\b|\u2014|\u2013/i.test(DEFAULT_QUALIFICATION_CRITERIA));
+  assert.ok(!/Qualified Inquiry|a person who/i.test(DEFAULT_QUALIFICATION_CRITERIA));
+  assert.ok(DEFAULT_QUALIFICATION_CRITERIA.startsWith("(1) "));
 });
 
 test("default payment link maps into the submission", () => {
