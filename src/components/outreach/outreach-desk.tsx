@@ -1,0 +1,164 @@
+"use client";
+
+import { useCallback, useMemo, useState, useTransition } from "react";
+import {
+  advanceStepQuick,
+  setOutcome as setOutcomeAction,
+  setOutreachStatus,
+  updateProspectField,
+} from "@/app/outreach/actions";
+import { PersonDetail } from "@/components/person-detail";
+import { cn } from "@/lib/utils";
+import { MetricsView } from "./metrics-view";
+import { PeopleView } from "./people-view";
+import { TodayView } from "./today-view";
+import type { Ops, Person, Status, TouchEventRow } from "./types";
+
+const TABS = [
+  { id: "today", label: "Today" },
+  { id: "people", label: "People" },
+  { id: "metrics", label: "Metrics" },
+] as const;
+
+export type Tab = (typeof TABS)[number]["id"];
+
+export function OutreachDesk({
+  initialTab,
+  people: serverPeople,
+  statuses,
+  events,
+  today,
+  zone,
+}: {
+  initialTab: Tab;
+  people: Person[];
+  statuses: Status[];
+  events: TouchEventRow[];
+  today: string;
+  zone: string;
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [visited, setVisited] = useState<Set<Tab>>(() => new Set([initialTab]));
+  const [patches, setPatches] = useState<Record<string, Partial<Person>>>({});
+  const [base, setBase] = useState(serverPeople);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [, start] = useTransition();
+
+  // Fresh server data replaces local optimistic edits.
+  if (base !== serverPeople) {
+    setBase(serverPeople);
+    setPatches({});
+  }
+
+  const people = useMemo(
+    () => serverPeople.map((p) => (patches[p.id] ? { ...p, ...patches[p.id] } : p)),
+    [serverPeople, patches],
+  );
+
+  const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
+  const statusByKey = useMemo(() => new Map(statuses.map((s) => [s.key, s])), [statuses]);
+
+  const patch = useCallback((id: string, change: Partial<Person>) => {
+    setPatches((current) => ({ ...current, [id]: { ...current[id], ...change } }));
+  }, []);
+
+  const ops = useMemo<Ops>(
+    () => ({
+      editField: (id, field, value) => {
+        patch(id, { [field]: value } as Partial<Person>);
+        start(() => updateProspectField(id, field, value));
+      },
+      setStatus: (id, statusId) => {
+        const s = statusById.get(statusId);
+        if (s) {
+          patch(id, { statusId, statusLabel: s.label, statusKey: s.key, statusPosition: s.position, statusChangedAt: new Date() });
+        }
+        start(() => setOutreachStatus(id, statusId));
+      },
+      setOutcome: (id, outcome) => {
+        patch(id, { outcome: (outcome || null) as Person["outcome"] });
+        start(async () => void (await setOutcomeAction(id, outcome)));
+      },
+      completeStep: (id, step) => {
+        const s = statusByKey.get(step);
+        const now = new Date();
+        if (s) {
+          patch(id, {
+            statusId: s.id,
+            statusLabel: s.label,
+            statusKey: s.key,
+            statusPosition: s.position,
+            statusChangedAt: now,
+            lastTouchedAt: now,
+          });
+        }
+        start(() => advanceStepQuick(id, step));
+      },
+      openPerson: (id) => setOpenId(id),
+    }),
+    [patch, statusById, statusByKey],
+  );
+
+  function go(next: Tab) {
+    setTab(next);
+    setVisited((current) => (current.has(next) ? current : new Set(current).add(next)));
+    const url = next === "today" ? "/outreach" : `/outreach?tab=${next}`;
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  const openPerson = openId ? people.find((p) => p.id === openId) ?? null : null;
+
+  return (
+    <div>
+      <nav className="mb-4 grid max-w-xl grid-cols-3 gap-2" aria-label="Outreach">
+        {TABS.map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => go(item.id)}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-medium",
+                active ? "bg-ink text-canvas" : "border border-ink/10 bg-card text-ink/80",
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {visited.has("today") ? (
+        <div hidden={tab !== "today"} data-view="today">
+          <TodayView people={people} statuses={statuses} ops={ops} today={today} zone={zone} />
+        </div>
+      ) : null}
+      {visited.has("people") ? (
+        <div hidden={tab !== "people"} data-view="people">
+          <PeopleView people={people} statuses={statuses} ops={ops} today={today} zone={zone} />
+        </div>
+      ) : null}
+      {visited.has("metrics") ? (
+        <div hidden={tab !== "metrics"} data-view="metrics">
+          <MetricsView people={people} statuses={statuses} events={events} zone={zone} />
+        </div>
+      ) : null}
+
+      {openPerson ? (
+        <PersonDetail
+          key={openPerson.id}
+          person={openPerson}
+          statuses={statuses}
+          today={today}
+          zone={zone}
+          open
+          onOpenChange={(open) => {
+            if (!open) setOpenId(null);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

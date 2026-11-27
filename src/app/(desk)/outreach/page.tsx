@@ -1,0 +1,35 @@
+import { PageHeader } from "@/components/panel";
+import { OutreachDesk, type Tab } from "@/components/outreach/outreach-desk";
+import { loadOutreach } from "@/db/queries";
+import { appTimeZone, todayISO } from "@/lib/dates";
+import { firstParam } from "@/lib/text";
+
+function isTab(value: string): value is Tab {
+  return value === "today" || value === "people" || value === "metrics";
+}
+
+export default async function OutreachPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const tabParam = firstParam(params.tab);
+  const tab: Tab = isTab(tabParam) ? tabParam : "today";
+  const { people, statuses, events } = await loadOutreach();
+  const zone = appTimeZone();
+
+  return (
+    <div>
+      <PageHeader title="Outreach" />
+      <OutreachDesk
+        initialTab={tab}
+        people={people}
+        statuses={statuses}
+        events={events}
+        today={todayISO(new Date(), zone)}
+        zone={zone}
+      />
+    </div>
+  );
+}

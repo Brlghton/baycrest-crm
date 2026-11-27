@@ -1,0 +1,14 @@
+export const OUTCOMES = ["no_reply", "positive_reply", "negative_reply", "booked", "closed"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export const OUTCOME_LABEL: Record<Outcome, string> = {
+  no_reply: "No reply",
+  positive_reply: "Positive reply",
+  negative_reply: "Negative reply",
+  booked: "Booked",
+  closed: "Closed",
+};
+
+export function isOutcome(value: unknown): value is Outcome {
+  return typeof value === "string" && (OUTCOMES as readonly string[]).includes(value);
+}

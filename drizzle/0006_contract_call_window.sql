@@ -1,0 +1,3 @@
+ALTER TABLE "contract_drafts" ADD COLUMN IF NOT EXISTS "call_window" integer DEFAULT 15 NOT NULL;--> statement-breakpoint
+ALTER TABLE "contract_drafts" ADD COLUMN IF NOT EXISTS "call_hours" text DEFAULT '' NOT NULL;--> statement-breakpoint
+UPDATE "contract_drafts" SET "qualification_criteria" = 'A Qualified Inquiry is a person who (1) was injured in an accident, (2) says they were not at fault, (3) does not already have a lawyer for the matter, (4) is located in [Firm''s states], (5) has a case type within [Firm''s case types], and (6) had the incident within [timeframe].', "updated_at" = now() WHERE btrim("qualification_criteria") = '' AND "docuseal_submission_id" IS NULL;

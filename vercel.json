@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "intake-sms": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/intake/cron",
+      "requestMethod": "GET"
+    },
+    "contract-status": {
+      "schedule": "0 15,19,23,3 * * *",
+      "path": "/api/contracts/cron",
+      "requestMethod": "GET"
+    }
+  }
+}

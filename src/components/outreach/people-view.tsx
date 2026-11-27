@@ -1,0 +1,249 @@
+"use client";
+
+import { useCallback, useMemo, useState, useTransition } from "react";
+import { addPerson, clearPeople, deletePeople } from "@/app/outreach/actions";
+import { Grid, type Column } from "@/components/grid/grid";
+import { TextCell } from "@/components/grid/text-cell";
+import { ImportDialog } from "@/components/import-dialog";
+import { Button } from "@/components/ui/button";
+import { nextAction } from "@/lib/cadence";
+import { formatDay } from "@/lib/dates";
+import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
+import { NameCell, OutcomeCell, StatusCell, statusOptions } from "./cells";
+import { StatusEditor } from "./status-editor";
+import { shortDate, timeOf, type Ops, type Person, type Status } from "./types";
+
+function textColumn(id: string, label: string, field: keyof Person & string, ops: Ops, className: string, link = false): Column<Person> {
+  return {
+    id,
+    label,
+    kind: "text",
+    value: (p) => String(p[field] ?? ""),
+    className,
+    cell: (p) => (
+      <TextCell
+        ariaLabel={label}
+        value={String(p[field] ?? "")}
+        link={link}
+        onSave={(value) => ops.editField(p.id, field, value)}
+      />
+    ),
+  };
+}
+
+/** "Call 2 · Dec 2", "Email · today", "Follow-up · overdue", or blank when they're not in the sequence. */
+function nextStepText(p: Person, today: string, zone: string) {
+  const next = nextAction(p, today, zone);
+  if (!next) return "";
+  const when = next.state === "overdue" ? "overdue" : next.state === "due" ? "today" : formatDay(next.dueDate);
+  return `${next.label} · ${when}`;
+}
+
+export function PeopleView({
+  people,
+  statuses,
+  ops,
+  today,
+  zone,
+}: {
+  people: Person[];
+  statuses: Status[];
+  ops: Ops;
+  today: string;
+  zone: string;
+}) {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [confirm, setConfirm] = useState<"delete" | "clear" | null>(null);
+  const [pending, start] = useTransition();
+
+  const toggle = useCallback((key: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+  const setMany = useCallback((keys: string[], on: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const key of keys) {
+        if (on) next.add(key);
+        else next.delete(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const usage = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of people) map.set(p.statusId, (map.get(p.statusId) ?? 0) + 1);
+    return map;
+  }, [people]);
+
+  const columns = useMemo<Column<Person>[]>(() => {
+    const options = statusOptions(statuses);
+    const cols: Column<Person>[] = [
+      {
+        id: "name",
+        label: "Name",
+        kind: "text",
+        sticky: true,
+        className: "min-w-44 max-w-56 w-48",
+        value: (p) => p.name,
+        cell: (p) => <NameCell person={p} ops={ops} />,
+      },
+      textColumn("metaAds", "Meta ads", "metaAds", ops, "min-w-48 max-w-72", true),
+      {
+        id: "status",
+        label: "Status",
+        kind: "enum",
+        className: "min-w-40",
+        options: statuses.map((s) => s.label),
+        value: (p) => p.statusLabel,
+        sortValue: (p) => p.statusPosition,
+        cell: (p) => <StatusCell person={p} options={options} ops={ops} />,
+        menuExtra: <StatusEditor statuses={statuses} usage={usage} />,
+      },
+      {
+        id: "next",
+        label: "Next step",
+        kind: "text",
+        className: "min-w-44",
+        value: (p) => nextStepText(p, today, zone),
+        sortValue: (p) => nextAction(p, today, zone)?.dueDate ?? "",
+        cell: (p) => {
+          const text = nextStepText(p, today, zone);
+          const late = text.endsWith("overdue");
+          return <span className={late ? "block px-2 text-sm font-semibold whitespace-nowrap text-[#a50e0e]" : "block px-2 text-sm whitespace-nowrap"}>{text}</span>;
+        },
+      },
+      {
+        id: "outcome",
+        label: "Outcome",
+        kind: "enum",
+        className: "min-w-40",
+        options: OUTCOMES.map((o) => OUTCOME_LABEL[o]),
+        value: (p) => (isOutcome(p.outcome) ? OUTCOME_LABEL[p.outcome] : ""),
+        sortValue: (p) => (isOutcome(p.outcome) ? OUTCOMES.indexOf(p.outcome) : ""),
+        cell: (p) => <OutcomeCell person={p} ops={ops} />,
+      },
+      textColumn("role", "Role", "role", ops, "min-w-36"),
+      textColumn("linkedin", "LinkedIn", "linkedinUrl", ops, "min-w-48 max-w-72", true),
+      textColumn("email", "Email", "email", ops, "min-w-52"),
+      textColumn("firm", "Firm", "firm", ops, "min-w-52"),
+      textColumn("location", "Location", "location", ops, "min-w-40"),
+      textColumn("website", "Website", "website", ops, "min-w-48 max-w-72", true),
+      textColumn("phone", "Phone", "phone", ops, "min-w-36"),
+      {
+        id: "lastTouched",
+        label: "Last touched",
+        kind: "text",
+        className: "min-w-28",
+        value: (p) => shortDate(p.lastTouchedAt),
+        sortValue: (p) => timeOf(p.lastTouchedAt),
+        cell: (p) => <span className="block px-2 text-sm whitespace-nowrap text-ink/70">{shortDate(p.lastTouchedAt)}</span>,
+      },
+      textColumn("notes", "Notes", "notes", ops, "min-w-72"),
+    ];
+    return cols.map((col) => ({ ...col, width: PEOPLE_WIDTHS[col.id] }));
+  }, [statuses, ops, usage, today, zone]);
+
+  const selectedIds = [...selected].filter((id) => people.some((p) => p.id === id));
+  const selection = useMemo(() => ({ selected, toggle, setMany }), [selected, toggle, setMany]);
+
+  function idsForm(ids: string[]) {
+    const form = new FormData();
+    for (const id of ids) form.append("id", id);
+    return form;
+  }
+
+  return (
+    <Grid
+      rows={people}
+      columns={columns}
+      rowKey={rowKey}
+      selection={selection}
+      cardFields={["status", "next", "firm", "phone"]}
+      empty="No people yet."
+      toolbar={({ visible, filtered, clear }) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" disabled={pending} onClick={() => start(() => addPerson())}>
+            Add row
+          </Button>
+          <ImportDialog />
+          {selectedIds.length > 0 && confirm !== "delete" ? (
+            <Button type="button" variant="outline" onClick={() => setConfirm("delete")}>
+              Delete {selectedIds.length}
+            </Button>
+          ) : null}
+          {confirm === "delete" ? (
+            <span className="flex items-center gap-2 rounded-xl bg-deep px-3 py-1.5 text-sm">
+              Delete {selectedIds.length} people?
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    await deletePeople(idsForm(selectedIds));
+                    setSelected(new Set());
+                    setConfirm(null);
+                  })
+                }
+              >
+                Delete
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setConfirm(null)}>
+                Cancel
+              </Button>
+            </span>
+          ) : null}
+          {filtered ? (
+            <Button type="button" variant="outline" onClick={clear}>
+              Clear filters
+            </Button>
+          ) : null}
+          <span className="ml-auto text-sm text-ink/60">
+            {visible.length === people.length ? `${people.length} ${people.length === 1 ? "row" : "rows"}` : `${visible.length} of ${people.length}`}
+          </span>
+          {confirm === "clear" ? (
+            <span className="flex items-center gap-2 rounded-xl bg-deep px-3 py-1.5 text-sm">
+              Remove every person?
+              <Button type="button" disabled={pending} onClick={() => start(() => clearPeople())}>
+                Clear all
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setConfirm(null)}>
+                Cancel
+              </Button>
+            </span>
+          ) : (
+            <Button type="button" variant="ghost" className="text-ink/60" onClick={() => setConfirm("clear")}>
+              Clear all
+            </Button>
+          )}
+        </div>
+      )}
+    />
+  );
+}
+
+const PEOPLE_WIDTHS: Record<string, number> = {
+  name: 200,
+  metaAds: 230,
+  status: 170,
+  next: 190,
+  outcome: 160,
+  role: 170,
+  linkedin: 230,
+  email: 250,
+  firm: 250,
+  location: 170,
+  website: 230,
+  phone: 150,
+  lastTouched: 130,
+  notes: 340,
+};
+
+function rowKey(p: Person) {
+  return p.id;
+}
