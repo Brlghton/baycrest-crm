@@ -6,7 +6,19 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { inquiries, outreachStatuses, prospects, touchEvents, type TouchKind } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { STEP_KIND, followUpChannel, isSequenceKey, nextAction, sequenceIndex } from "@/lib/cadence";
+import {
+  isChannel,
+  isLinkedinStatus,
+  isSequenceKey,
+  isStepKey,
+  nextAction,
+  primaryOf,
+  sequenceIndex,
+  stepChannel,
+  stepKind,
+  type LinkedinStatus,
+  type StepKey,
+} from "@/lib/cadence";
 import { IMPORT_FIELDS, mapRows, parseCsv, type ImportField } from "@/lib/csv";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { fetchSheetCsv } from "@/lib/sheets";
@@ -32,13 +44,21 @@ const TEXT_FIELDS = {
 
 type TextField = keyof typeof TEXT_FIELDS;
 
-async function statuses() {
-  return db.select().from(outreachStatuses).orderBy(asc(outreachStatuses.position), asc(outreachStatuses.label));
+/**
+ * The legacy Status column still needs a value on new rows (it's NOT NULL so an older
+ * build can still run). New code never reads it.
+ */
+async function legacyStatusId() {
+  const rows = await db.select().from(outreachStatuses).orderBy(asc(outreachStatuses.position));
+  return rows.find((status) => status.key === "not_contacted")?.id ?? rows[0]?.id ?? null;
 }
 
-async function defaultStatusId(rows = statuses()) {
-  const list = await rows;
-  return list.find((status) => status.key === "not_contacted")?.id ?? list[0]?.id ?? null;
+/** "Status" in an imported sheet sets LinkedIn status when it names one. */
+function linkedinFromImport(value: string | null | undefined): LinkedinStatus {
+  const text = value?.trim().toLowerCase() ?? "";
+  if (text === "invite sent" || text === "invited") return "invite_sent";
+  if (text === "connected") return "connected";
+  return "not_connected";
 }
 
 export async function loadSheetCsv(url: string) {
@@ -75,13 +95,10 @@ export async function importProspects(csvText: string, mapping: ImportField[]) {
   const names = new Set(
     existing.map((row) => `${row.name.trim().toLowerCase()}|${(row.firm ?? "").trim().toLowerCase()}`),
   );
-  const statusRows = await statuses();
-  const fallback = statusRows.find((status) => status.key === "not_contacted") ?? statusRows[0];
-  if (!fallback) return { ok: false as const, error: "Add a status before importing." };
+  const statusId = await legacyStatusId();
+  if (!statusId) return { ok: false as const, error: "The Status table is empty." };
 
-  const byLabel = new Map(statusRows.map((status) => [status.label.trim().toLowerCase(), status]));
-  let position = statusRows.reduce((max, status) => Math.max(max, status.position), -1);
-  const values = [];
+  const values: (typeof prospects.$inferInsert)[] = [];
   let skipped = mapped.skipped + Math.max(0, rows.length - limited.length);
   const now = new Date();
 
@@ -97,23 +114,7 @@ export async function importProspects(csvText: string, mapping: ImportField[]) {
     if (linkedin) links.add(linkedin);
     names.add(nameKey);
 
-    let status = fallback;
-    const wanted = prospect.status?.trim().toLowerCase();
-    if (wanted) {
-      const found = byLabel.get(wanted);
-      if (found) {
-        status = found;
-      } else {
-        position += 1;
-        const [created] = await db
-          .insert(outreachStatuses)
-          .values({ label: prospect.status!.trim().slice(0, 80), position })
-          .returning();
-        status = created;
-        byLabel.set(wanted, created);
-      }
-    }
-
+    const linkedinStatus = linkedinFromImport(prospect.status);
     values.push({
       name: prospect.name,
       role: prospect.role,
@@ -125,7 +126,11 @@ export async function importProspects(csvText: string, mapping: ImportField[]) {
       metaAds: prospect.metaAds,
       phone: prospect.phone,
       notes: prospect.notes,
-      statusId: status.id,
+      linkedinStatus,
+      // No LinkedIn profile means email is the only way in.
+      primaryChannel: !prospect.linkedinUrl ? "email" : linkedinStatus === "connected" ? "linkedin" : null,
+      contactedAt: linkedinStatus === "not_connected" ? null : now,
+      statusId,
       statusChangedAt: now,
     });
   }
@@ -139,7 +144,7 @@ export async function importProspects(csvText: string, mapping: ImportField[]) {
 
 export async function addPerson() {
   await requireSession();
-  const statusId = await defaultStatusId();
+  const statusId = await legacyStatusId();
   if (!statusId) redirect("/outreach?tab=people&error=status");
   await db.insert(prospects).values({ name: "", statusId, statusChangedAt: new Date() });
   refresh();
@@ -169,53 +174,53 @@ export async function updateProspectField(id: string, field: string, value: stri
 }
 
 /**
- * Applies a Status change and logs what it means for Metrics: first contact,
- * the Loom, a sequence step (follow-up, email or call), or a reply.
- * The change date is what the next sequence step is counted from.
+ * Applies a Follow-up step change and logs what it means for Metrics: first contact,
+ * the Loom, or a sequence step (message or call). The change date is what the next
+ * step is counted from. Picking a step that was already done (going back) logs nothing.
  */
-async function applyStatusChange(id: string, statusId: string) {
+async function applyStepChange(id: string, step: StepKey | null) {
   const [current] = await db
     .select({
-      statusId: prospects.statusId,
-      statusKey: outreachStatuses.key,
+      step: prospects.step,
       contactedAt: prospects.contactedAt,
       loomSentAt: prospects.loomSentAt,
-      linkedinUrl: prospects.linkedinUrl,
-      email: prospects.email,
+      primaryChannel: prospects.primaryChannel,
+      linkedinStatus: prospects.linkedinStatus,
     })
     .from(prospects)
-    .innerJoin(outreachStatuses, eq(prospects.statusId, outreachStatuses.id))
     .where(eq(prospects.id, id));
-  if (!current || current.statusId === statusId) return false;
-  const [next] = await db.select().from(outreachStatuses).where(eq(outreachStatuses.id, statusId));
-  if (!next) return false;
+  if (!current || current.step === step) return false;
   const now = new Date();
-  const patch: Partial<typeof prospects.$inferInsert> = { statusId, statusChangedAt: now, updatedAt: now };
+  const primary = primaryOf(current);
+  const patch: Partial<typeof prospects.$inferInsert> = {
+    step,
+    stepChangedAt: step ? now : null,
+    updatedAt: now,
+  };
   const events: { kind: TouchKind; channel: string | null }[] = [];
 
-  if (current.statusKey === "not_contacted" && next.key !== "not_contacted" && current.contactedAt == null) {
+  if (step && current.contactedAt == null) {
     patch.contactedAt = now;
     events.push({ kind: "contacted", channel: null });
   }
-  if (next.key === "loom_sent" && current.loomSentAt == null) {
-    const channel = followUpChannel(current);
-    patch.loomSentAt = now;
-    patch.loomChannel = channel === "linkedin" || channel === "email" ? channel : null;
-    patch.lastTouchedAt = now;
-    events.push({ kind: "loom_sent", channel });
+  if (step === "loom_sent") {
+    // Starting the sequence locks in the Primary method if it was never picked.
+    if (!isChannel(current.primaryChannel)) patch.primaryChannel = primary;
+    if (current.loomSentAt == null) {
+      patch.loomSentAt = now;
+      patch.loomChannel = primary;
+      patch.lastTouchedAt = now;
+      events.push({ kind: "loom_sent", channel: primary });
+    }
   }
-  const from = sequenceIndex(current.statusKey);
-  const to = sequenceIndex(next.key);
-  if (to > 0 && to > from && isSequenceKey(next.key)) {
-    const kind = STEP_KIND[next.key];
-    const channel = kind === "call" ? "phone" : kind === "email" ? "email" : followUpChannel(current);
-    events.push({ kind: kind === "call" ? "call" : "follow_up", channel });
+  const from = sequenceIndex(current.step);
+  const to = sequenceIndex(step);
+  if (to > 0 && to > from && isSequenceKey(step)) {
+    const kind = stepKind(step);
+    events.push({ kind: kind === "call" ? "call" : "follow_up", channel: stepChannel(step, primary) });
     patch.lastTouchedAt = now;
-    if (next.key === "follow_up_sent") patch.followUpAt = now;
+    if (step === "follow_up_1") patch.followUpAt = now;
     if (kind === "call") patch.calledAt = now;
-  }
-  if (next.key === "replied" && current.statusKey !== "replied") {
-    events.push({ kind: "reply", channel: null });
   }
 
   await db.update(prospects).set(patch).where(eq(prospects.id, id));
@@ -227,17 +232,53 @@ async function applyStatusChange(id: string, statusId: string) {
   return true;
 }
 
-export async function setOutreachStatus(id: string, statusId: string) {
+/** Follow-up column. "" clears it (takes them out of the sequence). */
+export async function setStep(id: string, value: string) {
   await requireSession();
-  if (!isUuid(id) || !isUuid(statusId)) return;
-  await applyStatusChange(id, statusId);
+  if (!isUuid(id)) return;
+  const step = value === "" ? null : isStepKey(value) ? value : undefined;
+  if (step === undefined) return;
+  await applyStepChange(id, step);
+  refresh();
+}
+
+/**
+ * LinkedIn status column. Leaving Not connected counts as first contact.
+ * Connected makes LinkedIn the Primary method, unless they're already in the
+ * sequence on email (then the connection just updates).
+ */
+export async function setLinkedinStatus(id: string, value: string) {
+  await requireSession();
+  if (!isUuid(id) || !isLinkedinStatus(value)) return;
+  const [current] = await db
+    .select({ linkedinStatus: prospects.linkedinStatus, contactedAt: prospects.contactedAt, step: prospects.step })
+    .from(prospects)
+    .where(eq(prospects.id, id));
+  if (!current || current.linkedinStatus === value) return;
+  const now = new Date();
+  const patch: Partial<typeof prospects.$inferInsert> = { linkedinStatus: value, updatedAt: now };
+  if (value === "connected" && current.step == null) patch.primaryChannel = "linkedin";
+  const firstContact = value !== "not_connected" && current.contactedAt == null;
+  if (firstContact) patch.contactedAt = now;
+  await db.update(prospects).set(patch).where(eq(prospects.id, id));
+  if (firstContact) await db.insert(touchEvents).values({ prospectId: id, kind: "contacted", occurredAt: now });
+  refresh();
+}
+
+/** Primary column: LinkedIn or Email. Switching keeps their Follow-up step and its due date. */
+export async function setPrimaryChannel(id: string, value: string) {
+  await requireSession();
+  if (!isUuid(id)) return;
+  const channel = value === "" ? null : isChannel(value) ? value : undefined;
+  if (channel === undefined) return;
+  await db.update(prospects).set({ primaryChannel: channel, updatedAt: new Date() }).where(eq(prospects.id, id));
   refresh();
 }
 
 export async function resetPeopleToFreshList() {
   await requireSession();
-  const statusId = await defaultStatusId();
-  if (!statusId) return { ok: false as const, error: "Add a Not contacted status first." };
+  const statusId = await legacyStatusId();
+  if (!statusId) return { ok: false as const, error: "The Status table is empty." };
   const now = new Date();
   const [peopleBefore] = await db.select({ total: sql<number>`count(*)::int` }).from(prospects);
   const [notesBefore] = await db
@@ -248,6 +289,10 @@ export async function resetPeopleToFreshList() {
   await db.update(prospects).set({
     statusId,
     statusChangedAt: now,
+    linkedinStatus: "not_connected",
+    primaryChannel: sql`case when nullif(trim(${prospects.linkedinUrl}), '') is null then 'email' else null end`,
+    step: null,
+    stepChangedAt: null,
     lastTouchedAt: null,
     contactedAt: null,
     loomSentAt: null,
@@ -335,67 +380,6 @@ export async function clearPeople() {
   redirect("/outreach?tab=people");
 }
 
-export async function addStatus(formData: FormData) {
-  await requireSession();
-  const label = clip(formData.get("label"), 80);
-  if (!label) redirect("/outreach?tab=people");
-  const [last] = await db
-    .select({ position: outreachStatuses.position })
-    .from(outreachStatuses)
-    .orderBy(sql`${outreachStatuses.position} desc`)
-    .limit(1);
-  await db.insert(outreachStatuses).values({ label, position: (last?.position ?? -1) + 1 });
-  refresh();
-  redirect("/outreach?tab=people");
-}
-
-export async function renameStatus(formData: FormData) {
-  await requireSession();
-  const id = String(formData.get("id") ?? "");
-  const label = clip(formData.get("label"), 80);
-  if (!isUuid(id) || !label) redirect("/outreach?tab=people");
-  await db.update(outreachStatuses).set({ label }).where(eq(outreachStatuses.id, id));
-  refresh();
-  redirect("/outreach?tab=people");
-}
-
-export async function moveStatus(formData: FormData) {
-  await requireSession();
-  const id = String(formData.get("id") ?? "");
-  const direction = String(formData.get("direction") ?? "");
-  if (!isUuid(id) || (direction !== "up" && direction !== "down")) redirect("/outreach?tab=people");
-  const rows = await statuses();
-  const index = rows.findIndex((status) => status.id === id);
-  const swapWith = direction === "up" ? index - 1 : index + 1;
-  if (index < 0 || swapWith < 0 || swapWith >= rows.length) redirect("/outreach?tab=people");
-  const current = rows[index];
-  const other = rows[swapWith];
-  await db.update(outreachStatuses).set({ position: other.position }).where(eq(outreachStatuses.id, current.id));
-  await db.update(outreachStatuses).set({ position: current.position }).where(eq(outreachStatuses.id, other.id));
-  refresh();
-  redirect("/outreach?tab=people");
-}
-
-export async function removeStatus(formData: FormData) {
-  await requireSession();
-  const id = String(formData.get("id") ?? "");
-  const replacement = String(formData.get("replacement") ?? "");
-  if (!isUuid(id)) redirect("/outreach?tab=people&error=status");
-  const rows = await statuses();
-  if (rows.length <= 1) redirect("/outreach?tab=people&error=status");
-  const [used] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(prospects)
-    .where(eq(prospects.statusId, id));
-  if ((used?.total ?? 0) > 0) {
-    if (!isUuid(replacement) || replacement === id) redirect("/outreach?tab=people&error=replacement");
-    await db.update(prospects).set({ statusId: replacement, updatedAt: new Date() }).where(eq(prospects.statusId, id));
-  }
-  await db.delete(outreachStatuses).where(eq(outreachStatuses.id, id));
-  refresh();
-  redirect("/outreach?tab=people");
-}
-
 const OUTCOME_EVENT = {
   positive_reply: "positive_reply",
   negative_reply: "negative_reply",
@@ -435,46 +419,8 @@ export async function setOutcome(id: string, value: string) {
   return { ok: true as const };
 }
 
-export async function addStatusQuick(label: string) {
-  await requireSession();
-  const clean = clip(label, 80);
-  if (!clean) return { ok: false as const };
-  const [last] = await db
-    .select({ position: outreachStatuses.position })
-    .from(outreachStatuses)
-    .orderBy(sql`${outreachStatuses.position} desc`)
-    .limit(1);
-  await db.insert(outreachStatuses).values({ label: clean, position: (last?.position ?? -1) + 1 });
-  refresh();
-  return { ok: true as const };
-}
-
-export async function renameStatusQuick(id: string, label: string) {
-  await requireSession();
-  const clean = clip(label, 80);
-  if (!isUuid(id) || !clean) return { ok: false as const };
-  await db.update(outreachStatuses).set({ label: clean }).where(eq(outreachStatuses.id, id));
-  refresh();
-  return { ok: true as const };
-}
-
-export async function removeStatusQuick(id: string) {
-  await requireSession();
-  if (!isUuid(id)) return { ok: false as const, error: "Not found." };
-  const rows = await statuses();
-  if (rows.length <= 1) return { ok: false as const, error: "Keep at least one status." };
-  const [used] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(prospects)
-    .where(eq(prospects.statusId, id));
-  if ((used?.total ?? 0) > 0) return { ok: false as const, error: "In use." };
-  await db.delete(outreachStatuses).where(eq(outreachStatuses.id, id));
-  refresh();
-  return { ok: true as const };
-}
-
 /**
- * Done on Today: moves the person to the Status of the step that was due,
+ * Done on Today: moves the person to the Follow-up step that was due,
  * which schedules the step after it. A double click or a stale screen can't skip a step.
  */
 export async function advanceStepQuick(id: string, step: string) {
@@ -482,25 +428,18 @@ export async function advanceStepQuick(id: string, step: string) {
   if (!isUuid(id) || !isSequenceKey(step)) return;
   const [row] = await db
     .select({
-      statusKey: outreachStatuses.key,
-      statusChangedAt: prospects.statusChangedAt,
+      step: prospects.step,
+      stepChangedAt: prospects.stepChangedAt,
       outcome: prospects.outcome,
-      linkedinUrl: prospects.linkedinUrl,
-      email: prospects.email,
-      phone: prospects.phone,
+      primaryChannel: prospects.primaryChannel,
+      linkedinStatus: prospects.linkedinStatus,
     })
     .from(prospects)
-    .innerJoin(outreachStatuses, eq(prospects.statusId, outreachStatuses.id))
     .where(eq(prospects.id, id));
   if (!row) return;
   const zone = appTimeZone();
   const next = nextAction(row, todayISO(new Date(), zone), zone);
   if (!next || next.step !== step) return;
-  const [target] = await db
-    .select({ id: outreachStatuses.id })
-    .from(outreachStatuses)
-    .where(eq(outreachStatuses.key, step));
-  if (!target) return;
-  await applyStatusChange(id, target.id);
+  await applyStepChange(id, step);
   refresh();
 }

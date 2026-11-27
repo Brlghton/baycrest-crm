@@ -1,15 +1,19 @@
-import type { listPeople, listStatuses, listTouchEvents } from "@/db/queries";
+import type { listPeople, listTouchEvents } from "@/db/queries";
 import type { SequenceKey } from "@/lib/cadence";
 
 export type Person = Awaited<ReturnType<typeof listPeople>>[number];
-export type Status = Awaited<ReturnType<typeof listStatuses>>[number];
 export type TouchEventRow = Awaited<ReturnType<typeof listTouchEvents>>[number];
 
 export type Ops = {
   editField: (id: string, field: string, value: string) => void;
-  setStatus: (id: string, statusId: string) => void;
+  /** LinkedIn status: not_connected / invite_sent / connected. */
+  setLinkedin: (id: string, value: string) => void;
+  /** Primary method: linkedin / email ("" clears). */
+  setPrimary: (id: string, value: string) => void;
+  /** Follow-up step ("" clears). */
+  setStep: (id: string, value: string) => void;
   setOutcome: (id: string, outcome: string) => void;
-  /** Today's Done: move to the Status of the step that was due. */
+  /** Today's Done: move to the Follow-up step that was due. */
   completeStep: (id: string, step: SequenceKey) => void;
   openPerson: (id: string) => void;
 };

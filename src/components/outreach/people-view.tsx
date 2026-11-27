@@ -6,12 +6,22 @@ import { Grid, type Column } from "@/components/grid/grid";
 import { TextCell } from "@/components/grid/text-cell";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
-import { nextAction } from "@/lib/cadence";
+import { CHANNELS, CHANNEL_LABEL, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, nextAction } from "@/lib/cadence";
 import { formatDay } from "@/lib/dates";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
-import { NameCell, OutcomeCell, StatusCell, statusOptions } from "./cells";
-import { StatusEditor } from "./status-editor";
-import { shortDate, timeOf, type Ops, type Person, type Status } from "./types";
+import {
+  LinkedinCell,
+  NameCell,
+  OutcomeCell,
+  PrimaryCell,
+  STEP_FILTER_LABELS,
+  StepCell,
+  linkedinLabel,
+  primaryLabel,
+  stepOrder,
+  stepText,
+} from "./cells";
+import { shortDate, timeOf, type Ops, type Person } from "./types";
 
 function textColumn(id: string, label: string, field: keyof Person & string, ops: Ops, className: string, link = false): Column<Person> {
   return {
@@ -41,13 +51,11 @@ function nextStepText(p: Person, today: string, zone: string) {
 
 export function PeopleView({
   people,
-  statuses,
   ops,
   today,
   zone,
 }: {
   people: Person[];
-  statuses: Status[];
   ops: Ops;
   today: string;
   zone: string;
@@ -75,14 +83,7 @@ export function PeopleView({
     });
   }, []);
 
-  const usage = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const p of people) map.set(p.statusId, (map.get(p.statusId) ?? 0) + 1);
-    return map;
-  }, [people]);
-
   const columns = useMemo<Column<Person>[]>(() => {
-    const options = statusOptions(statuses);
     const cols: Column<Person>[] = [
       {
         id: "name",
@@ -95,15 +96,33 @@ export function PeopleView({
       },
       textColumn("metaAds", "Meta ads", "metaAds", ops, "min-w-48 max-w-72", true),
       {
-        id: "status",
-        label: "Status",
+        id: "linkedinStatus",
+        label: "LinkedIn status",
+        kind: "enum",
+        className: "min-w-36",
+        options: LINKEDIN_STATUSES.map((v) => LINKEDIN_STATUS_LABEL[v]),
+        value: (p) => linkedinLabel(p),
+        sortValue: (p) => LINKEDIN_STATUSES.indexOf(p.linkedinStatus),
+        cell: (p) => <LinkedinCell person={p} ops={ops} />,
+      },
+      {
+        id: "primary",
+        label: "Primary",
+        kind: "enum",
+        className: "min-w-28",
+        options: CHANNELS.map((v) => CHANNEL_LABEL[v]),
+        value: (p) => primaryLabel(p),
+        cell: (p) => <PrimaryCell person={p} ops={ops} />,
+      },
+      {
+        id: "step",
+        label: "Follow-up",
         kind: "enum",
         className: "min-w-40",
-        options: statuses.map((s) => s.label),
-        value: (p) => p.statusLabel,
-        sortValue: (p) => p.statusPosition,
-        cell: (p) => <StatusCell person={p} options={options} ops={ops} />,
-        menuExtra: <StatusEditor statuses={statuses} usage={usage} />,
+        options: STEP_FILTER_LABELS,
+        value: (p) => stepText(p),
+        sortValue: (p) => stepOrder(p),
+        cell: (p) => <StepCell person={p} ops={ops} />,
       },
       {
         id: "next",
@@ -147,7 +166,7 @@ export function PeopleView({
       textColumn("notes", "Notes", "notes", ops, "min-w-72"),
     ];
     return cols.map((col) => ({ ...col, width: PEOPLE_WIDTHS[col.id] }));
-  }, [statuses, ops, usage, today, zone]);
+  }, [ops, today, zone]);
 
   const selectedIds = [...selected].filter((id) => people.some((p) => p.id === id));
   const selection = useMemo(() => ({ selected, toggle, setMany }), [selected, toggle, setMany]);
@@ -164,7 +183,7 @@ export function PeopleView({
       columns={columns}
       rowKey={rowKey}
       selection={selection}
-      cardFields={["status", "next", "firm", "phone"]}
+      cardFields={["linkedinStatus", "primary", "step", "next", "firm", "phone"]}
       empty="No people yet."
       toolbar={({ visible, filtered, clear }) => (
         <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +249,9 @@ export function PeopleView({
 const PEOPLE_WIDTHS: Record<string, number> = {
   name: 200,
   metaAds: 230,
-  status: 170,
+  linkedinStatus: 160,
+  primary: 120,
+  step: 170,
   next: 190,
   outcome: 160,
   role: 170,

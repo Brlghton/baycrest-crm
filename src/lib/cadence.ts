@@ -1,35 +1,59 @@
 import { addDays } from "./dates";
 
-export type CadenceChannel = "linkedin" | "email" | "phone";
+export type Channel = "linkedin" | "email";
+export type CadenceChannel = Channel | "phone";
+
+// ---- The four Outreach columns (2026-11-27) ----
+// 1. LinkedIn status: the connection only. Never starts follow-ups.
+// 2. Primary: LinkedIn or Email, the channel the Loom and follow-ups go on.
+// 3. Follow-up: the step in the sequence. Labels depend on Primary.
+// 4. Outcome: lives in outcomes.ts.
+
+export const LINKEDIN_STATUSES = ["not_connected", "invite_sent", "connected"] as const;
+export type LinkedinStatus = (typeof LINKEDIN_STATUSES)[number];
+export const LINKEDIN_STATUS_LABEL: Record<LinkedinStatus, string> = {
+  not_connected: "Not connected",
+  invite_sent: "Invite sent",
+  connected: "Connected",
+};
+
+export const CHANNELS = ["linkedin", "email"] as const;
+export const CHANNEL_LABEL: Record<Channel, string> = { linkedin: "LinkedIn", email: "Email" };
+
+export function isLinkedinStatus(value: unknown): value is LinkedinStatus {
+  return typeof value === "string" && (LINKEDIN_STATUSES as readonly string[]).includes(value);
+}
+
+export function isChannel(value: unknown): value is Channel {
+  return value === "linkedin" || value === "email";
+}
+
+export type StepKind = "loom" | "message" | "call";
 
 /**
- * The outreach sequence. Each entry is the Status a person is in once that
- * step is done, and the business day it falls on (Loom = day 0).
+ * The outreach sequence. Each entry is the Follow-up step a person is in once
+ * that step is done, and the business day it falls on (Loom = day 0).
+ * The two Primary methods run the same steps on the same days; only the
+ * labels and the channel of the messages differ.
  * The next step is due the gap in business days after the date the
- * person's Status was last changed, so a late step pushes the rest back.
+ * person's Follow-up step was last changed, so a late step pushes the rest back.
  */
 export const SEQUENCE = [
-  { key: "loom_sent", label: "Loom sent", step: "Loom", day: 0 },
-  { key: "follow_up_sent", label: "Follow-up sent", step: "Follow-up", day: 1 },
-  { key: "call_1", label: "Call 1", step: "Call 1", day: 2 },
-  { key: "email_sent", label: "Email sent", step: "Email", day: 3 },
-  { key: "call_2", label: "Call 2", step: "Call 2", day: 5 },
-  { key: "email_follow_up", label: "Email follow-up", step: "Email follow-up", day: 6 },
-  { key: "call_3", label: "Call 3", step: "Call 3", day: 8 },
-] as const;
+  { key: "loom_sent", day: 0, kind: "loom", label: { linkedin: "Loom sent", email: "Loom sent" }, short: { linkedin: "Loom", email: "Loom" } },
+  { key: "follow_up_1", day: 1, kind: "message", label: { linkedin: "Follow-up sent", email: "Follow-up sent" }, short: { linkedin: "Follow-up", email: "Follow-up" } },
+  { key: "call_1", day: 2, kind: "call", label: { linkedin: "Call 1", email: "Call 1" }, short: { linkedin: "Call 1", email: "Call 1" } },
+  { key: "follow_up_2", day: 3, kind: "message", label: { linkedin: "Email sent", email: "Follow-up 2 sent" }, short: { linkedin: "Email", email: "Follow-up 2" } },
+  { key: "call_2", day: 5, kind: "call", label: { linkedin: "Call 2", email: "Call 2" }, short: { linkedin: "Call 2", email: "Call 2" } },
+  { key: "follow_up_3", day: 6, kind: "message", label: { linkedin: "Email follow-up", email: "Follow-up 3 sent" }, short: { linkedin: "Email follow-up", email: "Follow-up 3" } },
+  { key: "call_3", day: 8, kind: "call", label: { linkedin: "Call 3", email: "Call 3" }, short: { linkedin: "Call 3", email: "Call 3" } },
+] as const satisfies readonly { key: string; day: number; kind: StepKind; label: Record<Channel, string>; short: Record<Channel, string> }[];
 
 export type SequenceKey = (typeof SEQUENCE)[number]["key"];
-export type StepKind = "loom" | "followUp" | "email" | "call";
 
-export const STEP_KIND: Record<SequenceKey, StepKind> = {
-  loom_sent: "loom",
-  follow_up_sent: "followUp",
-  call_1: "call",
-  email_sent: "email",
-  call_2: "call",
-  email_follow_up: "email",
-  call_3: "call",
-};
+/** Set by hand to end the sequence with no reply. Nothing is due after it. */
+export const DEAD_LEAD = "dead_lead";
+export type StepKey = SequenceKey | typeof DEAD_LEAD;
+export const STEP_KEYS: StepKey[] = [...SEQUENCE.map((step) => step.key), DEAD_LEAD];
 
 const CALL_NUMBER: Partial<Record<SequenceKey, number>> = { call_1: 1, call_2: 2, call_3: 3 };
 export const TOTAL_CALLS = 3;
@@ -41,27 +65,58 @@ export function isSequenceKey(value: unknown): value is SequenceKey {
   return typeof value === "string" && SEQUENCE.some((step) => step.key === value);
 }
 
+export function isStepKey(value: unknown): value is StepKey {
+  return value === DEAD_LEAD || isSequenceKey(value);
+}
+
 export function sequenceIndex(key: string | null | undefined) {
   return key ? SEQUENCE.findIndex((step) => step.key === key) : -1;
 }
 
+export function stepKind(key: SequenceKey): StepKind {
+  return SEQUENCE[sequenceIndex(key)].kind;
+}
+
 export type CadencePerson = {
-  statusKey: string | null;
-  statusChangedAt: Date | string | null;
+  step: string | null;
+  stepChangedAt: Date | string | null;
   outcome?: string | null;
-  linkedinUrl: string | null;
-  email: string | null;
-  phone: string | null;
+  primaryChannel: string | null;
+  linkedinStatus: string | null;
 };
 
+/** Primary method, or the best guess when it hasn't been picked: LinkedIn if connected, else email. */
+export function primaryOf(person: Pick<CadencePerson, "primaryChannel" | "linkedinStatus">): Channel {
+  if (isChannel(person.primaryChannel)) return person.primaryChannel;
+  return person.linkedinStatus === "connected" ? "linkedin" : "email";
+}
+
+/** What the Follow-up step is called for this person's Primary method. */
+export function stepLabel(key: string | null | undefined, channel: Channel) {
+  if (!key) return "";
+  if (key === DEAD_LEAD) return "Dead lead";
+  const step = SEQUENCE[sequenceIndex(key)];
+  return step ? step.label[channel] : "";
+}
+
+/** Where a step's message goes: the first follow-up uses Primary; on LinkedIn the later two are emails. */
+export function stepChannel(key: SequenceKey, primary: Channel): CadenceChannel {
+  const index = sequenceIndex(key);
+  const kind = SEQUENCE[index].kind;
+  if (kind === "call") return "phone";
+  if (primary === "email") return "email";
+  return index <= 1 ? "linkedin" : "email";
+}
+
 export type DueAction = {
-  /** Status the person moves to when this step is done. */
+  /** Follow-up step the person moves to when this step is done. */
   step: SequenceKey;
   kind: StepKind;
-  /** Short name of the step, e.g. "Call 2". */
+  /** Short name of the step, e.g. "Call 2" or "Follow-up 2". */
   label: string;
   callNumber: number | null;
-  channel: CadenceChannel | null;
+  channel: CadenceChannel;
+  primary: Channel;
   state: "due" | "overdue" | "upcoming";
   dueDate: string;
 };
@@ -151,35 +206,24 @@ export function addBusinessDays(isoDate: string, days: number) {
 
 // ---- Next step ----
 
-export function followUpChannel(person: Pick<CadencePerson, "linkedinUrl" | "email">): CadenceChannel | null {
-  if (person.linkedinUrl) return "linkedin";
-  if (person.email) return "email";
-  return null;
-}
-
-function channelFor(kind: StepKind, person: CadencePerson): CadenceChannel | null {
-  if (kind === "call") return "phone";
-  if (kind === "email") return "email";
-  return followUpChannel(person);
-}
-
 /** The person's next sequence step, whether or not it is due yet. Null when they are not in the sequence. */
 export function nextAction(person: CadencePerson, today: string, timeZone = "UTC"): DueAction | null {
   if (person.outcome && (ENDING_OUTCOMES as readonly string[]).includes(person.outcome)) return null;
-  const index = sequenceIndex(person.statusKey);
-  if (index < 0 || index >= SEQUENCE.length - 1 || !person.statusChangedAt) return null;
-  const from = calendarDay(person.statusChangedAt, timeZone);
+  const index = sequenceIndex(person.step);
+  if (index < 0 || index >= SEQUENCE.length - 1 || !person.stepChangedAt) return null;
+  const from = calendarDay(person.stepChangedAt, timeZone);
   if (!from) return null;
   const current = SEQUENCE[index];
   const next = SEQUENCE[index + 1];
   const dueDate = addBusinessDays(from, next.day - current.day);
-  const kind = STEP_KIND[next.key];
+  const primary = primaryOf(person);
   return {
     step: next.key,
-    kind,
-    label: next.step,
+    kind: next.kind,
+    label: next.short[primary],
     callNumber: CALL_NUMBER[next.key] ?? null,
-    channel: channelFor(kind, person),
+    channel: stepChannel(next.key, primary),
+    primary,
     state: dueDate < today ? "overdue" : dueDate === today ? "due" : "upcoming",
     dueDate,
   };

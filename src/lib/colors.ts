@@ -13,26 +13,30 @@ export const CHIP = {
   dark: { className: "bg-[#26292b] text-white", dot: "bg-[#26292b]" },
 } as const satisfies Record<string, Chip>;
 
-const STATUS_BY_KEY: Record<string, Chip> = {
-  not_contacted: CHIP.gray,
+/** Outreach LinkedIn status column. */
+export const LINKEDIN_CHIP: Record<string, Chip> = {
+  not_connected: CHIP.gray,
   invite_sent: CHIP.blue,
   connected: CHIP.purple,
-  loom_sent: CHIP.amber,
-  follow_up_sent: CHIP.teal,
-  call_1: CHIP.pink,
-  email_sent: CHIP.teal,
-  call_2: CHIP.pink,
-  email_follow_up: CHIP.teal,
-  call_3: CHIP.pink,
-  replied: CHIP.green,
 };
 
-const ROTATION: Chip[] = [CHIP.teal, CHIP.pink, CHIP.red, CHIP.green, CHIP.amber, CHIP.purple, CHIP.blue];
+/** Outreach Primary column. */
+export const PRIMARY_CHIP: Record<string, Chip> = {
+  linkedin: CHIP.blue,
+  email: CHIP.amber,
+};
 
-export function statusChip(status: { key: string | null; position: number }): Chip {
-  if (status.key && STATUS_BY_KEY[status.key]) return STATUS_BY_KEY[status.key];
-  return ROTATION[Math.abs(status.position) % ROTATION.length];
-}
+/** Outreach Follow-up column: messages teal, calls pink. */
+export const STEP_CHIP: Record<string, Chip> = {
+  loom_sent: CHIP.amber,
+  follow_up_1: CHIP.teal,
+  call_1: CHIP.pink,
+  follow_up_2: CHIP.teal,
+  call_2: CHIP.pink,
+  follow_up_3: CHIP.teal,
+  call_3: CHIP.pink,
+  dead_lead: CHIP.dark,
+};
 
 export const OUTCOME_CHIP: Record<string, Chip> = {
   no_reply: CHIP.gray,

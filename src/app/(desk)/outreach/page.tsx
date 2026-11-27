@@ -16,7 +16,7 @@ export default async function OutreachPage({
   const params = await searchParams;
   const tabParam = firstParam(params.tab);
   const tab: Tab = isTab(tabParam) ? tabParam : "today";
-  const { people, statuses, events } = await loadOutreach();
+  const { people, events } = await loadOutreach();
   const zone = appTimeZone();
 
   return (
@@ -25,7 +25,6 @@ export default async function OutreachPage({
       <OutreachDesk
         initialTab={tab}
         people={people}
-        statuses={statuses}
         events={events}
         today={todayISO(new Date(), zone)}
         zone={zone}

@@ -1,8 +1,17 @@
 "use client";
 
 import { useTransition } from "react";
-import { setOutcome, setOutreachStatus, updateProspectField } from "@/app/outreach/actions";
-import { nextAction } from "@/lib/cadence";
+import { setLinkedinStatus, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
+import {
+  CHANNELS,
+  CHANNEL_LABEL,
+  LINKEDIN_STATUSES,
+  LINKEDIN_STATUS_LABEL,
+  STEP_KEYS,
+  nextAction,
+  primaryOf,
+  stepLabel,
+} from "@/lib/cadence";
 import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
 import {
   Dialog,
@@ -13,12 +22,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { listPeople, listStatuses } from "@/db/queries";
+import type { listPeople } from "@/db/queries";
 import { formatDay } from "@/lib/dates";
 import { safeWebUrl } from "@/lib/links";
 
 type Person = Awaited<ReturnType<typeof listPeople>>[number];
-type Status = Awaited<ReturnType<typeof listStatuses>>[number];
 
 const FIELDS = [
   { field: "name", label: "Name" },
@@ -34,14 +42,12 @@ const FIELDS = [
 
 export function PersonDetail({
   person,
-  statuses,
   today,
   zone,
   open,
   onOpenChange,
 }: {
   person: Person;
-  statuses: Status[];
   today: string;
   zone: string;
   open: boolean;
@@ -57,17 +63,52 @@ export function PersonDetail({
           <DialogTitle>{person.name || "Person"}</DialogTitle>
         </DialogHeader>
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor={`linkedin-status-${person.id}`}>LinkedIn status</Label>
+            <select
+              id={`linkedin-status-${person.id}`}
+              className="h-12 rounded-xl border border-input bg-card px-3 text-base"
+              defaultValue={person.linkedinStatus}
+              onChange={(event) => start(() => setLinkedinStatus(person.id, event.target.value))}
+            >
+              {LINKEDIN_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {LINKEDIN_STATUS_LABEL[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`primary-${person.id}`}>Primary</Label>
+            <select
+              id={`primary-${person.id}`}
+              className="h-12 rounded-xl border border-input bg-card px-3 text-base"
+              defaultValue={person.primaryChannel ?? ""}
+              onChange={(event) => start(() => setPrimaryChannel(person.id, event.target.value))}
+            >
+              <option value=""></option>
+              {CHANNELS.map((value) => (
+                <option key={value} value={value}>
+                  {CHANNEL_LABEL[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         <div className="grid gap-2">
-          <Label htmlFor={`status-${person.id}`}>Status</Label>
+          <Label htmlFor={`step-${person.id}`}>Follow-up</Label>
           <select
-            id={`status-${person.id}`}
+            id={`step-${person.id}`}
             className="h-12 rounded-xl border border-input bg-card px-3 text-base"
-            defaultValue={person.statusId}
-            onChange={(event) => start(() => setOutreachStatus(person.id, event.target.value))}
+            defaultValue={person.step ?? ""}
+            onChange={(event) => start(() => setStep(person.id, event.target.value))}
           >
-            {statuses.map((status) => (
-              <option key={status.id} value={status.id}>
-                {status.label}
+            <option value=""></option>
+            {STEP_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {stepLabel(key, primaryOf(person))}
               </option>
             ))}
           </select>

@@ -1,9 +1,22 @@
 "use client";
 
 import { ChipSelect, type ChipOption } from "@/components/grid/chip";
-import { OUTCOME_CHIP, statusChip } from "@/lib/colors";
+import {
+  CHANNELS,
+  CHANNEL_LABEL,
+  LINKEDIN_STATUSES,
+  LINKEDIN_STATUS_LABEL,
+  STEP_KEYS,
+  isChannel,
+  isLinkedinStatus,
+  primaryOf,
+  sequenceIndex,
+  stepLabel,
+  type Channel,
+} from "@/lib/cadence";
+import { LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, STEP_CHIP } from "@/lib/colors";
 import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
-import type { Ops, Person, Status } from "./types";
+import type { Ops, Person } from "./types";
 
 export const OUTCOME_OPTIONS: ChipOption[] = OUTCOMES.map((value) => ({
   value,
@@ -11,17 +24,83 @@ export const OUTCOME_OPTIONS: ChipOption[] = OUTCOMES.map((value) => ({
   chip: OUTCOME_CHIP[value],
 }));
 
-export function statusOptions(statuses: Status[]): ChipOption[] {
-  return statuses.map((status) => ({ value: status.id, label: status.label, chip: statusChip(status) }));
+export const LINKEDIN_OPTIONS: ChipOption[] = LINKEDIN_STATUSES.map((value) => ({
+  value,
+  label: LINKEDIN_STATUS_LABEL[value],
+  chip: LINKEDIN_CHIP[value],
+}));
+
+export const PRIMARY_OPTIONS: ChipOption[] = CHANNELS.map((value) => ({
+  value,
+  label: CHANNEL_LABEL[value],
+  chip: PRIMARY_CHIP[value],
+}));
+
+const STEP_OPTIONS: Record<Channel, ChipOption[]> = {
+  linkedin: STEP_KEYS.map((key) => ({ value: key, label: stepLabel(key, "linkedin"), chip: STEP_CHIP[key] })),
+  email: STEP_KEYS.map((key) => ({ value: key, label: stepLabel(key, "email"), chip: STEP_CHIP[key] })),
+};
+
+/** Follow-up steps as this person's Primary method names them. */
+export function stepOptions(person: Pick<Person, "primaryChannel" | "linkedinStatus">) {
+  return STEP_OPTIONS[primaryOf(person)];
 }
 
-export function StatusCell({ person, options, ops }: { person: Person; options: ChipOption[]; ops: Ops }) {
+/** Every Follow-up label, in sequence order, for the column filter. */
+export const STEP_FILTER_LABELS = [
+  ...new Set(STEP_KEYS.flatMap((key) => [stepLabel(key, "linkedin"), stepLabel(key, "email")])),
+];
+
+export function linkedinLabel(p: Pick<Person, "linkedinStatus">) {
+  return isLinkedinStatus(p.linkedinStatus) ? LINKEDIN_STATUS_LABEL[p.linkedinStatus] : "";
+}
+
+export function primaryLabel(p: Pick<Person, "primaryChannel">) {
+  return isChannel(p.primaryChannel) ? CHANNEL_LABEL[p.primaryChannel] : "";
+}
+
+export function stepText(p: Pick<Person, "step" | "primaryChannel" | "linkedinStatus">) {
+  return stepLabel(p.step, primaryOf(p));
+}
+
+/** Sort order for the Follow-up column: blank first, then the sequence, Dead lead last. */
+export function stepOrder(p: Pick<Person, "step">) {
+  if (!p.step) return -1;
+  const index = sequenceIndex(p.step);
+  return index >= 0 ? index : 99;
+}
+
+export function LinkedinCell({ person, ops }: { person: Person; ops: Ops }) {
   return (
     <ChipSelect
-      ariaLabel={`Status for ${person.name || "person"}`}
-      value={person.statusId}
-      options={options}
-      onChange={(value) => ops.setStatus(person.id, value)}
+      ariaLabel={`LinkedIn status for ${person.name || "person"}`}
+      value={person.linkedinStatus}
+      options={LINKEDIN_OPTIONS}
+      onChange={(value) => ops.setLinkedin(person.id, value)}
+    />
+  );
+}
+
+export function PrimaryCell({ person, ops }: { person: Person; ops: Ops }) {
+  return (
+    <ChipSelect
+      ariaLabel={`Primary method for ${person.name || "person"}`}
+      value={person.primaryChannel ?? null}
+      options={PRIMARY_OPTIONS}
+      allowBlank
+      onChange={(value) => ops.setPrimary(person.id, value)}
+    />
+  );
+}
+
+export function StepCell({ person, ops }: { person: Person; ops: Ops }) {
+  return (
+    <ChipSelect
+      ariaLabel={`Follow-up step for ${person.name || "person"}`}
+      value={person.step ?? null}
+      options={stepOptions(person)}
+      allowBlank
+      onChange={(value) => ops.setStep(person.id, value)}
     />
   );
 }

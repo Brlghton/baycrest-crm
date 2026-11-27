@@ -3,6 +3,7 @@ import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "
 import type { InquiryStatus } from "../lib/inquiries";
 import type { ColdOutcome, ColdStatus } from "../lib/cold-calls";
 import type { Outcome } from "../lib/outcomes";
+import type { Channel, LinkedinStatus, StepKey } from "../lib/cadence";
 import type { SmsDirection, SmsKind, SmsState } from "../lib/intake/types";
 
 export type LoomChannel = "linkedin" | "email";
@@ -80,6 +81,7 @@ export const appSettings = pgTable("app_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Legacy Status options (before 2026-11-27). Outreach now uses linkedinStatus, primaryChannel and step. */
 export const outreachStatuses = pgTable(
   "outreach_statuses",
   {
@@ -106,6 +108,15 @@ export const prospects = pgTable(
     metaAds: text("meta_ads"),
     phone: text("phone"),
     notes: text("notes").notNull().default(""),
+    /** LinkedIn connection only (Not connected / Invite sent / Connected). Never starts follow-ups. */
+    linkedinStatus: text("linkedin_status").$type<LinkedinStatus>().notNull().default("not_connected"),
+    /** Primary method: the channel the Loom and follow-ups go on. */
+    primaryChannel: text("primary_channel").$type<Channel>(),
+    /** Follow-up step (null until the Loom is sent). Labels depend on primaryChannel. */
+    step: text("step").$type<StepKey>(),
+    /** When the Follow-up step last changed. The next step is counted from this date. */
+    stepChangedAt: timestamp("step_changed_at", { withTimezone: true }),
+    /** Legacy single Status column (before 2026-11-27). Kept so an older build can still run; not shown. */
     statusId: uuid("status_id")
       .notNull()
       .references(() => outreachStatuses.id, { onDelete: "restrict" }),
@@ -113,6 +124,7 @@ export const prospects = pgTable(
     lastTouchedAt: timestamp("last_touched_at", { withTimezone: true }),
     contactedAt: timestamp("contacted_at", { withTimezone: true }),
     loomSentAt: timestamp("loom_sent_at", { withTimezone: true }),
+    /** Channel the Loom went out on, stamped when the step is set to Loom sent. */
     loomChannel: text("loom_channel").$type<LoomChannel>(),
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
     calledAt: timestamp("called_at", { withTimezone: true }),

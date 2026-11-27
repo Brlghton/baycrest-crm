@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
-import { coldCallDials, coldCallLeads, inquiries, outreachStatuses, prospects, touchEvents } from "@/db/schema";
+import { coldCallDials, coldCallLeads, inquiries, prospects, touchEvents } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import type { InquiryStatus } from "@/lib/inquiries";
 import { isUuid } from "@/lib/text";
@@ -51,25 +51,20 @@ const personSort = {
   phone: prospects.phone,
   lastTouched: prospects.lastTouchedAt,
   notes: prospects.notes,
-  status: outreachStatuses.position,
+  linkedinStatus: prospects.linkedinStatus,
+  primary: prospects.primaryChannel,
+  step: prospects.step,
 } as const;
 
 export type PersonSort = keyof typeof personSort;
 
-export async function listStatuses() {
-  await requireSession();
-  return db.select().from(outreachStatuses).orderBy(asc(outreachStatuses.position), asc(outreachStatuses.label));
-}
-
 export async function listPeople(filter: {
   q?: string;
-  statusId?: string;
   sort?: PersonSort;
   dir?: "asc" | "desc";
 }) {
   await requireSession();
   const clauses = [];
-  if (filter.statusId && isUuid(filter.statusId)) clauses.push(eq(prospects.statusId, filter.statusId));
   if (filter.q) {
     const term = `%${filter.q.replaceAll("%", "").replaceAll("_", "")}%`;
     clauses.push(
@@ -101,11 +96,10 @@ export async function listPeople(filter: {
       metaAds: prospects.metaAds,
       phone: prospects.phone,
       notes: prospects.notes,
-      statusId: prospects.statusId,
-      statusLabel: outreachStatuses.label,
-      statusKey: outreachStatuses.key,
-      statusPosition: outreachStatuses.position,
-      statusChangedAt: prospects.statusChangedAt,
+      linkedinStatus: prospects.linkedinStatus,
+      primaryChannel: prospects.primaryChannel,
+      step: prospects.step,
+      stepChangedAt: prospects.stepChangedAt,
       lastTouchedAt: prospects.lastTouchedAt,
       contactedAt: prospects.contactedAt,
       loomSentAt: prospects.loomSentAt,
@@ -118,19 +112,9 @@ export async function listPeople(filter: {
       outcome: prospects.outcome,
     })
     .from(prospects)
-    .innerJoin(outreachStatuses, eq(prospects.statusId, outreachStatuses.id))
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(direction(sort), asc(prospects.name))
     .limit(1000);
-}
-
-export async function statusUsage() {
-  await requireSession();
-  const rows = await db
-    .select({ statusId: prospects.statusId, total: count() })
-    .from(prospects)
-    .groupBy(prospects.statusId);
-  return new Map(rows.map((row) => [row.statusId, row.total]));
 }
 
 export async function listTouchEvents() {
@@ -143,29 +127,11 @@ export async function listTouchEvents() {
     .from(touchEvents);
 }
 
-export async function funnelCounts() {
-  await requireSession();
-  return db
-    .select({
-      statusId: outreachStatuses.id,
-      label: outreachStatuses.label,
-      total: sql<number>`count(${prospects.id})::int`,
-    })
-    .from(outreachStatuses)
-    .leftJoin(prospects, eq(prospects.statusId, outreachStatuses.id))
-    .groupBy(outreachStatuses.id, outreachStatuses.label, outreachStatuses.position)
-    .orderBy(asc(outreachStatuses.position));
-}
-
 /** Everything the Outreach tabs need, fetched once in parallel so tab switches never hit the server. */
 export async function loadOutreach() {
   await requireSession();
-  const [statuses, people, events] = await Promise.all([
-    listStatuses(),
-    listPeople({ sort: "name", dir: "asc" }),
-    listTouchEvents(),
-  ]);
-  return { statuses, people, events };
+  const [people, events] = await Promise.all([listPeople({ sort: "name", dir: "asc" }), listTouchEvents()]);
+  return { people, events };
 }
 
 /** Cold Calls People, newest first. */

@@ -8,8 +8,8 @@ import { CHIP } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl, telHref } from "@/lib/links";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
-import { NameCell, OutcomeCell, StatusCell, statusOptions } from "./cells";
-import type { Ops, Person, Status } from "./types";
+import { NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
+import type { Ops, Person } from "./types";
 
 type Row = { person: Person; due: DueAction };
 
@@ -21,14 +21,17 @@ function actionFor({ person, due }: Row): { text: string; href: string | null; e
     const text = n >= TOTAL_CALLS ? `Call them, last try (${n} of ${TOTAL_CALLS})` : n > 1 ? `Call them + voicemail (${n} of ${TOTAL_CALLS})` : `Call them (${n} of ${TOTAL_CALLS})`;
     return { text: href ? text : `${text}, add a phone number`, href, external: false };
   }
-  if (due.kind === "email") {
-    const href = mailtoHref(person.email);
-    const text = due.step === "email_sent" && person.linkedinUrl ? "Email them the Loom" : "Email follow-up";
-    return { text: href ? text : `${text} (add an email)`, href, external: false };
+  if (due.channel === "linkedin") {
+    const href = safeWebUrl(person.linkedinUrl);
+    return { text: href ? "Follow up on LinkedIn" : "Follow up on LinkedIn (add their LinkedIn)", href, external: true };
   }
-  if (due.channel === "linkedin") return { text: "Follow up on LinkedIn", href: safeWebUrl(person.linkedinUrl), external: true };
-  if (due.channel === "email") return { text: "Follow up by email", href: mailtoHref(person.email), external: false };
-  return { text: "Follow up (add LinkedIn or email)", href: null, external: false };
+  const href = mailtoHref(person.email);
+  let text = "Follow up by email";
+  if (due.primary === "linkedin" && due.step === "follow_up_2") text = "Email them the Loom";
+  else if (due.primary === "linkedin" && due.step === "follow_up_3") text = "Email follow-up";
+  else if (due.step === "follow_up_2") text = "Email follow-up 2";
+  else if (due.step === "follow_up_3") text = "Email follow-up 3";
+  return { text: href ? text : `${text} (add an email)`, href, external: false };
 }
 
 function ActionCell({ row }: { row: Row }) {
@@ -50,13 +53,11 @@ function ActionCell({ row }: { row: Row }) {
 
 export function TodayView({
   people,
-  statuses,
   ops,
   today,
   zone,
 }: {
   people: Person[];
-  statuses: Status[];
   ops: Ops;
   today: string;
   zone: string;
@@ -78,8 +79,8 @@ export function TodayView({
     return { dueItems, upcomingItems };
   }, [people, today, zone]);
 
-  const todayColumns = useMemo(() => columnsFor("today", statuses, ops), [statuses, ops]);
-  const upcomingColumns = useMemo(() => columnsFor("upcoming", statuses, ops), [statuses, ops]);
+  const todayColumns = useMemo(() => columnsFor("today", ops), [ops]);
+  const upcomingColumns = useMemo(() => columnsFor("upcoming", ops), [ops]);
 
   return (
     <div className="grid gap-8">
@@ -96,8 +97,7 @@ function rowKey(row: Row) {
   return row.person.id;
 }
 
-function columnsFor(mode: "today" | "upcoming", statuses: Status[], ops: Ops): Column<Row>[] {
-  const options = statusOptions(statuses);
+function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
   const cols: Column<Row>[] = [
     {
       id: "name",
@@ -158,14 +158,22 @@ function columnsFor(mode: "today" | "upcoming", statuses: Status[], ops: Ops): C
       cell: (r) => <span className="block truncate px-2">{r.person.firm}</span>,
     },
     {
-      id: "status",
-      label: "Status",
+      id: "primary",
+      label: "Primary",
+      kind: "enum",
+      className: "min-w-28",
+      value: (r) => primaryLabel(r.person),
+      cell: (r) => <PrimaryCell person={r.person} ops={ops} />,
+    },
+    {
+      id: "step",
+      label: "Follow-up",
       kind: "enum",
       className: "min-w-40",
-      options: statuses.map((s) => s.label),
-      value: (r) => r.person.statusLabel,
-      sortValue: (r) => r.person.statusPosition,
-      cell: (r) => <StatusCell person={r.person} options={options} ops={ops} />,
+      options: STEP_FILTER_LABELS,
+      value: (r) => stepText(r.person),
+      sortValue: (r) => stepOrder(r.person),
+      cell: (r) => <StepCell person={r.person} ops={ops} />,
     },
     {
       id: "outcome",
@@ -231,7 +239,8 @@ const TODAY_WIDTHS: Record<string, number> = {
   action: 290,
   due: 110,
   done: 90,
-  status: 170,
+  primary: 120,
+  step: 170,
   outcome: 160,
   linkedin: 100,
   email: 250,

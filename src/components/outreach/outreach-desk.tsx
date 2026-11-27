@@ -3,8 +3,10 @@
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
   advanceStepQuick,
+  setLinkedinStatus,
   setOutcome as setOutcomeAction,
-  setOutreachStatus,
+  setPrimaryChannel,
+  setStep as setStepAction,
   updateProspectField,
 } from "@/app/outreach/actions";
 import { PersonDetail } from "@/components/person-detail";
@@ -12,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { MetricsView } from "./metrics-view";
 import { PeopleView } from "./people-view";
 import { TodayView } from "./today-view";
-import type { Ops, Person, Status, TouchEventRow } from "./types";
+import type { Ops, Person, TouchEventRow } from "./types";
 
 const TABS = [
   { id: "today", label: "Today" },
@@ -25,14 +27,12 @@ export type Tab = (typeof TABS)[number]["id"];
 export function OutreachDesk({
   initialTab,
   people: serverPeople,
-  statuses,
   events,
   today,
   zone,
 }: {
   initialTab: Tab;
   people: Person[];
-  statuses: Status[];
   events: TouchEventRow[];
   today: string;
   zone: string;
@@ -55,9 +55,6 @@ export function OutreachDesk({
     [serverPeople, patches],
   );
 
-  const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
-  const statusByKey = useMemo(() => new Map(statuses.map((s) => [s.key, s])), [statuses]);
-
   const patch = useCallback((id: string, change: Partial<Person>) => {
     setPatches((current) => ({ ...current, [id]: { ...current[id], ...change } }));
   }, []);
@@ -68,35 +65,38 @@ export function OutreachDesk({
         patch(id, { [field]: value } as Partial<Person>);
         start(() => updateProspectField(id, field, value));
       },
-      setStatus: (id, statusId) => {
-        const s = statusById.get(statusId);
-        if (s) {
-          patch(id, { statusId, statusLabel: s.label, statusKey: s.key, statusPosition: s.position, statusChangedAt: new Date() });
-        }
-        start(() => setOutreachStatus(id, statusId));
+      setLinkedin: (id, value) => {
+        setPatches((current) => {
+          const local = current[id] ?? {};
+          const step = "step" in local ? local.step : serverPeople.find((p) => p.id === id)?.step;
+          const change: Partial<Person> = { linkedinStatus: value as Person["linkedinStatus"] };
+          // Mirrors the server: Connected makes LinkedIn primary unless they're already in the sequence.
+          if (value === "connected" && !step) change.primaryChannel = "linkedin";
+          return { ...current, [id]: { ...local, ...change } };
+        });
+        start(() => setLinkedinStatus(id, value));
+      },
+      setPrimary: (id, value) => {
+        patch(id, { primaryChannel: (value || null) as Person["primaryChannel"] });
+        start(() => setPrimaryChannel(id, value));
+      },
+      setStep: (id, value) => {
+        const now = new Date();
+        patch(id, { step: (value || null) as Person["step"], stepChangedAt: value ? now : null, lastTouchedAt: value ? now : undefined });
+        start(() => setStepAction(id, value));
       },
       setOutcome: (id, outcome) => {
         patch(id, { outcome: (outcome || null) as Person["outcome"] });
         start(async () => void (await setOutcomeAction(id, outcome)));
       },
       completeStep: (id, step) => {
-        const s = statusByKey.get(step);
         const now = new Date();
-        if (s) {
-          patch(id, {
-            statusId: s.id,
-            statusLabel: s.label,
-            statusKey: s.key,
-            statusPosition: s.position,
-            statusChangedAt: now,
-            lastTouchedAt: now,
-          });
-        }
+        patch(id, { step, stepChangedAt: now, lastTouchedAt: now });
         start(() => advanceStepQuick(id, step));
       },
       openPerson: (id) => setOpenId(id),
     }),
-    [patch, statusById, statusByKey],
+    [patch, serverPeople],
   );
 
   function go(next: Tab) {
@@ -132,17 +132,17 @@ export function OutreachDesk({
 
       {visited.has("today") ? (
         <div hidden={tab !== "today"} data-view="today">
-          <TodayView people={people} statuses={statuses} ops={ops} today={today} zone={zone} />
+          <TodayView people={people} ops={ops} today={today} zone={zone} />
         </div>
       ) : null}
       {visited.has("people") ? (
         <div hidden={tab !== "people"} data-view="people">
-          <PeopleView people={people} statuses={statuses} ops={ops} today={today} zone={zone} />
+          <PeopleView people={people} ops={ops} today={today} zone={zone} />
         </div>
       ) : null}
       {visited.has("metrics") ? (
         <div hidden={tab !== "metrics"} data-view="metrics">
-          <MetricsView people={people} statuses={statuses} events={events} zone={zone} />
+          <MetricsView people={people} events={events} zone={zone} />
         </div>
       ) : null}
 
@@ -150,7 +150,6 @@ export function OutreachDesk({
         <PersonDetail
           key={openPerson.id}
           person={openPerson}
-          statuses={statuses}
           today={today}
           zone={zone}
           open
