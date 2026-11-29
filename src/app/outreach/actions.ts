@@ -276,6 +276,14 @@ export async function setPrimaryChannel(id: string, value: string) {
   refresh();
 }
 
+/** Tracking only. Does not change the Follow-up step, Loom sent date, or Looms sent metric. */
+export async function setLoomMade(id: string, value: boolean) {
+  await requireSession();
+  if (!isUuid(id) || typeof value !== "boolean") return;
+  await db.update(prospects).set({ loomMade: value, updatedAt: new Date() }).where(eq(prospects.id, id));
+  refresh();
+}
+
 export async function resetPeopleToFreshList() {
   await requireSession();
   const statusId = await legacyStatusId();
@@ -298,6 +306,7 @@ export async function resetPeopleToFreshList() {
     contactedAt: null,
     loomSentAt: null,
     loomChannel: null,
+    loomMade: false,
     followUpAt: null,
     calledAt: null,
     positiveReplyAt: null,

@@ -93,6 +93,23 @@ export function PrimaryCell({ person, ops }: { person: Person; ops: Ops }) {
   );
 }
 
+export function LoomMadeCell({ person, ops }: { person: Person; ops: Ops }) {
+  const recorded = Boolean(person.loomMade);
+  const title = recorded ? "Loom recorded" : "No Loom recorded";
+  return (
+    <label className="flex h-8 w-full items-center justify-center">
+      <input
+        type="checkbox"
+        className="size-4"
+        checked={recorded}
+        title={title}
+        aria-label={`Loom Made for ${person.name || "person"}: ${title}`}
+        onChange={(event) => ops.setLoomMade(person.id, event.target.checked)}
+      />
+    </label>
+  );
+}
+
 export function StepCell({ person, ops }: { person: Person; ops: Ops }) {
   return (
     <ChipSelect

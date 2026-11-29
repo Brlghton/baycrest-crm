@@ -6,6 +6,7 @@ export type MetricPerson = {
   stepChangedAt?: Date | string | null;
   step?: string | null;
   linkedinStatus?: string | null;
+  loomMade?: boolean | null;
 };
 
 export type MetricEvent = {
@@ -24,7 +25,7 @@ const EVENT_TOTALS = {
   closed: 0,
 };
 
-export type OutreachTotals = typeof EVENT_TOTALS;
+export type OutreachTotals = typeof EVENT_TOTALS & { loom_made: number };
 
 /** The Loom went out if it was dated, or if Follow-up is at or past Loom sent. */
 export function personHasLoom(person: MetricPerson) {
@@ -46,7 +47,7 @@ export function contactedDate(person: MetricPerson) {
 }
 
 export function countEventKinds(events: MetricEvent[]): OutreachTotals {
-  const totals = { ...EVENT_TOTALS };
+  const totals: OutreachTotals = { ...EVENT_TOTALS, loom_made: 0 };
   for (const event of events) {
     if (event.kind in totals) totals[event.kind as keyof OutreachTotals] += 1;
   }
@@ -56,12 +57,14 @@ export function countEventKinds(events: MetricEvent[]): OutreachTotals {
 /**
  * Headline Outreach metrics. Contacted and Looms sent are unique people
  * (a missing touch-log row should not drop someone who is clearly past that stage).
+ * Looms made is a separate tracking checkbox and never changes Looms sent.
  * Follow-ups, calls, and weekly outcome ticks still come from the touch log.
  */
 export function outreachTotals(people: MetricPerson[], events: MetricEvent[]): OutreachTotals {
   const totals = countEventKinds(events);
   totals.contacted = people.filter(personWasContacted).length;
   totals.loom_sent = people.filter(personHasLoom).length;
+  totals.loom_made = people.filter((person) => person.loomMade === true).length;
   return totals;
 }
 

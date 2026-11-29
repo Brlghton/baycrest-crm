@@ -1,7 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
-import { setLinkedinStatus, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
+import { useState, useTransition } from "react";
+import { setLinkedinStatus, setLoomMade, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
 import {
   CHANNELS,
   CHANNEL_LABEL,
@@ -97,6 +97,8 @@ export function PersonDetail({
           </div>
         </div>
 
+        <LoomMadeField key={person.id} personId={person.id} initial={Boolean(person.loomMade)} start={start} />
+
         <div className="grid gap-2">
           <Label htmlFor={`step-${person.id}`}>Follow-up</Label>
           <select
@@ -182,5 +184,38 @@ export function PersonDetail({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LoomMadeField({
+  personId,
+  initial,
+  start,
+}: {
+  personId: string;
+  initial: boolean;
+  start: (action: () => void) => void;
+}) {
+  const [recorded, setRecorded] = useState(initial);
+  const title = recorded ? "Loom recorded" : "No Loom recorded";
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={`loom-made-${personId}`}>Loom Made</Label>
+      <label className="flex h-12 items-center gap-3 rounded-xl border border-input bg-card px-3 text-base">
+        <input
+          id={`loom-made-${personId}`}
+          type="checkbox"
+          className="size-4"
+          checked={recorded}
+          title={title}
+          onChange={(event) => {
+            const on = event.target.checked;
+            setRecorded(on);
+            start(() => setLoomMade(personId, on));
+          }}
+        />
+        <span>{title}</span>
+      </label>
+    </div>
   );
 }

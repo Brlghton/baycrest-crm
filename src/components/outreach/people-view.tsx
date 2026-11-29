@@ -11,6 +11,7 @@ import { formatDay } from "@/lib/dates";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
 import {
   LinkedinCell,
+  LoomMadeCell,
   NameCell,
   OutcomeCell,
   PrimaryCell,
@@ -115,6 +116,16 @@ export function PeopleView({
         cell: (p) => <PrimaryCell person={p} ops={ops} />,
       },
       {
+        id: "loomMade",
+        label: "Loom Made",
+        kind: "enum",
+        className: "min-w-28",
+        options: ["Loom recorded", "No Loom recorded"],
+        value: (p) => (p.loomMade ? "Loom recorded" : "No Loom recorded"),
+        sortValue: (p) => (p.loomMade ? 1 : 0),
+        cell: (p) => <LoomMadeCell person={p} ops={ops} />,
+      },
+      {
         id: "step",
         label: "Follow-up",
         kind: "enum",
@@ -183,7 +194,7 @@ export function PeopleView({
       columns={columns}
       rowKey={rowKey}
       selection={selection}
-      cardFields={["linkedinStatus", "primary", "step", "next", "firm", "phone"]}
+      cardFields={["linkedinStatus", "primary", "loomMade", "step", "next", "firm", "phone"]}
       empty="No people yet."
       toolbar={({ visible, filtered, clear }) => (
         <div className="flex flex-wrap items-center gap-2">
@@ -251,6 +262,7 @@ const PEOPLE_WIDTHS: Record<string, number> = {
   metaAds: 230,
   linkedinStatus: 160,
   primary: 120,
+  loomMade: 120,
   step: 170,
   next: 190,
   outcome: 160,

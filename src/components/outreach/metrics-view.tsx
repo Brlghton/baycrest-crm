@@ -58,9 +58,10 @@ export function MetricsView({
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Tile label="Contacted" value={data.totals.contacted} />
         <Tile label="Looms sent" value={data.totals.loom_sent} />
+        <Tile label="Looms made" value={data.totals.loom_made} />
         <Tile label="Replies" value={data.replies} />
         <Tile label="Positive reply rate" value={rate == null ? "0%" : `${Math.round(rate * 100)}%`} />
         <Tile label="Booked" value={data.outcomes.booked + data.outcomes.closed} />

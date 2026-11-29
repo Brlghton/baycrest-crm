@@ -112,6 +112,8 @@ export const prospects = pgTable(
     linkedinStatus: text("linkedin_status").$type<LinkedinStatus>().notNull().default("not_connected"),
     /** Primary method: the channel the Loom and follow-ups go on. */
     primaryChannel: text("primary_channel").$type<Channel>(),
+    /** Tracking only: Brighton checked that he recorded a Loom. Does not start the sequence or affect Looms sent. */
+    loomMade: boolean("loom_made").notNull().default(false),
     /** Follow-up step (null until the Loom is sent). Labels depend on primaryChannel. */
     step: text("step").$type<StepKey>(),
     /** When the Follow-up step last changed. The next step is counted from this date. */

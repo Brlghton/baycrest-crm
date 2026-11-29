@@ -98,6 +98,7 @@ export async function listPeople(filter: {
       notes: prospects.notes,
       linkedinStatus: prospects.linkedinStatus,
       primaryChannel: prospects.primaryChannel,
+      loomMade: prospects.loomMade,
       step: prospects.step,
       stepChangedAt: prospects.stepChangedAt,
       lastTouchedAt: prospects.lastTouchedAt,

@@ -10,6 +10,8 @@ export type Ops = {
   setLinkedin: (id: string, value: string) => void;
   /** Primary method: linkedin / email ("" clears). */
   setPrimary: (id: string, value: string) => void;
+  /** Tracking only: whether a Loom was recorded. */
+  setLoomMade: (id: string, value: boolean) => void;
   /** Follow-up step ("" clears). */
   setStep: (id: string, value: string) => void;
   setOutcome: (id: string, outcome: string) => void;

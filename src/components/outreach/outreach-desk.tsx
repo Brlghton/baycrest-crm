@@ -5,6 +5,7 @@ import {
   advanceStepQuick,
   setLinkedinStatus,
   setOutcome as setOutcomeAction,
+  setLoomMade,
   setPrimaryChannel,
   setStep as setStepAction,
   updateProspectField,
@@ -79,6 +80,10 @@ export function OutreachDesk({
       setPrimary: (id, value) => {
         patch(id, { primaryChannel: (value || null) as Person["primaryChannel"] });
         start(() => setPrimaryChannel(id, value));
+      },
+      setLoomMade: (id, value) => {
+        patch(id, { loomMade: value });
+        start(() => setLoomMade(id, value));
       },
       setStep: (id, value) => {
         const now = new Date();

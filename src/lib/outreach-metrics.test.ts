@@ -28,6 +28,22 @@ test("Looms sent counts unique people past Loom sent, even with a missing touch 
   assert.equal(outreachTotals(people, events).contacted, 5);
 });
 
+test("Looms made counts checked people and does not change Looms sent", () => {
+  const people = [
+    { loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent", loomMade: true },
+    { loomSentAt: "2026-11-20T16:00:00Z", step: "follow_up_1", loomMade: false },
+    { loomSentAt: null, step: null, loomMade: true },
+    { loomSentAt: null, step: null },
+  ];
+  const totals = outreachTotals(people, []);
+  assert.equal(totals.loom_made, 2);
+  assert.equal(totals.loom_sent, 2);
+});
+
+test("unchecked or missing Loom Made does not count as Looms made", () => {
+  assert.equal(outreachTotals([{ loomMade: false }, { loomMade: null }, {}], []).loom_made, 0);
+});
+
 test("a Loom date or a later Follow-up step both count; dead lead without a Loom does not", () => {
   assert.equal(personHasLoom({ loomSentAt: "2026-11-20T15:00:00Z", step: null }), true);
   assert.equal(personHasLoom({ loomSentAt: null, step: "call_3" }), true);
