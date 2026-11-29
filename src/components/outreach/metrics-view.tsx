@@ -5,6 +5,7 @@ import { ChipPill } from "@/components/grid/chip";
 import { Panel } from "@/components/panel";
 import { ENDING_OUTCOMES, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, STEP_KEYS, stepLabel } from "@/lib/cadence";
 import { LINKEDIN_CHIP, OUTCOME_CHIP, STEP_CHIP } from "@/lib/colors";
+import { lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
 import type { Person, TouchEventRow } from "./types";
 
@@ -44,10 +45,10 @@ export function MetricsView({
     }
     const replies = outcomes.positive_reply + outcomes.negative_reply + outcomes.booked + outcomes.closed;
     const positive = outcomes.positive_reply + outcomes.booked + outcomes.closed;
-    const totals = countKinds(events);
+    const totals = outreachTotals(people, events);
     const weeks = lastWeeks(8, zone).map((week) => ({
       week,
-      counts: countKinds(events.filter((event) => weekStart(event.occurredAt, zone) === week)),
+      counts: outreachWeekCounts(people, events, week, zone),
     }));
     return { outcomes, byLinkedin, funnel, replies, positive, totals, weeks };
   }, [people, events, zone]);
@@ -203,52 +204,6 @@ function Tile({ label, value }: { label: string; value: number | string }) {
       <p className="mt-2 text-3xl font-semibold tracking-[-0.04em]">{value}</p>
     </Panel>
   );
-}
-
-function countKinds(events: TouchEventRow[]) {
-  const totals = {
-    contacted: 0,
-    loom_sent: 0,
-    follow_up: 0,
-    call: 0,
-    positive_reply: 0,
-    negative_reply: 0,
-    call_booked: 0,
-    closed: 0,
-  };
-  for (const event of events) {
-    if (event.kind in totals) totals[event.kind as keyof typeof totals] += 1;
-  }
-  return totals;
-}
-
-const dayFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function weekStart(value: Date | string, timeZone: string) {
-  const date = value instanceof Date ? value : new Date(value);
-  let fmt = dayFormatters.get(timeZone);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-    dayFormatters.set(timeZone, fmt);
-  }
-  const [year, month, day] = fmt.format(date).split("-").map(Number);
-  const utc = new Date(Date.UTC(year, month - 1, day));
-  const weekday = utc.getUTCDay();
-  utc.setUTCDate(utc.getUTCDate() - (weekday === 0 ? 6 : weekday - 1));
-  return utc.toISOString().slice(0, 10);
-}
-
-function lastWeeks(count: number, timeZone: string) {
-  const current = weekStart(new Date(), timeZone);
-  const [year, month, day] = current.split("-").map(Number);
-  const start = new Date(Date.UTC(year, month - 1, day));
-  const weeks: string[] = [];
-  for (let index = count - 1; index >= 0; index -= 1) {
-    const date = new Date(start);
-    date.setUTCDate(start.getUTCDate() - index * 7);
-    weeks.push(date.toISOString().slice(0, 10));
-  }
-  return weeks;
 }
 
 function formatWeek(iso: string) {

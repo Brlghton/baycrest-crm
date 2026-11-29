@@ -31,7 +31,10 @@ test("templates follow the copy rules", () => {
   assert.match(firstText(who), /Reply STOP to opt out\.$/);
   assert.ok(firstText(who).includes(LINK));
   assert.match(firstText({ name: null, firm: null }), /^Hi there, .* for your firm\./);
-  assert.match(pricingReply(who), /\$1,200 USD per booked consultation/);
+  for (const text of all) {
+    assert.match(text, /Reply STOP to opt out\.$/);
+  }
+  assert.match(pricingReply(who), /\$1,700 USD per consultation/);
   assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
   assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));
 });

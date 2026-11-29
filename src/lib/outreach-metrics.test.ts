@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loomDate, outreachTotals, outreachWeekCounts, personHasLoom, personWasContacted, weekStart } from "./outreach-metrics";
+
+const TZ = "America/Toronto";
+
+test("Looms sent counts unique people past Loom sent, even with a missing touch event", () => {
+  const people = [
+    { loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent" },
+    { loomSentAt: "2026-11-20T16:00:00Z", step: "follow_up_1" },
+    { loomSentAt: "2026-11-21T15:00:00Z", step: "call_1" },
+    { loomSentAt: "2026-11-21T16:00:00Z", step: "follow_up_2" },
+    // Jumped straight to a later step: no loomSentAt and no loom_sent event.
+    { loomSentAt: null, step: "follow_up_1", stepChangedAt: "2026-11-24T15:00:00Z" },
+    { loomSentAt: null, step: null },
+    { loomSentAt: null, step: "dead_lead" },
+  ];
+
+  const events = [
+    { kind: "loom_sent", occurredAt: "2026-11-20T15:00:00Z" },
+    { kind: "loom_sent", occurredAt: "2026-11-20T16:00:00Z" },
+    { kind: "loom_sent", occurredAt: "2026-11-21T15:00:00Z" },
+    { kind: "loom_sent", occurredAt: "2026-11-21T16:00:00Z" },
+  ];
+
+  assert.equal(people.filter(personHasLoom).length, 5);
+  assert.equal(outreachTotals(people, events).loom_sent, 5);
+  assert.equal(outreachTotals(people, events).contacted, 5);
+});
+
+test("a Loom date or a later Follow-up step both count; dead lead without a Loom does not", () => {
+  assert.equal(personHasLoom({ loomSentAt: "2026-11-20T15:00:00Z", step: null }), true);
+  assert.equal(personHasLoom({ loomSentAt: null, step: "call_3" }), true);
+  assert.equal(personHasLoom({ loomSentAt: null, step: "dead_lead" }), false);
+  assert.equal(personHasLoom({ loomSentAt: "2026-11-20T15:00:00Z", step: "dead_lead" }), true);
+  assert.equal(personHasLoom({ loomSentAt: "", step: null }), false);
+});
+
+test("Contacted counts people with a contact date, a Loom, or a LinkedIn invite", () => {
+  assert.equal(personWasContacted({ contactedAt: "2026-11-01T15:00:00Z" }), true);
+  assert.equal(personWasContacted({ linkedinStatus: "invite_sent" }), true);
+  assert.equal(personWasContacted({ linkedinStatus: "connected" }), true);
+  assert.equal(personWasContacted({ linkedinStatus: "not_connected", step: null, contactedAt: null }), false);
+  const people = [
+    { contactedAt: "2026-11-01T15:00:00Z", linkedinStatus: "invite_sent" },
+    { contactedAt: null, linkedinStatus: "connected" },
+    { contactedAt: null, linkedinStatus: "not_connected", step: null },
+  ];
+  const events = [{ kind: "contacted", occurredAt: "2026-11-01T15:00:00Z" }];
+  assert.equal(outreachTotals(people, events).contacted, 2);
+});
+
+test("weekly Looms uses the person's Loom date, or the step-change date when the Loom date is missing", () => {
+  const people = [
+    { loomSentAt: "2026-11-24T15:00:00Z", step: "loom_sent" },
+    { loomSentAt: null, step: "follow_up_1", stepChangedAt: "2026-11-25T15:00:00Z" },
+  ];
+  const week = weekStart("2026-11-24T15:00:00Z", TZ);
+  const counts = outreachWeekCounts(people, [], week, TZ);
+  assert.equal(counts.loom_sent, 2);
+  assert.equal(loomDate(people[1])?.toISOString(), "2026-11-25T15:00:00.000Z");
+  assert.equal(outreachWeekCounts(people, [], weekStart("2026-11-16T15:00:00Z", TZ), TZ).loom_sent, 0);
+});

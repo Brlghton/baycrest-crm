@@ -26,21 +26,21 @@ export function firstText(who: Who, link = bookingLink()) {
 
 export function followUpText(who: Who, link = bookingLink()) {
   const hi = firstName(who.name) ?? "there";
-  return `Hi ${hi}, Brighton from Baycrest following up. If more booked PI consultations for ${firmName(who.firm)} are still a priority, here is my calendar for a quick call: ${link} If now is not the right time, no worries.`;
+  return `Hi ${hi}, Brighton from Baycrest following up. If more booked PI consultations for ${firmName(who.firm)} are still a priority, here is my calendar for a quick call: ${link} If now is not the right time, no worries. Reply STOP to opt out.`;
 }
 
 export function generalReply(who: Who, link = bookingLink()) {
   const name = firstName(who.name);
-  return `Thanks${name ? ` ${name}` : ""}, appreciate it. The fastest way to get you real answers is a quick call with me. Pick any time that works: ${link} I'll also follow up personally. Brighton, Baycrest`;
+  return `Thanks${name ? ` ${name}` : ""}, appreciate it. The fastest way to get you real answers is a quick call with me. Pick any time that works: ${link} I'll also follow up personally. Brighton, Baycrest. Reply STOP to opt out.`;
 }
 
 export function pricingReply(_who: Who, link = bookingLink()) {
-  return `Good question. It's $1,700 USD per consultation, prepaid in batches, and you start with a batch of 5. Any booking that doesn't meet your criteria gets replaced free. Happy to walk you through it on a quick call: ${link} Brighton, Baycrest`;
+  return `Good question. It's $1,700 USD per consultation, prepaid in batches, and you start with a batch of 5. Any booking that doesn't meet your criteria gets replaced free. Happy to walk you through it on a quick call: ${link} Brighton, Baycrest. Reply STOP to opt out.`;
 }
 
 export function bookedReply(who: Who) {
   const name = firstName(who.name);
-  return `Perfect, thanks${name ? ` ${name}` : ""}. Talk soon. Brighton, Baycrest`;
+  return `Perfect, thanks${name ? ` ${name}` : ""}. Talk soon. Brighton, Baycrest. Reply STOP to opt out.`;
 }
 
 function clipQuote(body: string, max = 320) {

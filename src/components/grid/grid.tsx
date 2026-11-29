@@ -64,7 +64,7 @@ export function Grid<T>({
   selection,
   toolbar,
   empty = "No rows.",
-  maxHeight = "max-h-[calc(100dvh-15rem)]",
+  maxHeight,
   cardFields,
 }: {
   /** Phone cards: column ids shown under the name, in order. The rest sit behind More details. */
@@ -75,8 +75,11 @@ export function Grid<T>({
   selection?: Selection;
   toolbar?: (state: { visible: T[]; filtered: boolean; clear: () => void }) => ReactNode;
   empty?: string;
+  /** When set, the sheet uses this max-height class instead of filling the remaining viewport. */
   maxHeight?: string;
 }) {
+  const fillViewport = maxHeight == null;
+  const heightClass = maxHeight ?? "max-h-[calc(100dvh-18rem)]";
   const [filters, setFilters] = useState<Record<string, Filter>>({});
   const [sort, setSort] = useState<Sort>(null);
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
@@ -148,6 +151,37 @@ export function Grid<T>({
     const h = firstRow.current?.getBoundingClientRect().height;
     if (h && Math.abs(h - rowH) > 0.5) setRowH(h);
   }, [rowH, visible]);
+
+  // Pin the horizontal scrollbar to the bottom of the window on the people sheets.
+  // A guessed max-height left the slider just below the fold, so it is measured
+  // from the sheet's top to the main padding at the bottom of the viewport.
+  useLayoutEffect(() => {
+    if (phone || !fillViewport) return;
+    const el = scroller.current;
+    if (!el) return;
+    let last = 0;
+    const update = () => {
+      const top = el.getBoundingClientRect().top;
+      const main = el.closest("main");
+      const pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 16;
+      const available = Math.max(180, Math.floor(window.innerHeight - top - pad));
+      if (available === last) return;
+      last = available;
+      el.style.height = `${available}px`;
+      el.style.maxHeight = `${available}px`;
+    };
+    update();
+    const frame = () => requestAnimationFrame(update);
+    const observer = new ResizeObserver(frame);
+    if (el.parentElement) observer.observe(el.parentElement);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      el.style.height = "";
+      el.style.maxHeight = "";
+    };
+  }, [phone, fillViewport, visible.length]);
 
   const virtual = visible.length > VIRTUALIZE_AFTER;
   const overscan = 15;
@@ -306,8 +340,8 @@ export function Grid<T>({
       <div
         ref={scroller}
         className={cn(
-          "-mx-4 overflow-auto overscroll-x-contain border-y border-[#c7c9cc] bg-white max-sm:invisible sm:mx-0 sm:border",
-          maxHeight,
+          "sheet-scroller -mx-4 overflow-auto overscroll-x-contain border-y border-[#c7c9cc] bg-white max-sm:invisible sm:mx-0 sm:border",
+          heightClass,
         )}
       >
         <table

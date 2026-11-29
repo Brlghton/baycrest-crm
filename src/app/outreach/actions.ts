@@ -203,8 +203,11 @@ async function applyStepChange(id: string, step: StepKey | null) {
     patch.contactedAt = now;
     events.push({ kind: "contacted", channel: null });
   }
-  if (step === "loom_sent") {
-    // Starting the sequence locks in the Primary method if it was never picked.
+  const from = sequenceIndex(current.step);
+  const to = sequenceIndex(step);
+  // Any Follow-up step at or past Loom sent means the Loom went out, even if
+  // the column was jumped straight to a later step (so Metrics doesn't miss them).
+  if (to >= 0) {
     if (!isChannel(current.primaryChannel)) patch.primaryChannel = primary;
     if (current.loomSentAt == null) {
       patch.loomSentAt = now;
@@ -213,8 +216,6 @@ async function applyStepChange(id: string, step: StepKey | null) {
       events.push({ kind: "loom_sent", channel: primary });
     }
   }
-  const from = sequenceIndex(current.step);
-  const to = sequenceIndex(step);
   if (to > 0 && to > from && isSequenceKey(step)) {
     const kind = stepKind(step);
     events.push({ kind: kind === "call" ? "call" : "follow_up", channel: stepChannel(step, primary) });
