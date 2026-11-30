@@ -122,6 +122,7 @@ export async function listTouchEvents() {
   await requireSession();
   return db
     .select({
+      prospectId: touchEvents.prospectId,
       kind: touchEvents.kind,
       occurredAt: touchEvents.occurredAt,
     })

@@ -1,15 +1,18 @@
 import { sequenceIndex } from "./cadence";
 
 export type MetricPerson = {
+  id?: string;
   contactedAt?: Date | string | null;
   loomSentAt?: Date | string | null;
   stepChangedAt?: Date | string | null;
   step?: string | null;
   linkedinStatus?: string | null;
   loomMade?: boolean | null;
+  calledAt?: Date | string | null;
 };
 
 export type MetricEvent = {
+  prospectId?: string | null;
   kind: string;
   occurredAt: Date | string;
 };
@@ -32,18 +35,44 @@ export function personHasLoom(person: MetricPerson) {
   return hasDate(person.loomSentAt) || sequenceIndex(person.step) >= 0;
 }
 
-/** First contact: a contact date, a Loom, or a LinkedIn invite / connection. */
-export function personWasContacted(person: MetricPerson) {
-  if (hasDate(person.contactedAt) || personHasLoom(person)) return true;
-  return person.linkedinStatus === "invite_sent" || person.linkedinStatus === "connected";
+/** Touch-log kinds that mean the person was actually reached: a Loom, a follow-up message, or a call. */
+const REACH_KINDS = new Set(["loom_sent", "follow_up", "call"]);
+
+type ReachIndex = Map<string, Date>;
+
+/** Earliest reach event per person. */
+export function reachIndex(events: MetricEvent[]): ReachIndex {
+  const index: ReachIndex = new Map();
+  for (const event of events) {
+    if (!event.prospectId || !REACH_KINDS.has(event.kind)) continue;
+    const date = toDate(event.occurredAt);
+    if (!date) continue;
+    const seen = index.get(event.prospectId);
+    if (!seen || date < seen) index.set(event.prospectId, date);
+  }
+  return index;
+}
+
+/**
+ * Reached: sent a Loom (a Loom date or a Follow-up step at or past Loom sent),
+ * or a logged follow-up message or call. A LinkedIn invite or a bare Contacted date does not count.
+ */
+export function personWasContacted(person: MetricPerson, reached: ReachIndex = new Map()) {
+  if (personHasLoom(person) || hasDate(person.calledAt)) return true;
+  return person.id != null && reached.has(person.id);
 }
 
 export function loomDate(person: MetricPerson) {
   return toDate(person.loomSentAt) ?? (sequenceIndex(person.step) >= 0 ? toDate(person.stepChangedAt) : null);
 }
 
-export function contactedDate(person: MetricPerson) {
-  return toDate(person.contactedAt) ?? loomDate(person);
+/** Date the person was first reached, by the same rule as personWasContacted. */
+export function contactedDate(person: MetricPerson, reached: ReachIndex = new Map()) {
+  const dates = [loomDate(person), toDate(person.calledAt), person.id != null ? reached.get(person.id) ?? null : null].filter(
+    (date): date is Date => date != null,
+  );
+  if (dates.length === 0) return null;
+  return dates.reduce((a, b) => (b < a ? b : a));
 }
 
 export function countEventKinds(events: MetricEvent[]): OutreachTotals {
@@ -62,7 +91,8 @@ export function countEventKinds(events: MetricEvent[]): OutreachTotals {
  */
 export function outreachTotals(people: MetricPerson[], events: MetricEvent[]): OutreachTotals {
   const totals = countEventKinds(events);
-  totals.contacted = people.filter(personWasContacted).length;
+  const reached = reachIndex(events);
+  totals.contacted = people.filter((person) => personWasContacted(person, reached)).length;
   totals.loom_sent = people.filter(personHasLoom).length;
   totals.loom_made = people.filter((person) => person.loomMade === true).length;
   return totals;
@@ -75,8 +105,9 @@ export function outreachWeekCounts(
   timeZone: string,
 ): OutreachTotals {
   const totals = countEventKinds(events.filter((event) => weekStart(event.occurredAt, timeZone) === week));
+  const reached = reachIndex(events);
   totals.contacted = people.filter((person) => {
-    const date = contactedDate(person);
+    const date = contactedDate(person, reached);
     return date != null && weekStart(date, timeZone) === week;
   }).length;
   totals.loom_sent = people.filter((person) => {

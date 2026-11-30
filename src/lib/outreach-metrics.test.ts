@@ -52,17 +52,38 @@ test("a Loom date or a later Follow-up step both count; dead lead without a Loom
   assert.equal(personHasLoom({ loomSentAt: "", step: null }), false);
 });
 
-test("Contacted counts people with a contact date, a Loom, or a LinkedIn invite", () => {
-  assert.equal(personWasContacted({ contactedAt: "2026-11-01T15:00:00Z" }), true);
-  assert.equal(personWasContacted({ linkedinStatus: "invite_sent" }), true);
-  assert.equal(personWasContacted({ linkedinStatus: "connected" }), true);
-  assert.equal(personWasContacted({ linkedinStatus: "not_connected", step: null, contactedAt: null }), false);
+test("Contacted counts only people reached by a Loom, a follow-up message, or a call", () => {
+  assert.equal(personWasContacted({ contactedAt: "2026-11-01T15:00:00Z" }), false);
+  assert.equal(personWasContacted({ linkedinStatus: "invite_sent" }), false);
+  assert.equal(personWasContacted({ linkedinStatus: "connected", contactedAt: "2026-11-01T15:00:00Z" }), false);
+  assert.equal(personWasContacted({ loomSentAt: "2026-11-20T15:00:00Z" }), true);
+  assert.equal(personWasContacted({ step: "follow_up_2" }), true);
+  assert.equal(personWasContacted({ calledAt: "2026-11-21T15:00:00Z" }), true);
   const people = [
-    { contactedAt: "2026-11-01T15:00:00Z", linkedinStatus: "invite_sent" },
-    { contactedAt: null, linkedinStatus: "connected" },
-    { contactedAt: null, linkedinStatus: "not_connected", step: null },
+    { id: "a", contactedAt: "2026-11-01T15:00:00Z", linkedinStatus: "invite_sent" },
+    { id: "b", contactedAt: null, linkedinStatus: "connected" },
+    { id: "c", loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent" },
+    { id: "d", contactedAt: "2026-11-02T15:00:00Z" },
+    { id: "e" },
   ];
-  const events = [{ kind: "contacted", occurredAt: "2026-11-01T15:00:00Z" }];
+  const events = [
+    { prospectId: "a", kind: "contacted", occurredAt: "2026-11-01T15:00:00Z" },
+    { prospectId: "d", kind: "call", occurredAt: "2026-11-03T15:00:00Z" },
+    { prospectId: "e", kind: "follow_up", occurredAt: "2026-11-04T15:00:00Z" },
+  ];
+  assert.equal(outreachTotals(people, events).contacted, 3);
+});
+
+test("weekly Contacted uses the first reach date and matches the total", () => {
+  const people = [
+    { id: "a", contactedAt: "2026-11-17T15:00:00Z", loomSentAt: "2026-11-24T15:00:00Z", step: "loom_sent" },
+    { id: "b", contactedAt: "2026-11-17T15:00:00Z", linkedinStatus: "invite_sent" },
+    { id: "c" },
+  ];
+  const events = [{ prospectId: "c", kind: "call", occurredAt: "2026-11-25T15:00:00Z" }];
+  const week = weekStart("2026-11-24T15:00:00Z", TZ);
+  assert.equal(outreachWeekCounts(people, events, week, TZ).contacted, 2);
+  assert.equal(outreachWeekCounts(people, events, weekStart("2026-11-17T15:00:00Z", TZ), TZ).contacted, 0);
   assert.equal(outreachTotals(people, events).contacted, 2);
 });
 

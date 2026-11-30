@@ -123,7 +123,7 @@ New inquiries start as **New**. On the Inquiries page, set **Contacted**, **Book
 
 **People** is a spreadsheet. Click a cell to edit it; it saves on Enter or when you leave it. Click a column header to sort or filter it. Status options are edited from the Status header menu. Outcome is one of No reply, Positive reply, Negative reply, Booked, or Closed. Import a CSV or a Google Sheet shared as anyone with the link. Column names such as LinkedIn, LinkedIn URL, Website, and Status are recognized. Duplicate email, LinkedIn URL, or the same name and firm are skipped.
 
-**Metrics** counts Contacted and Looms sent from the people sheet (anyone with a Loom date, or a Follow-up step at or past Loom sent), Looms made from the Loom Made checkbox (tracking only, it does not change Looms sent), and replies, positive reply rate, booked, and closed from each person's Outcome, plus a weekly trend and the number of people in each status.
+**Metrics** counts Looms sent from the people sheet (anyone with a Loom date, or a Follow-up step at or past Loom sent), Contacted as people actually reached (a Loom sent, or a logged follow-up message or call; LinkedIn invites and bare Contacted dates do not count, and the weekly table uses the same rule), Looms made from the Loom Made checkbox (tracking only, it does not change Looms sent), and replies, positive reply rate, booked, and closed from each person's Outcome, plus a weekly trend and the number of people in each status.
 
 All Outreach data loads once per visit, so switching Today, People, and Metrics never waits on the server. Large tables render only the rows on screen.
 
