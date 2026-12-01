@@ -44,7 +44,72 @@ function unique(people: LoomSyncPerson[]) {
   return null;
 }
 
-/** Prefer an exact id, then email, then full name, then name and firm, then a unique name in the video title. */
+const TITLE_NOISE = new Set([
+  "baycrest",
+  "law",
+  "firm",
+  "llc",
+  "pc",
+  "pa",
+  "pllc",
+  "llp",
+  "offices",
+  "office",
+  "the",
+  "and",
+  "of",
+  "injury",
+  "associates",
+  "attorney",
+  "attorneys",
+]);
+
+export function nameTokens(value: string | null | undefined) {
+  return compactName(value).split(" ").filter((part) => part.length > 1);
+}
+
+export function distinctiveTokens(value: string | null | undefined) {
+  return nameTokens(value).filter((part) => !TITLE_NOISE.has(part));
+}
+
+export function firstName(value: string | null | undefined) {
+  return nameTokens(value)[0] ?? "";
+}
+
+function editDistance(a: string, b: string) {
+  if (a === b) return 0;
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const grid = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i += 1) grid[i][0] = i;
+  for (let j = 0; j < cols; j += 1) grid[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < cols; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      grid[i][j] = Math.min(grid[i - 1][j] + 1, grid[i][j - 1] + 1, grid[i - 1][j - 1] + cost);
+    }
+  }
+  return grid[a.length][b.length];
+}
+
+/** Exact token match, or one typo when both tokens are long enough (Ellioty vs Elliott). */
+export function tokensClose(a: string, b: string) {
+  if (a === b) return true;
+  return a.length >= 6 && b.length >= 6 && editDistance(a, b) === 1;
+}
+
+function tokenIn(haystack: string[], needle: string) {
+  return haystack.some((part) => tokensClose(part, needle));
+}
+
+function pick(hits: LoomSyncPerson[]): LoomMatchResult | null {
+  const one = unique(hits);
+  if (one) return { status: "matched", person: one };
+  if (hits.length > 1) return { status: "ambiguous", candidates: hits };
+  return null;
+}
+
+/** Prefer an exact id, then email, then full name, then name and firm, then a unique name or firm in the video title. */
 export function matchLoomPerson(people: LoomSyncPerson[], item: LoomStatItem): LoomMatchResult {
   if (item.id && isUuid(item.id)) {
     const person = people.find((row) => row.id === item.id);
@@ -93,17 +158,61 @@ export function matchLoomPerson(people: LoomSyncPerson[], item: LoomStatItem): L
     if (fullOne) return { status: "matched", person: fullOne };
     if (full.length > 1) return { status: "ambiguous", candidates: full };
 
-    const segments = title.split(" ").filter((part) => part.length > 1);
-    const lastHits = people.filter((row) => {
-      const last = lastName(row.name);
-      return last.length > 1 && segments.includes(last);
+    const segments = distinctiveTokens(item.title);
+    const lastHits = people.filter((row) => tokenIn(segments, lastName(row.name)));
+    const lastPick = pick(lastHits);
+    if (lastPick) return lastPick;
+
+    const firstHits = people.filter((row) => tokenIn(segments, firstName(row.name)));
+    const firstPick = pick(firstHits);
+    if (firstPick) return firstPick;
+
+    const firmHits = people.filter((row) => {
+      const firmTokens = distinctiveTokens(row.firm);
+      return segments.length > 0 && firmTokens.length > 0 && segments.every((part) => tokenIn(firmTokens, part));
     });
-    const lastOne = unique(lastHits);
-    if (lastOne) return { status: "matched", person: lastOne };
-    if (lastHits.length > 1) return { status: "ambiguous", candidates: lastHits };
+    const firmPick = pick(firmHits);
+    if (firmPick) return firmPick;
   }
 
   return { status: "unmatched" };
+}
+
+export type LoomBatchResult = {
+  matched: { item: LoomStatItem; person: LoomSyncPerson }[];
+  unmatched: LoomStatItem[];
+  ambiguous: { item: LoomStatItem; candidates: LoomSyncPerson[] }[];
+};
+
+/** Match a list of videos, then retry leftovers after unique matches have been claimed. */
+export function matchLoomItems(people: LoomSyncPerson[], items: LoomStatItem[]): LoomBatchResult {
+  const leftover = [...items];
+  const available = [...people];
+  const matched: LoomBatchResult["matched"] = [];
+  let unmatched: LoomStatItem[] = [];
+  let ambiguous: LoomBatchResult["ambiguous"] = [];
+
+  while (leftover.length > 0) {
+    unmatched = [];
+    ambiguous = [];
+    const claimed: { item: LoomStatItem; person: LoomSyncPerson }[] = [];
+    for (const item of leftover) {
+      const result = matchLoomPerson(available, item);
+      if (result.status === "matched") claimed.push({ item, person: result.person });
+      else if (result.status === "ambiguous") ambiguous.push({ item, candidates: result.candidates });
+      else unmatched.push(item);
+    }
+    if (claimed.length === 0) break;
+    for (const row of claimed) {
+      matched.push(row);
+      const index = available.findIndex((person) => person.id === row.person.id);
+      if (index >= 0) available.splice(index, 1);
+    }
+    leftover.length = 0;
+    leftover.push(...unmatched, ...ambiguous.map((row) => row.item));
+  }
+
+  return { matched, unmatched, ambiguous };
 }
 
 export function parseNumber(value: unknown) {

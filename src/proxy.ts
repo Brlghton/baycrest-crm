@@ -12,7 +12,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/contracts/docuseal" ||
     pathname === "/api/contracts/cron" ||
     pathname === "/api/intake/cron" ||
-    pathname === "/api/intake/twilio"
+    pathname === "/api/intake/twilio" ||
+    pathname === "/api/outreach/loom-stats"
   ) {
     return NextResponse.next();
   }

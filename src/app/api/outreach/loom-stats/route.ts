@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { prospects } from "@/db/schema";
-import { loomStatPatch, matchLoomPerson, parseLoomStatItem, type LoomStatItem, type LoomSyncPerson } from "@/lib/loom-sync";
+import { loomStatPatch, matchLoomItems, parseLoomStatItem, type LoomStatItem, type LoomSyncPerson } from "@/lib/loom-sync";
 import { secretsEqual } from "@/lib/password";
 
 export const dynamic = "force-dynamic";
@@ -76,29 +76,24 @@ export async function POST(request: Request) {
     .from(prospects);
 
   const syncedAt = new Date();
+  const batch = matchLoomItems(people, items);
   const updated: { id: string; name: string; views: number; watchPercent: number | null }[] = [];
-  const unmatched: LoomStatItem[] = [];
-  const ambiguous: { item: LoomStatItem; candidates: { id: string; name: string }[] }[] = [];
 
-  for (const item of items) {
-    const match = matchLoomPerson(people, item);
-    if (match.status === "unmatched") {
-      unmatched.push(item);
-      continue;
-    }
-    if (match.status === "ambiguous") {
-      ambiguous.push({ item, candidates: match.candidates.map((person) => ({ id: person.id, name: person.name })) });
-      continue;
-    }
+  for (const { item, person } of batch.matched) {
     const patch = loomStatPatch(item, syncedAt);
-    await db.update(prospects).set(patch).where(eq(prospects.id, match.person.id));
+    await db.update(prospects).set(patch).where(eq(prospects.id, person.id));
     updated.push({
-      id: match.person.id,
-      name: match.person.name,
+      id: person.id,
+      name: person.name,
       views: patch.loomViews,
       watchPercent: patch.loomWatchPercent,
     });
   }
+  const unmatched = batch.unmatched;
+  const ambiguous = batch.ambiguous.map((row) => ({
+    item: row.item,
+    candidates: row.candidates.map((person) => ({ id: person.id, name: person.name })),
+  }));
 
   return NextResponse.json({
     ok: true,
