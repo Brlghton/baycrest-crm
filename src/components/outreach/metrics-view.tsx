@@ -5,8 +5,7 @@ import { ChipPill } from "@/components/grid/chip";
 import { Panel } from "@/components/panel";
 import { ENDING_OUTCOMES, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, STEP_KEYS, stepLabel } from "@/lib/cadence";
 import { LINKEDIN_CHIP, OUTCOME_CHIP, STEP_CHIP } from "@/lib/colors";
-import { formatWhen } from "@/lib/dates";
-import { formatCompletion, formatWatchTime, lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
+import { formatWatchTime, lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
 import type { Person, TouchEventRow } from "./types";
 
@@ -61,18 +60,10 @@ export function MetricsView({
     <div className="grid gap-5">
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Tile label="Looms sent" value={data.totals.loom_sent} />
-        <Tile
-          label="Looms viewed"
-          value={data.totals.loom_viewed}
-          hint={
-            data.totals.loom_stats_synced_at
-              ? `Last synced ${formatWhen(data.totals.loom_stats_synced_at, zone)}`
-              : "Not synced yet"
-          }
-        />
+        <Tile label="Looms viewed" value={data.totals.loom_viewed} />
         <Tile
           label="Average watch time"
-          value={formatCompletion(data.totals.average_watch_percent) ?? "n/a"}
+          value={formatAverageWatchPercent(data.totals.average_watch_percent)}
           hint={
             data.totals.average_watch_seconds != null
               ? `About ${formatWatchTime(data.totals.average_watch_seconds)}`
@@ -80,7 +71,7 @@ export function MetricsView({
           }
         />
         <Tile label="Replies" value={data.replies} />
-        <Tile label="Positive reply rate" value={rate == null ? "n/a" : `${Math.round(rate * 100)}%`} />
+        <Tile label="Positive reply rate" value={rate == null ? "NA" : `${Math.round(rate * 100)}%`} />
         <Tile label="Booked" value={data.outcomes.booked + data.outcomes.closed} />
         <Tile label="Closed" value={data.outcomes.closed} />
       </div>
@@ -213,6 +204,12 @@ export function MetricsView({
       </section>
     </div>
   );
+}
+
+
+function formatAverageWatchPercent(percent: number | null) {
+  if (percent == null || !Number.isFinite(percent)) return "n/a";
+  return `${Math.round(percent)}%`;
 }
 
 function Tile({ label, value, hint }: { label: string; value: number | string; hint?: string }) {

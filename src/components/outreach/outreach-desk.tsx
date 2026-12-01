@@ -11,6 +11,8 @@ import {
   updateProspectField,
 } from "@/app/outreach/actions";
 import { PersonDetail } from "@/components/person-detail";
+import { formatWhen } from "@/lib/dates";
+import { latestLoomSync } from "@/lib/outreach-metrics";
 import { cn } from "@/lib/utils";
 import { MetricsView } from "./metrics-view";
 import { PeopleView } from "./people-view";
@@ -113,27 +115,37 @@ export function OutreachDesk({
 
   const openPerson = openId ? people.find((p) => p.id === openId) ?? null : null;
 
+  const lastSyncedAt = useMemo(() => latestLoomSync(people), [people]);
+  const lastSyncedLabel = lastSyncedAt
+    ? `Last synced ${formatWhen(lastSyncedAt, zone)}`
+    : "Not synced yet";
+
   return (
     <div>
-      <nav className="mb-4 grid max-w-xl grid-cols-3 gap-2" aria-label="Outreach">
-        {TABS.map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => go(item.id)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-medium",
-                active ? "bg-ink text-canvas" : "border border-ink/10 bg-card text-ink/80",
-              )}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <nav className="grid w-full max-w-xl grid-cols-3 gap-2" aria-label="Outreach">
+          {TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => go(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-medium",
+                  active ? "bg-ink text-canvas" : "border border-ink/10 bg-card text-ink/80",
+                )}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+        {tab === "metrics" ? (
+          <p className="text-xs text-ink/60 whitespace-nowrap">{lastSyncedLabel}</p>
+        ) : null}
+      </div>
 
       {visited.has("today") ? (
         <div hidden={tab !== "today"} data-view="today">
