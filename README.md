@@ -123,11 +123,13 @@ New inquiries start as **New**. On the Inquiries page, set **Contacted**, **Book
 
 **People** is a spreadsheet. Click a cell to edit it; it saves on Enter or when you leave it. Click a column header to sort or filter it. Status options are edited from the Status header menu. Outcome is one of No reply, Positive reply, Negative reply, Booked, or Closed. Import a CSV or a Google Sheet shared as anyone with the link. Column names such as LinkedIn, LinkedIn URL, Website, and Status are recognized. Duplicate email, LinkedIn URL, or the same name and firm are skipped.
 
-**Metrics** counts Looms sent from the people sheet (anyone with a Loom date, or a Follow-up step at or past Loom sent), Contacted as people actually reached (a Loom sent, or a logged follow-up message or call; LinkedIn invites and bare Contacted dates do not count, and the weekly table uses the same rule), Looms made from the Loom Made checkbox (tracking only, it does not change Looms sent), and replies, positive reply rate, booked, and closed from each person's Outcome, plus a weekly trend and the number of people in each status.
+**Metrics** follows the outreach funnel. Looms sent are people with a Loom date, or a Follow-up step at or past Loom sent. Looms viewed are those sent Looms with at least one view recorded by a Loom sync. Average watch time is the average completion rate across viewed Looms only, shown as "35% of video"; if a video duration is known, an approximate m:ss time appears under it. Until the first sync, Looms viewed is 0 and Average watch time is n/a. Replies, positive reply rate (positive outcomes ÷ replies, or n/a when there are no replies), booked, and closed come from each person's Outcome. The weekly table uses the same Looms sent and Looms viewed rules. A Loom Made checkbox on the person is tracking only and is not a metric box.
 
 All Outreach data loads once per visit, so switching Today, People, and Metrics never waits on the server. Large tables render only the rows on screen.
 
 Migration `0001_outreach_cadence` adds outreach statuses, touch events, and the spreadsheet columns. It also inserts the five default statuses. No sample people are inserted.
+
+Migration `0017_loom_views` adds per-person Loom view fields (`loom_views`, `loom_watch_seconds`, `loom_watch_percent`, `loom_last_viewed_at`, `loom_stats_synced_at`). A periodic checker posts to `POST /api/outreach/loom-stats` with `Authorization: Bearer LOOM_SYNC_SECRET` (or the `x-loom-sync-secret` header). If `LOOM_SYNC_SECRET` is unset, `CRON_SECRET` is accepted. The body is `{ "items": [{ "id", "name", "email", "firm", "title", "loomUrl", "views", "watchPercent", "watchSeconds", "durationSeconds", "lastViewedAt" }] }`. Contacts match by id, email, name, name and firm, or a unique name in the video title. `durationSeconds` is optional and fills an approximate `watchSeconds` when `watchPercent` is present.
 
 ## Cold Calls
 

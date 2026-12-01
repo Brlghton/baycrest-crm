@@ -23,8 +23,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { listPeople } from "@/db/queries";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatWhen } from "@/lib/dates";
 import { safeWebUrl } from "@/lib/links";
+import { formatCompletion, formatWatchTime } from "@/lib/outreach-metrics";
 
 type Person = Awaited<ReturnType<typeof listPeople>>[number];
 
@@ -98,6 +99,7 @@ export function PersonDetail({
         </div>
 
         <LoomMadeField key={person.id} personId={person.id} initial={Boolean(person.loomMade)} start={start} />
+        <LoomViewStats person={person} zone={zone} />
 
         <div className="grid gap-2">
           <Label htmlFor={`step-${person.id}`}>Follow-up</Label>
@@ -219,3 +221,28 @@ function LoomMadeField({
     </div>
   );
 }
+
+function LoomViewStats({ person, zone }: { person: Person; zone: string }) {
+  const views = person.loomViews ?? 0;
+  const completion = formatCompletion(person.loomWatchPercent ?? null);
+  const watch = person.loomWatchSeconds != null ? formatWatchTime(person.loomWatchSeconds) : null;
+  const lastViewed = person.loomLastViewedAt ? formatWhen(person.loomLastViewedAt, zone) : null;
+  const synced = person.loomStatsSyncedAt ? formatWhen(person.loomStatsSyncedAt, zone) : null;
+  return (
+    <div className="grid gap-1 rounded-xl border border-input bg-card px-3 py-3 text-sm">
+      <p className="text-xs font-semibold text-ink/60">Loom views</p>
+      {views > 0 || completion ? (
+        <p>
+          {views} {views === 1 ? "view" : "views"}
+          {completion ? ` · ${completion}` : ""}
+          {watch ? ` · about ${watch}` : ""}
+        </p>
+      ) : (
+        <p className="text-ink/60">No views recorded yet</p>
+      )}
+      {lastViewed ? <p className="text-xs text-ink/60">Last viewed {lastViewed}</p> : null}
+      {synced ? <p className="text-xs text-ink/60">Last synced {synced}</p> : null}
+    </div>
+  );
+}
+

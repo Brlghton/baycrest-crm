@@ -128,6 +128,14 @@ export const prospects = pgTable(
     loomSentAt: timestamp("loom_sent_at", { withTimezone: true }),
     /** Channel the Loom went out on, stamped when the step is set to Loom sent. */
     loomChannel: text("loom_channel").$type<LoomChannel>(),
+    /** View count from Loom. 0 until a sync records a view. */
+    loomViews: integer("loom_views").notNull().default(0),
+    /** Approximate watch time in seconds, when duration is known. */
+    loomWatchSeconds: integer("loom_watch_seconds"),
+    /** Average completion rate from Loom, 0 to 100. The main watch metric. */
+    loomWatchPercent: integer("loom_watch_percent"),
+    loomLastViewedAt: timestamp("loom_last_viewed_at", { withTimezone: true }),
+    loomStatsSyncedAt: timestamp("loom_stats_synced_at", { withTimezone: true }),
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
     calledAt: timestamp("called_at", { withTimezone: true }),
     positiveReplyAt: timestamp("positive_reply_at", { withTimezone: true }),

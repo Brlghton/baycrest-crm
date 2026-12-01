@@ -9,6 +9,11 @@ export type MetricPerson = {
   linkedinStatus?: string | null;
   loomMade?: boolean | null;
   calledAt?: Date | string | null;
+  loomViews?: number | null;
+  loomWatchSeconds?: number | null;
+  loomWatchPercent?: number | null;
+  loomLastViewedAt?: Date | string | null;
+  loomStatsSyncedAt?: Date | string | null;
 };
 
 export type MetricEvent = {
@@ -28,7 +33,13 @@ const EVENT_TOTALS = {
   closed: 0,
 };
 
-export type OutreachTotals = typeof EVENT_TOTALS & { loom_made: number };
+export type OutreachTotals = typeof EVENT_TOTALS & {
+  loom_made: number;
+  loom_viewed: number;
+  average_watch_percent: number | null;
+  average_watch_seconds: number | null;
+  loom_stats_synced_at: Date | null;
+};
 
 /** The Loom went out if it was dated, or if Follow-up is at or past Loom sent. */
 export function personHasLoom(person: MetricPerson) {
@@ -76,11 +87,73 @@ export function contactedDate(person: MetricPerson, reached: ReachIndex = new Ma
 }
 
 export function countEventKinds(events: MetricEvent[]): OutreachTotals {
-  const totals: OutreachTotals = { ...EVENT_TOTALS, loom_made: 0 };
+  const totals: OutreachTotals = {
+    ...EVENT_TOTALS,
+    loom_made: 0,
+    loom_viewed: 0,
+    average_watch_percent: null,
+    average_watch_seconds: null,
+    loom_stats_synced_at: null,
+  };
   for (const event of events) {
-    if (event.kind in totals) totals[event.kind as keyof OutreachTotals] += 1;
+    if (event.kind in EVENT_TOTALS) totals[event.kind as keyof typeof EVENT_TOTALS] += 1;
   }
   return totals;
+}
+
+/** A sent Loom counts as viewed when a sync recorded at least one view, a completion rate, or a last viewed time. */
+export function personLoomViewed(person: MetricPerson) {
+  if (!personHasLoom(person)) return false;
+  return (person.loomViews ?? 0) > 0 || person.loomWatchPercent != null || hasDate(person.loomLastViewedAt);
+}
+
+export function viewDate(person: MetricPerson) {
+  return personLoomViewed(person) ? toDate(person.loomLastViewedAt) : null;
+}
+
+function mean(values: number[]) {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/** Average completion rate across viewed Looms only. Null when none have a percent. */
+export function averageWatchPercent(people: MetricPerson[]) {
+  return mean(
+    people
+      .filter(personLoomViewed)
+      .map((person) => person.loomWatchPercent)
+      .filter((value): value is number => value != null && Number.isFinite(value)),
+  );
+}
+
+/** Average watch time in seconds across viewed Looms that have a time. Null when none do. */
+export function averageWatchSeconds(people: MetricPerson[]) {
+  return mean(
+    people
+      .filter(personLoomViewed)
+      .map((person) => person.loomWatchSeconds)
+      .filter((value): value is number => value != null && Number.isFinite(value)),
+  );
+}
+
+export function latestLoomSync(people: MetricPerson[]) {
+  const dates = people.map((person) => toDate(person.loomStatsSyncedAt)).filter((date): date is Date => date != null);
+  if (dates.length === 0) return null;
+  return dates.reduce((latest, date) => (date > latest ? date : latest));
+}
+
+/** Headline Average watch time value, for example "35% of video". Null when there is no completion data. */
+export function formatCompletion(percent: number | null) {
+  if (percent == null || !Number.isFinite(percent)) return null;
+  return `${Math.round(percent)}% of video`;
+}
+
+/** Approximate watch time as m:ss. */
+export function formatWatchTime(seconds: number) {
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${minutes}:${rest.toString().padStart(2, "0")}`;
 }
 
 /**
@@ -95,6 +168,10 @@ export function outreachTotals(people: MetricPerson[], events: MetricEvent[]): O
   totals.contacted = people.filter((person) => personWasContacted(person, reached)).length;
   totals.loom_sent = people.filter(personHasLoom).length;
   totals.loom_made = people.filter((person) => person.loomMade === true).length;
+  totals.loom_viewed = people.filter(personLoomViewed).length;
+  totals.average_watch_percent = averageWatchPercent(people);
+  totals.average_watch_seconds = averageWatchSeconds(people);
+  totals.loom_stats_synced_at = latestLoomSync(people);
   return totals;
 }
 
@@ -112,6 +189,10 @@ export function outreachWeekCounts(
   }).length;
   totals.loom_sent = people.filter((person) => {
     const date = loomDate(person);
+    return date != null && weekStart(date, timeZone) === week;
+  }).length;
+  totals.loom_viewed = people.filter((person) => {
+    const date = viewDate(person);
     return date != null && weekStart(date, timeZone) === week;
   }).length;
   return totals;

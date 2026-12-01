@@ -5,7 +5,8 @@ import { ChipPill } from "@/components/grid/chip";
 import { Panel } from "@/components/panel";
 import { ENDING_OUTCOMES, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, STEP_KEYS, stepLabel } from "@/lib/cadence";
 import { LINKEDIN_CHIP, OUTCOME_CHIP, STEP_CHIP } from "@/lib/colors";
-import { lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
+import { formatWhen } from "@/lib/dates";
+import { formatCompletion, formatWatchTime, lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
 import type { Person, TouchEventRow } from "./types";
 
@@ -59,11 +60,27 @@ export function MetricsView({
   return (
     <div className="grid gap-5">
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-        <Tile label="Contacted" value={data.totals.contacted} />
         <Tile label="Looms sent" value={data.totals.loom_sent} />
-        <Tile label="Looms made" value={data.totals.loom_made} />
+        <Tile
+          label="Looms viewed"
+          value={data.totals.loom_viewed}
+          hint={
+            data.totals.loom_stats_synced_at
+              ? `Last synced ${formatWhen(data.totals.loom_stats_synced_at, zone)}`
+              : "Not synced yet"
+          }
+        />
+        <Tile
+          label="Average watch time"
+          value={formatCompletion(data.totals.average_watch_percent) ?? "n/a"}
+          hint={
+            data.totals.average_watch_seconds != null
+              ? `About ${formatWatchTime(data.totals.average_watch_seconds)}`
+              : undefined
+          }
+        />
         <Tile label="Replies" value={data.replies} />
-        <Tile label="Positive reply rate" value={rate == null ? "0%" : `${Math.round(rate * 100)}%`} />
+        <Tile label="Positive reply rate" value={rate == null ? "n/a" : `${Math.round(rate * 100)}%`} />
         <Tile label="Booked" value={data.outcomes.booked + data.outcomes.closed} />
         <Tile label="Closed" value={data.outcomes.closed} />
       </div>
@@ -169,7 +186,7 @@ export function MetricsView({
           <table className="w-max min-w-full border-separate border-spacing-0 border-t border-l border-[#c7c9cc] text-sm">
             <thead>
               <tr>
-                {["Week", "Contacted", "Looms", "Follow ups", "Calls", "Positive reply", "Negative reply", "Booked", "Closed"].map((h) => (
+                {["Week", "Looms sent", "Looms viewed", "Follow ups", "Calls", "Positive reply", "Negative reply", "Booked", "Closed"].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -180,8 +197,8 @@ export function MetricsView({
               {data.weeks.map(({ week, counts }) => (
                 <tr key={week}>
                   <td className={`${td} font-bold text-black`}>{formatWeek(week)}</td>
-                  <td className={td}>{counts.contacted}</td>
                   <td className={td}>{counts.loom_sent}</td>
+                  <td className={td}>{counts.loom_viewed}</td>
                   <td className={td}>{counts.follow_up}</td>
                   <td className={td}>{counts.call}</td>
                   <td className={td}>{counts.positive_reply}</td>
@@ -198,11 +215,12 @@ export function MetricsView({
   );
 }
 
-function Tile({ label, value }: { label: string; value: number | string }) {
+function Tile({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
     <Panel className="p-4">
       <p className="text-xs font-semibold text-ink/60">{label}</p>
       <p className="mt-2 text-3xl font-semibold tracking-[-0.04em]">{value}</p>
+      {hint ? <p className="mt-2 text-xs text-ink/60">{hint}</p> : null}
     </Panel>
   );
 }

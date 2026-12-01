@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loomDate, outreachTotals, outreachWeekCounts, personHasLoom, personWasContacted, weekStart } from "./outreach-metrics";
+import { averageWatchPercent, averageWatchSeconds, formatCompletion, formatWatchTime, latestLoomSync, loomDate, outreachTotals, outreachWeekCounts, personHasLoom, personWasContacted, weekStart } from "./outreach-metrics";
 
 const TZ = "America/Toronto";
 
@@ -97,4 +97,67 @@ test("weekly Looms uses the person's Loom date, or the step-change date when the
   assert.equal(counts.loom_sent, 2);
   assert.equal(loomDate(people[1])?.toISOString(), "2026-11-25T15:00:00.000Z");
   assert.equal(outreachWeekCounts(people, [], weekStart("2026-11-16T15:00:00Z", TZ), TZ).loom_sent, 0);
+});
+
+test("Looms viewed counts only sent Looms with a recorded view and ignores the rest", () => {
+  const people = [
+    { loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 35 },
+    { loomSentAt: "2026-11-20T16:00:00Z", step: "follow_up_1", loomViews: 0 },
+    { loomSentAt: null, step: null, loomViews: 3, loomWatchPercent: 80 },
+    { loomSentAt: "2026-11-21T15:00:00Z", step: "loom_sent", loomLastViewedAt: "2026-11-22T15:00:00Z" },
+  ];
+  const totals = outreachTotals(people, []);
+  assert.equal(totals.loom_sent, 3);
+  assert.equal(totals.loom_viewed, 2);
+});
+
+test("average completion uses viewed Looms only and is null when none have a percent", () => {
+  const viewed = [
+    { loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 35 },
+    { loomSentAt: "2026-11-20T16:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 45 },
+    { loomSentAt: "2026-11-21T15:00:00Z", step: "loom_sent", loomViews: 0 },
+  ];
+  assert.equal(averageWatchPercent(viewed), 40);
+  assert.equal(formatCompletion(averageWatchPercent(viewed)), "40% of video");
+  assert.equal(averageWatchPercent([{ loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent", loomViews: 1 }]), null);
+  assert.equal(formatCompletion(null), null);
+});
+
+test("average watch seconds is only computed from viewed Looms that have a time", () => {
+  const people = [
+    { loomSentAt: "2026-11-20T15:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 50, loomWatchSeconds: 60 },
+    { loomSentAt: "2026-11-20T16:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 50, loomWatchSeconds: 120 },
+    { loomSentAt: "2026-11-21T15:00:00Z", step: "loom_sent", loomViews: 1, loomWatchPercent: 20 },
+  ];
+  assert.equal(averageWatchSeconds(people), 90);
+  assert.equal(formatWatchTime(90), "1:30");
+  assert.equal(formatWatchTime(8), "0:08");
+  assert.equal(averageWatchSeconds(people.filter((person) => person.loomWatchSeconds == null)), null);
+});
+
+test("latest sync is the most recent loom_stats_synced_at, or null when none exist", () => {
+  assert.equal(latestLoomSync([]), null);
+  const date = latestLoomSync([
+    { loomStatsSyncedAt: "2026-11-30T17:00:00Z" },
+    { loomStatsSyncedAt: "2026-11-30T21:00:00Z" },
+    { loomStatsSyncedAt: null },
+  ]);
+  assert.equal(date?.toISOString(), "2026-11-30T21:00:00.000Z");
+});
+
+test("weekly Looms viewed uses the last viewed date, not the Loom sent date", () => {
+  const people = [
+    {
+      loomSentAt: "2026-11-24T15:00:00Z",
+      step: "loom_sent",
+      loomViews: 1,
+      loomWatchPercent: 35,
+      loomLastViewedAt: "2026-11-25T15:00:00Z",
+    },
+    { loomSentAt: "2026-11-24T16:00:00Z", step: "loom_sent", loomViews: 0 },
+  ];
+  const week = weekStart("2026-11-24T15:00:00Z", TZ);
+  assert.equal(outreachWeekCounts(people, [], week, TZ).loom_viewed, 1);
+  assert.equal(outreachWeekCounts(people, [], week, TZ).loom_sent, 2);
+  assert.equal(outreachWeekCounts(people, [], weekStart("2026-11-16T15:00:00Z", TZ), TZ).loom_viewed, 0);
 });

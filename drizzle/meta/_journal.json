@@ -113,6 +113,13 @@
       "when": 1795982000000,
       "tag": "0016_loom_made",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796050000000,
+      "tag": "0017_loom_views",
+      "breakpoints": true
     }
   ]
 }
