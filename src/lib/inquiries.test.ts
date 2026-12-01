@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeInquiry } from "./inquiries";
+import {
+  isConsentField,
+  isHiddenInquiryField,
+  normalizeInquiry,
+  questionColumnWidth,
+  questionLabel,
+} from "./inquiries";
 
 test("maps a flat Zapier payload", () => {
   const inquiry = normalizeInquiry({
@@ -46,4 +52,39 @@ test("rejects an empty object", () => {
   assert.equal(normalizeInquiry({}), null);
   assert.equal(normalizeInquiry([]), null);
   assert.equal(normalizeInquiry("nope"), null);
+});
+
+
+test("hides Meta metadata columns including ad group, lead gen, and event field", () => {
+  const hidden = [
+    "adgroup_id",
+    "adgroup-id",
+    "Adgroup id",
+    "ad_group_id",
+    "leadgen_id",
+    "leadgen-id",
+    "Leadgen id",
+    "lead_gen_id",
+    "event_field",
+    "event-field",
+    "Event field",
+    "event",
+    "ad_id",
+    "campaign_name",
+  ];
+  for (const key of hidden) {
+    assert.equal(isHiddenInquiryField(key), true, key);
+  }
+  assert.equal(isHiddenInquiryField("What's your role at the firm?"), false);
+  assert.equal(isHiddenInquiryField("How many new PI cases does your firm take on per month?"), false);
+});
+
+test("shortens the SMS consent legal text to Consent", () => {
+  const key =
+    "I agree to receive calls and text messages from Baycrest Systems about my inquiry. Reply STOP to opt out.";
+  assert.equal(isConsentField(key), true);
+  assert.equal(questionLabel(key), "Consent");
+  assert.equal(questionLabel("What's your role at the firm?"), "What's your role at the firm?");
+  assert.equal(questionLabel("already_has_lawyer"), "Already has lawyer");
+  assert.ok(questionColumnWidth("Consent") < questionColumnWidth(key));
 });

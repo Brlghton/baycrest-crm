@@ -388,11 +388,13 @@ export function Grid<T>({
                         setMenu((m) => (m?.id === col.id ? null : { id: col.id, anchor }));
                       }}
                       className={cn(
-                        "flex h-9 w-full items-center gap-1.5 px-2 text-[13px] font-bold whitespace-nowrap text-black hover:bg-[#e3e5e8]",
+                        "flex min-h-9 w-full items-start gap-1.5 overflow-hidden px-2 py-1.5 text-[13px] font-bold text-black hover:bg-[#e3e5e8]",
                         isFiltered && "bg-[#e6f4ea] hover:bg-[#d7efdf]",
                       )}
                     >
-                      <span>{col.label}</span>
+                      <span className="min-w-0 flex-1 text-left leading-tight break-words whitespace-normal" title={col.label}>
+                        {col.label}
+                      </span>
                       {sorted === "asc" ? <ArrowUp className="size-3.5" /> : null}
                       {sorted === "desc" ? <ArrowDown className="size-3.5" /> : null}
                       <ListFilter

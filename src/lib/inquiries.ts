@@ -181,3 +181,34 @@ export function normalizeInquiry(body: unknown): NormalizedInquiry | null {
     raw: root,
   };
 }
+
+/** Zapier/Meta metadata, not questions the lead answered. */
+function normalizeFieldKey(key: string) {
+  return key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+
+const HIDDEN_INQUIRY_FIELDS =
+  /^(ad|adset|ad_set|adgroup|ad_group|campaign|form|page)_?(id|name)$|^(platform|is_organic|lead_id|leadgen_id|lead_gen_id|id|inbox_url|partner_name|retailer_item_id|vehicle|event|event_field|event_type|event_name)$/i;
+
+export function isHiddenInquiryField(key: string) {
+  return HIDDEN_INQUIRY_FIELDS.test(key) || HIDDEN_INQUIRY_FIELDS.test(normalizeFieldKey(key));
+}
+
+export function isConsentField(key: string) {
+  const text = key.toLowerCase();
+  return /agree to receive/.test(text) || /reply stop to opt out/.test(text);
+}
+
+/** Short label for table/dialog headers. Consent legal text is shortened so it cannot overflow the grid. */
+export function questionLabel(key: string) {
+  if (isConsentField(key)) return "Consent";
+  const text = key.replaceAll("_", " ").replaceAll("-", " ").replace(/\s+/g, " ").trim();
+  if (!text) return key;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function questionColumnWidth(label: string) {
+  if (label.length <= 12) return 160;
+  if (label.length <= 28) return 240;
+  return 300;
+}

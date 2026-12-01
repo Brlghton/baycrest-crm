@@ -20,7 +20,7 @@ import type { Inquiry, SmsMessage } from "@/db/schema";
 import { CHIP, INQUIRY_STATUS_CHIP } from "@/lib/colors";
 import { SMS_STATE_LABEL } from "@/lib/intake/types";
 import { formatWhen } from "@/lib/dates";
-import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL } from "@/lib/inquiries";
+import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, isHiddenInquiryField, questionColumnWidth, questionLabel } from "@/lib/inquiries";
 import { mailtoHref, telHref } from "@/lib/links";
 import { displayValue, leadTitle } from "@/lib/text";
 
@@ -30,14 +30,6 @@ const STATUS_OPTIONS: ChipOption[] = INQUIRY_STATUSES.map((value) => ({
   chip: INQUIRY_STATUS_CHIP[value],
 }));
 
-function questionLabel(key: string) {
-  const text = key.replaceAll("_", " ").replaceAll("-", " ").replace(/\s+/g, " ").trim();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Meta lead metadata, not questions on the form. */
-const META_KEY = /^(ad|adset|ad_set|campaign|form|page)_?(id|name)$|^(platform|is_organic|lead_id|leadgen_id|id|inbox_url|partner_name|retailer_item_id|vehicle)$/i;
-
 /** jsonb does not keep key order, so use the Meta field_data order when the raw payload has it. */
 function orderedKeys(row: Inquiry) {
   const answers = row.formAnswers ?? {};
@@ -45,7 +37,7 @@ function orderedKeys(row: Inquiry) {
   const raw = (Array.isArray(row.rawPayload) ? row.rawPayload[0] : row.rawPayload) as Record<string, unknown> | null;
   const fieldData = raw && Array.isArray(raw.field_data) ? (raw.field_data as { name?: unknown }[]) : [];
   const order = fieldData.map((item) => (typeof item?.name === "string" ? item.name : "")).filter((key) => key in answers);
-  return [...new Set([...order, ...keys])].filter((key) => !META_KEY.test(key));
+  return [...new Set([...order, ...keys])].filter((key) => !isHiddenInquiryField(key));
 }
 
 function answer(row: Inquiry, key: string) {
@@ -227,17 +219,19 @@ export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inqu
       });
     }
     for (const key of questionKeys) {
+      const label = questionLabel(key);
       cols.push({
         id: `q:${key}`,
-        label: questionLabel(key),
+        label,
         kind: "enum",
-        className: "min-w-40 max-w-80",
+        className: "min-w-40",
         value: (r) => answer(r, key),
         cell: (r) => (
           <span className="block truncate px-2" title={answer(r, key) || undefined}>
             {answer(r, key)}
           </span>
         ),
+        width: questionColumnWidth(label),
       });
     }
     cols.push({
@@ -257,7 +251,7 @@ export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inqu
         />
       ),
     });
-    return cols.map((col) => ({ ...col, width: INQUIRY_WIDTHS[col.id] ?? 200 }));
+    return cols.map((col) => ({ ...col, width: col.width ?? INQUIRY_WIDTHS[col.id] ?? 200 }));
   }, [questionKeys, hasFirm, hasCase, zone, patch]);
 
   const open = openId ? rows.find((r) => r.id === openId) ?? null : null;
@@ -384,7 +378,7 @@ function InquiryDialog({
   const [confirm, setConfirm] = useState(false);
   const email = mailtoHref(inquiry.email);
   const phone = telHref(inquiry.phone);
-  const answers = Object.entries(inquiry.formAnswers ?? {}).filter(([key]) => !META_KEY.test(key));
+  const answers = Object.entries(inquiry.formAnswers ?? {}).filter(([key]) => !isHiddenInquiryField(key));
   return (
     <Dialog open onOpenChange={(value) => (!value ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-2xl" showCloseButton>
