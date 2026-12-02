@@ -1,14 +1,20 @@
 /** Pure contract helpers. No server or browser imports so tests can run them directly. */
 
-export const DOCUSEAL_TEMPLATE_ID = 7088861;
+/** v2 DRAFT template ($6,500 upfront, prorated refund), pending legal review. v1 is template 7088861 and is kept in DocuSeal. */
+export const DOCUSEAL_TEMPLATE_ID = 7251007;
 export const BAYCREST_ROLE = "Baycrest";
 export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
 export const DEFAULT_CONSULTATIONS_PER_BATCH = 5;
-export const DEFAULT_PRICE_PER_CONSULTATION = 1700;
-/** Live Stripe link for $8,500 USD: the default order of 1 batch of 5 Consultations at $1,700. */
-export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/cNi3cv6F4eUBbwY7yU48002";
-export const DEFAULT_PAYMENT_LINK_TOTAL = 8500;
+/** The Fee per Consultation: $300, earned for each delivered qualified consultation and refunded for each one short. */
+export const DEFAULT_PRICE_PER_CONSULTATION = 300;
+/** Non-refundable ad and setup fund per batch. */
+export const DEFAULT_AD_AND_SETUP_FUND = 5000;
+/** Calendar days from payment to deliver up to the batch size. */
+export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
+/** Live Stripe link for $6,500 USD (cards only): 1 batch = $5,000 ad and setup fund + 5 x $300 fee. The older $8,500 and $6,000 links should not be sent. */
+export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003";
+export const DEFAULT_PAYMENT_LINK_TOTAL = 6500;
 export const DEFAULT_CALL_WINDOW = 15;
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
 export const DEFAULT_QUALIFICATION_CRITERIA =
@@ -119,11 +125,12 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
+/** Per batch: the ad and setup fund plus the fee (consultations per batch x fee per consultation). */
 export function totalDue(terms: Pick<DraftTerms, "batches" | "consultationsPerBatch" | "pricePerConsultation">) {
-  return terms.batches * terms.consultationsPerBatch * terms.pricePerConsultation;
+  return terms.batches * (DEFAULT_AD_AND_SETUP_FUND + terms.consultationsPerBatch * terms.pricePerConsultation);
 }
 
-/** 1700 becomes "1,700". The template labels already say USD. */
+/** 5000 becomes "5,000". The template labels already say USD. */
 export function formatAmount(value: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
 }
@@ -165,7 +172,9 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string) {
     "Effective Date": effectiveDate,
     "Number of Batches": String(terms.batches),
     "Consultations per Batch": String(terms.consultationsPerBatch),
-    "Price per Consultation": formatAmount(terms.pricePerConsultation),
+    "Ad and Setup Fund": formatAmount(DEFAULT_AD_AND_SETUP_FUND),
+    "Fee per Consultation": formatAmount(terms.pricePerConsultation),
+    "Delivery Window": String(DEFAULT_DELIVERY_WINDOW_DAYS),
     "Call Window": String(terms.callWindow),
     "Call Hours": terms.callHours,
     "Total Due": formatAmount(totalDue(terms)),

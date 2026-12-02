@@ -127,6 +127,13 @@
       "when": 1796140000000,
       "tag": "0018_remove_call_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796250000000,
+      "tag": "0019_contract_6500_defaults",
+      "breakpoints": true
     }
   ]
 }

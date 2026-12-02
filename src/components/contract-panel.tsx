@@ -248,20 +248,20 @@ export function ContractPanel({
         <h2 className="text-base font-semibold sm:col-span-2">Terms</h2>
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
-        <Field label="Consultations per batch">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
-        <Field label="Price per consultation (USD)">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        <Field label="Consultations per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
+        <Field label="Fee per consultation (USD)" hint="Earned per delivered consultation. Refunded for each one short of the batch size.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
         <Field label="Call window (minutes)" hint="How long the firm has to call before our text follow up starts">
           {input("callWindow", { inputMode: "numeric" })}
         </Field>
         <Field label="Call hours" hint="Inquiries outside these hours go straight to text follow up">
           {input("callHours", { placeholder: "Blank means regular business hours" })}
         </Field>
-        <Field label="Total due" hint="100% due at signing. Ad spend included.">
+        <Field label="Total due" hint="100% due at signing: $5,000 non-refundable ad and setup fund per batch plus the fee. Up to 5 within 60 days, never promised.">
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="Default is the Stripe link for $8,500 USD (1 batch of 5). Use a different link if the total changes." wide>
+        <Field label="Payment link" hint="Default is the Stripe link for $6,500 USD (1 batch of 5, cards only). Use a different link if the total changes." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
         <Field label="Exclusivity area" hint="The firm's service area" wide>
@@ -316,6 +316,9 @@ export function ContractPanel({
                 The default payment link charges {formatUsd(DEFAULT_PAYMENT_LINK_TOTAL)}, but the total due is {formatUsd(total)}. Paste a link for the right amount.
               </p>
             ) : null}
+            <p className="text-sm text-ink/70">
+              The contract template is a v2 draft for the $6,500 offer. It has [bracketed] open items and a blank for flagged consultations, and it still needs Brighton&apos;s dad to review it. Don&apos;t send it as final.
+            </p>
             {bracketsLeft ? (
               <p className="text-sm text-ink/70">
                 Qualification criteria still has [bracketed] parts. Fill them in for this firm before you send.

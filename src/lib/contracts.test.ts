@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_AD_AND_SETUP_FUND,
+  DEFAULT_DELIVERY_WINDOW_DAYS,
   DEFAULT_PAYMENT_LINK,
   DEFAULT_PAYMENT_LINK_TOTAL,
   DEFAULT_PRICE_PER_CONSULTATION,
@@ -31,7 +33,7 @@ const terms: DraftTerms = {
   startDate: "",
   batches: 1,
   consultationsPerBatch: 5,
-  pricePerConsultation: 1700,
+  pricePerConsultation: 300,
   callWindow: 15,
   callHours: "",
   paymentLink: "",
@@ -40,12 +42,14 @@ const terms: DraftTerms = {
   qualificationCriteria: "",
 };
 
-test("default deal totals $8,500", () => {
-  assert.equal(DEFAULT_PRICE_PER_CONSULTATION, 1700);
-  assert.equal(totalDue(terms), 8500);
+test("default deal totals $6,500: $5,000 ad and setup fund plus 5 x $300 fee", () => {
+  assert.equal(DEFAULT_PRICE_PER_CONSULTATION, 300);
+  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 5000);
+  assert.equal(DEFAULT_DELIVERY_WINDOW_DAYS, 60);
+  assert.equal(totalDue(terms), 6500);
   assert.equal(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
-  assert.equal(formatUsd(totalDue(terms)), "$8,500 USD");
-  assert.equal(totalDue({ ...terms, batches: 2 }), 17000);
+  assert.equal(formatUsd(totalDue(terms)), "$6,500 USD");
+  assert.equal(totalDue({ ...terms, batches: 2 }), 13000);
 });
 
 test("clampInt reads money strings", () => {
@@ -77,7 +81,7 @@ test("submission request keeps order, skips blanks, auto dates", () => {
     baycrestEmail: "brighton@baycrestgrowth.com",
     baycrestName: "Brighton Christensen",
   });
-  assert.equal(req.template_id, 7088861);
+  assert.equal(req.template_id, 7251007);
   assert.equal(req.order, "preserved");
   assert.equal(req.send_email, false);
   const [b, f] = req.submitters;
@@ -89,8 +93,11 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(f.completed_redirect_url, undefined);
   assert.equal(b.completed_redirect_url, undefined);
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x]));
-  assert.equal(byName["Total Due"].default_value, "8,500");
-  assert.equal(byName["Price per Consultation"].default_value, "1,700");
+  assert.equal(byName["Total Due"].default_value, "6,500");
+  assert.equal(byName["Fee per Consultation"].default_value, "300");
+  assert.equal(byName["Ad and Setup Fund"].default_value, "5,000");
+  assert.equal(byName["Delivery Window"].default_value, "60");
+  assert.equal(byName["Price per Consultation"], undefined);
   assert.equal(byName["Number of Batches"].default_value, "1");
   assert.equal(byName["Effective Date"].default_value, "2026-11-20");
   assert.equal(byName["Call Window"].default_value, "15");
@@ -140,8 +147,8 @@ test("default payment link maps into the submission", () => {
   });
   const [b, f] = req.submitters;
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Payment Link"], "https://buy.stripe.com/cNi3cv6F4eUBbwY7yU48002");
-  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/cNi3cv6F4eUBbwY7yU48002");
+  assert.equal(byName["Payment Link"], "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003");
+  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003");
   assert.equal(b.completed_redirect_url, undefined);
 });
 
@@ -168,7 +175,7 @@ test("stages", () => {
   assert.equal(needsStatusRefresh({ ...base, docusealSubmissionId: 1, baycrestStatus: "completed", firmStatus: "sent" }), true);
   assert.equal(needsStatusRefresh({ ...base, docusealSubmissionId: 1, firmStatus: "completed" }), false);
   assert.equal(needsStatusRefresh(base), false);
-  assert.equal(isHttpUrl("https://buy.stripe.com/cNi3cv6F4eUBbwY7yU48002"), true);
+  assert.equal(isHttpUrl("https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003"), true);
   assert.equal(isHttpUrl("javascript:alert(1)"), false);
   assert.equal(isHttpUrl(""), false);
 });
