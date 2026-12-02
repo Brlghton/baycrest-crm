@@ -42,7 +42,7 @@ function textColumn(id: string, label: string, field: keyof Person & string, ops
   };
 }
 
-/** "Call 2 · Dec 2", "Email · today", "Follow-up · overdue", or blank when they're not in the sequence. */
+/** "Email · Dec 2", "LinkedIn follow-up · today", "Follow-up · overdue", or blank when they're not in the sequence. */
 function nextStepText(p: Person, today: string, zone: string) {
   const next = nextAction(p, today, zone);
   if (!next) return "";

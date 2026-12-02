@@ -1,5 +1,5 @@
 import type { listPeople, listTouchEvents } from "@/db/queries";
-import type { SequenceKey } from "@/lib/cadence";
+import type { StepKey } from "@/lib/cadence";
 
 export type Person = Awaited<ReturnType<typeof listPeople>>[number];
 export type TouchEventRow = Awaited<ReturnType<typeof listTouchEvents>>[number];
@@ -16,7 +16,7 @@ export type Ops = {
   setStep: (id: string, value: string) => void;
   setOutcome: (id: string, outcome: string) => void;
   /** Today's Done: move to the Follow-up step that was due. */
-  completeStep: (id: string, step: SequenceKey) => void;
+  completeStep: (id: string, step: StepKey) => void;
   openPerson: (id: string) => void;
 };
 

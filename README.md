@@ -117,7 +117,13 @@ New inquiries start as **New**. On the Inquiries page, set **Contacted**, **Book
 
 ## Outreach
 
-**Status drives the sequence.** Setting someone to Loom sent starts it. The steps, in business days after the Loom: day 1 follow-up on their platform (LinkedIn, else email), day 2 Call 1, day 3 email (the Loom by email for LinkedIn leads), day 5 Call 2 + voicemail, day 6 email follow-up, day 8 Call 3, then it ends. Each step is due that many business days after the person's Status last changed, so a late step pushes the rest back. Weekends and U.S. holidays (federal ones plus the Friday after Thanksgiving) are skipped. Statuses before Loom sent, Replied, and an Outcome of Positive reply, Negative reply, Booked or Closed take a person off the sequence. No reply keeps it going.
+**The Follow-up column drives the sequence.** Setting someone to Loom sent starts it. There are no calls. The steps are business days after the day the Loom was sent, and the pathway comes from Primary and from which contact details the person has.
+
+- **Email only** (Primary is Email): day 0 Loom emailed, then follow-ups in the same thread on days 2, 5, 9 and 12. Day 15 is marked Dead lead if there is no reply.
+- **LinkedIn primary** (Primary is LinkedIn, has an email): day 0 Loom on LinkedIn, day 2 LinkedIn follow-up, day 4 first email with the Loom, day 7 LinkedIn follow-up, days 10 and 13 email follow-ups, day 15 Dead lead.
+- **LinkedIn only** (no email): the same days as LinkedIn primary, every step on LinkedIn.
+
+LinkedIn steps are a message once connected, otherwise a note on the invite. A step never shows the same business day as the one before it, so someone who is behind sees one step at a time. Weekends and U.S. holidays (federal ones plus the Friday after Thanksgiving) are skipped. An Outcome of Positive reply, Negative reply, Booked or Closed takes a person off the sequence. No reply keeps it going. Done on day 15 sets Dead lead.
 
 **Today** lists the step that is due or overdue, with Next 2 days (business days) underneath. Done moves the person to that step's Status, the same as picking it from the Status column, and logs the touch for Metrics.
 

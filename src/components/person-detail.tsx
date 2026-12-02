@@ -7,9 +7,9 @@ import {
   CHANNEL_LABEL,
   LINKEDIN_STATUSES,
   LINKEDIN_STATUS_LABEL,
-  STEP_KEYS,
   nextAction,
-  primaryOf,
+  pathwayOf,
+  stepKeysFor,
   stepLabel,
 } from "@/lib/cadence";
 import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
@@ -110,9 +110,9 @@ export function PersonDetail({
             onChange={(event) => start(() => setStep(person.id, event.target.value))}
           >
             <option value=""></option>
-            {STEP_KEYS.map((key) => (
+            {stepKeysFor(pathwayOf(person)).map((key) => (
               <option key={key} value={key}>
-                {stepLabel(key, primaryOf(person))}
+                {stepLabel(key, pathwayOf(person))}
               </option>
             ))}
           </select>

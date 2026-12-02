@@ -3,10 +3,10 @@
 import { useMemo } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { Grid, type Column } from "@/components/grid/grid";
-import { TOTAL_CALLS, dueAction, upcomingAction, type DueAction } from "@/lib/cadence";
+import { dueAction, upcomingAction, type DueAction } from "@/lib/cadence";
 import { CHIP } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
-import { mailtoHref, safeWebUrl, telHref } from "@/lib/links";
+import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
 import { LoomMadeCell, NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
 import type { Ops, Person } from "./types";
@@ -15,28 +15,21 @@ type Row = { person: Person; due: DueAction };
 
 /** Plain-English instruction for the step, plus where to do it. */
 function actionFor({ person, due }: Row): { text: string; href: string | null; external: boolean } {
-  if (due.kind === "call") {
-    const href = telHref(person.phone);
-    const n = due.callNumber ?? 1;
-    const text = n >= TOTAL_CALLS ? `Call them, last try (${n} of ${TOTAL_CALLS})` : n > 1 ? `Call them + voicemail (${n} of ${TOTAL_CALLS})` : `Call them (${n} of ${TOTAL_CALLS})`;
-    return { text: href ? text : `${text}, add a phone number`, href, external: false };
-  }
+  if (due.kind === "close") return { text: due.action, href: null, external: false };
   if (due.channel === "linkedin") {
     const href = safeWebUrl(person.linkedinUrl);
-    return { text: href ? "Follow up on LinkedIn" : "Follow up on LinkedIn (add their LinkedIn)", href, external: true };
+    // Never assume a connection: a message only once connected, otherwise a note on the invite.
+    const how = person.linkedinStatus === "connected" ? "message" : "note on the invite";
+    const text = `${due.action} (${how})`;
+    return { text: href ? text : `${due.action} (add their LinkedIn)`, href, external: true };
   }
   const href = mailtoHref(person.email);
-  let text = "Follow up by email";
-  if (due.primary === "linkedin" && due.step === "follow_up_2") text = "Email them the Loom";
-  else if (due.primary === "linkedin" && due.step === "follow_up_3") text = "Email follow-up";
-  else if (due.step === "follow_up_2") text = "Email follow-up 2";
-  else if (due.step === "follow_up_3") text = "Email follow-up 3";
-  return { text: href ? text : `${text} (add an email)`, href, external: false };
+  return { text: href ? due.action : `${due.action} (add an email)`, href, external: false };
 }
 
 function ActionCell({ row }: { row: Row }) {
   const { text, href, external } = actionFor(row);
-  const pill = <ChipPill label={text} chip={row.due.kind === "call" ? CHIP.green : CHIP.blue} className="font-semibold" />;
+  const pill = <ChipPill label={text} chip={row.due.kind === "close" ? CHIP.gray : CHIP.blue} className="font-semibold" />;
   if (!href) return <span className="flex h-8 items-center px-1.5">{pill}</span>;
   return (
     <a
@@ -224,21 +217,6 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
         ) : null;
       },
     },
-    {
-      id: "phone",
-      label: "Phone",
-      kind: "text",
-      className: "min-w-36",
-      value: (r) => r.person.phone ?? "",
-      cell: (r) => {
-        const href = telHref(r.person.phone);
-        return href ? (
-          <a href={href} className="block px-2 underline">
-            {r.person.phone}
-          </a>
-        ) : null;
-      },
-    },
   );
   return cols.map((col) => ({ ...col, width: TODAY_WIDTHS[col.id] }));
 }
@@ -255,5 +233,4 @@ const TODAY_WIDTHS: Record<string, number> = {
   outcome: 160,
   linkedin: 100,
   email: 250,
-  phone: 150,
 };

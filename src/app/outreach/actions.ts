@@ -15,7 +15,6 @@ import {
   primaryOf,
   sequenceIndex,
   stepChannel,
-  stepKind,
   type LinkedinStatus,
   type StepKey,
 } from "@/lib/cadence";
@@ -175,7 +174,7 @@ export async function updateProspectField(id: string, field: string, value: stri
 
 /**
  * Applies a Follow-up step change and logs what it means for Metrics: first contact,
- * the Loom, or a sequence step (message or call). The change date is what the next
+ * the Loom, or a sequence step (a message). The change date is what the next
  * step is counted from. Picking a step that was already done (going back) logs nothing.
  */
 async function applyStepChange(id: string, step: StepKey | null) {
@@ -186,6 +185,8 @@ async function applyStepChange(id: string, step: StepKey | null) {
       loomSentAt: prospects.loomSentAt,
       primaryChannel: prospects.primaryChannel,
       linkedinStatus: prospects.linkedinStatus,
+      email: prospects.email,
+      linkedinUrl: prospects.linkedinUrl,
     })
     .from(prospects)
     .where(eq(prospects.id, id));
@@ -217,11 +218,9 @@ async function applyStepChange(id: string, step: StepKey | null) {
     }
   }
   if (to > 0 && to > from && isSequenceKey(step)) {
-    const kind = stepKind(step);
-    events.push({ kind: kind === "call" ? "call" : "follow_up", channel: stepChannel(step, primary) });
+    events.push({ kind: "follow_up", channel: stepChannel(step, current) });
     patch.lastTouchedAt = now;
     if (step === "follow_up_1") patch.followUpAt = now;
-    if (kind === "call") patch.calledAt = now;
   }
 
   await db.update(prospects).set(patch).where(eq(prospects.id, id));
@@ -440,14 +439,17 @@ export async function setOutcome(id: string, value: string) {
  */
 export async function advanceStepQuick(id: string, step: string) {
   await requireSession();
-  if (!isUuid(id) || !isSequenceKey(step)) return;
+  if (!isUuid(id) || !isStepKey(step)) return;
   const [row] = await db
     .select({
       step: prospects.step,
       stepChangedAt: prospects.stepChangedAt,
+      loomSentAt: prospects.loomSentAt,
       outcome: prospects.outcome,
       primaryChannel: prospects.primaryChannel,
       linkedinStatus: prospects.linkedinStatus,
+      email: prospects.email,
+      linkedinUrl: prospects.linkedinUrl,
     })
     .from(prospects)
     .where(eq(prospects.id, id));

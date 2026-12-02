@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SEQUENCE,
+  DEAD_LEAD,
+  PLANS,
+  pathwayOf,
+  stepChannel,
   addBusinessDays,
   dueAction,
   isBusinessDay,
@@ -23,36 +26,86 @@ const person = {
   linkedinStatus: "connected" as string | null,
 };
 
-function at(key: string, when: string, primaryChannel: string | null = "linkedin") {
-  return { ...person, step: key, stepChangedAt: new Date(when), primaryChannel };
+const EMAIL_ONLY = { email: "a@firm.example", linkedinUrl: null as string | null };
+const BOTH = { email: "a@firm.example", linkedinUrl: "https://www.linkedin.com/in/a" };
+const LI_ONLY = { email: null as string | null, linkedinUrl: "https://www.linkedin.com/in/a" };
+
+/** A person on the email pathway, Loom sent Mon Apr 6, whose current step was done on `when`. */
+function em(key: string | null, when: string, extra: object = {}) {
+  return { ...person, ...EMAIL_ONLY, primaryChannel: "email", linkedinStatus: "not_connected", loomSentAt: new Date("2026-04-06T15:00:00Z"), step: key, stepChangedAt: new Date(when), ...extra };
+}
+function li(key: string | null, when: string, extra: object = {}) {
+  return { ...person, ...BOTH, primaryChannel: "linkedin", loomSentAt: new Date("2026-04-06T15:00:00Z"), step: key, stepChangedAt: new Date(when), ...extra };
 }
 
-test("sequence is Loom day 0, follow-up 1, call 2, message 3, call 5, message 6, call 8", () => {
+test("email pathway: Loom day 0, follow-ups on days 2, 5, 9, 12, dead on day 15", () => {
   assert.deepEqual(
-    SEQUENCE.map((s) => [s.key, s.day]),
+    PLANS.email.map((s) => [s.key, s.day, s.channel]),
     [
-      ["loom_sent", 0],
-      ["follow_up_1", 1],
-      ["call_1", 2],
-      ["follow_up_2", 3],
-      ["call_2", 5],
-      ["follow_up_3", 6],
-      ["call_3", 8],
+      ["loom_sent", 0, "email"],
+      ["follow_up_1", 2, "email"],
+      ["follow_up_2", 5, "email"],
+      ["follow_up_3", 9, "email"],
+      ["follow_up_4", 12, "email"],
+      [DEAD_LEAD, 15, "email"],
     ],
   );
 });
 
-test("labels follow the Primary method", () => {
+test("LinkedIn pathway: LinkedIn, LinkedIn, email, LinkedIn, email, email, dead on day 15", () => {
   assert.deepEqual(
-    SEQUENCE.map((s) => stepLabel(s.key, "linkedin")),
-    ["Loom sent", "Follow-up sent", "Call 1", "Email sent", "Call 2", "Email follow-up", "Call 3"],
+    PLANS.linkedin_email.map((s) => [s.key, s.day, s.channel]),
+    [
+      ["loom_sent", 0, "linkedin"],
+      ["follow_up_1", 2, "linkedin"],
+      ["follow_up_2", 4, "email"],
+      ["follow_up_3", 7, "linkedin"],
+      ["follow_up_4", 10, "email"],
+      ["follow_up_5", 13, "email"],
+      [DEAD_LEAD, 15, "email"],
+    ],
+  );
+});
+
+test("LinkedIn only: same days, every step on LinkedIn", () => {
+  assert.deepEqual(
+    PLANS.linkedin_only.map((s) => [s.key, s.day]),
+    PLANS.linkedin_email.map((s) => [s.key, s.day]),
+  );
+  assert.ok(PLANS.linkedin_only.filter((s) => s.kind !== "close").every((s) => s.channel === "linkedin"));
+});
+
+test("no plan has a call step", () => {
+  for (const plan of Object.values(PLANS)) {
+    for (const step of plan) {
+      assert.ok(!/call/i.test(step.key + step.label + step.short + step.action), step.key);
+    }
+  }
+});
+
+test("the pathway comes from Primary and from which contact details exist", () => {
+  assert.equal(pathwayOf({ primaryChannel: "email", linkedinStatus: "not_connected", ...BOTH }), "email");
+  assert.equal(pathwayOf({ primaryChannel: "email", linkedinStatus: "not_connected", ...EMAIL_ONLY }), "email");
+  assert.equal(pathwayOf({ primaryChannel: "linkedin", linkedinStatus: "connected", ...BOTH }), "linkedin_email");
+  assert.equal(pathwayOf({ primaryChannel: "linkedin", linkedinStatus: "invite_sent", ...LI_ONLY }), "linkedin_only");
+  assert.equal(pathwayOf({ primaryChannel: "email", linkedinStatus: "invite_sent", ...LI_ONLY }), "linkedin_only");
+  // Fields not passed: assume both exist.
+  assert.equal(pathwayOf({ primaryChannel: "linkedin", linkedinStatus: "connected" }), "linkedin_email");
+});
+
+test("labels follow the pathway", () => {
+  assert.deepEqual(
+    PLANS.email.map((s) => stepLabel(s.key, "email")),
+    ["Loom sent", "Follow-up 1 sent", "Follow-up 2 sent", "Follow-up 3 sent", "Follow-up 4 sent", "Dead lead"],
   );
   assert.deepEqual(
-    SEQUENCE.map((s) => stepLabel(s.key, "email")),
-    ["Loom sent", "Follow-up sent", "Call 1", "Follow-up 2 sent", "Call 2", "Follow-up 3 sent", "Call 3"],
+    PLANS.linkedin_email.map((s) => stepLabel(s.key, "linkedin_email")),
+    ["Loom sent", "LinkedIn follow-up sent", "Email sent", "LinkedIn follow-up 2 sent", "Email follow-up sent", "Email follow-up 2 sent", "Dead lead"],
   );
   assert.equal(stepLabel("dead_lead", "email"), "Dead lead");
   assert.equal(stepLabel(null, "email"), "");
+  // Rows saved before calls were removed read as the follow-up they were on.
+  assert.equal(stepLabel("call_1", "email"), "Follow-up 1 sent");
 });
 
 test("no step, or Dead lead, has nothing next", () => {
@@ -61,38 +114,95 @@ test("no step, or Dead lead, has nothing next", () => {
   }
 });
 
-test("Loom sent on LinkedIn: follow-up on LinkedIn the next business day", () => {
-  const next = nextAction(person, "2026-04-06", TZ);
+test("email pathway: each step leads to the next on the day counted from the Loom", () => {
+  // Loom Mon Apr 6 = day 0. Days 2, 5, 9, 12, 15 = Apr 8, 13, 17, 22, 27.
+  const expect: Array<[string, string, string]> = [
+    ["loom_sent", "follow_up_1", "2026-04-08"],
+    ["follow_up_1", "follow_up_2", "2026-04-13"],
+    ["follow_up_2", "follow_up_3", "2026-04-17"],
+    ["follow_up_3", "follow_up_4", "2026-04-22"],
+    ["follow_up_4", DEAD_LEAD, "2026-04-27"],
+  ];
+  for (const [key, step, due] of expect) {
+    const next = nextAction(em(key, "2026-04-06T15:00:00Z"), "2026-04-01", TZ);
+    assert.equal(next?.step, step, key);
+    assert.equal(next?.dueDate, due, key);
+    assert.equal(next?.pathway, "email");
+    assert.equal(next?.channel, "email");
+  }
+  assert.equal(nextAction(em(DEAD_LEAD, "2026-04-27T15:00:00Z"), "2026-04-28", TZ), null);
+});
+
+test("LinkedIn pathway: steps, channels and days counted from the Loom", () => {
+  // Days 2, 4, 7, 10, 13, 15 = Apr 8, 10, 15, 20, 23, 27.
+  const expect: Array<[string, string, string, string, string]> = [
+    ["loom_sent", "follow_up_1", "linkedin", "2026-04-08", "LinkedIn follow-up"],
+    ["follow_up_1", "follow_up_2", "email", "2026-04-10", "Email"],
+    ["follow_up_2", "follow_up_3", "linkedin", "2026-04-15", "LinkedIn follow-up 2"],
+    ["follow_up_3", "follow_up_4", "email", "2026-04-20", "Email follow-up"],
+    ["follow_up_4", "follow_up_5", "email", "2026-04-23", "Email follow-up 2"],
+    ["follow_up_5", DEAD_LEAD, "email", "2026-04-27", "Mark dead lead"],
+  ];
+  for (const [key, step, channel, due, label] of expect) {
+    const next = nextAction(li(key, "2026-04-06T15:00:00Z"), "2026-04-01", TZ);
+    assert.equal(next?.step, step, key);
+    assert.equal(next?.channel, channel, key);
+    assert.equal(next?.dueDate, due, key);
+    assert.equal(next?.label, label, key);
+    assert.equal(next?.pathway, "linkedin_email");
+  }
+});
+
+test("LinkedIn only: every step is on LinkedIn, same days", () => {
+  const person = li("follow_up_1", "2026-04-08T15:00:00Z", { ...LI_ONLY });
+  const next = nextAction(person, "2026-04-08", TZ);
+  assert.equal(next?.pathway, "linkedin_only");
+  assert.equal(next?.step, "follow_up_2");
+  assert.equal(next?.channel, "linkedin");
+  assert.equal(next?.dueDate, "2026-04-10");
+  assert.equal(stepChannel("follow_up_4", { primaryChannel: "linkedin", linkedinStatus: "connected", ...LI_ONLY }), "linkedin");
+});
+
+test("Loom sent on LinkedIn: follow-up on LinkedIn on day 2", () => {
+  const next = nextAction(li("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ);
   assert.equal(next?.step, "follow_up_1");
   assert.equal(next?.kind, "message");
   assert.equal(next?.channel, "linkedin");
-  assert.equal(next?.dueDate, "2026-04-07");
+  assert.equal(next?.dueDate, "2026-04-08");
   assert.equal(next?.state, "upcoming");
-  assert.equal(dueAction(person, "2026-04-06", TZ), null);
-  assert.equal(dueAction(person, "2026-04-07", TZ)?.state, "due");
-  assert.equal(dueAction(person, "2026-04-08", TZ)?.state, "overdue");
+  const loom = li("loom_sent", "2026-04-06T15:00:00Z");
+  assert.equal(dueAction(loom, "2026-04-07", TZ), null);
+  assert.equal(dueAction(loom, "2026-04-08", TZ)?.state, "due");
+  assert.equal(dueAction(loom, "2026-04-09", TZ)?.state, "overdue");
 });
 
-test("Email primary: every message goes by email, same days", () => {
-  const email = { ...person, primaryChannel: "email" };
-  assert.equal(nextAction(email, "2026-04-06", TZ)?.channel, "email");
-  assert.equal(nextAction(at("call_1", "2026-04-08T15:00:00Z", "email"), "2026-04-08", TZ)?.label, "Follow-up 2");
-  assert.equal(nextAction(at("call_2", "2026-04-13T15:00:00Z", "email"), "2026-04-13", TZ)?.label, "Follow-up 3");
-  assert.equal(nextAction(at("call_2", "2026-04-13T15:00:00Z", "email"), "2026-04-13", TZ)?.channel, "email");
+test("old call steps read as the follow-up they were on, and never come back", () => {
+  const old = nextAction(em("call_1", "2026-04-07T15:00:00Z"), "2026-04-07", TZ);
+  assert.equal(old?.step, "follow_up_2");
+  assert.equal(old?.kind, "message");
+  const oldLi = nextAction(li("call_2", "2026-04-09T15:00:00Z"), "2026-04-09", TZ);
+  assert.equal(oldLi?.step, "follow_up_3");
 });
 
-test("LinkedIn primary: messages 2 and 3 are emails", () => {
-  const second = nextAction(at("call_1", "2026-04-08T15:00:00Z"), "2026-04-08", TZ);
-  assert.equal(second?.label, "Email");
-  assert.equal(second?.channel, "email");
-  assert.equal(nextAction(at("call_2", "2026-04-13T15:00:00Z"), "2026-04-13", TZ)?.channel, "email");
+test("someone behind sees one step at a time, a day apart", () => {
+  // Loom Apr 6, follow-up 1 done late on Fri Apr 17. Follow-up 2 (day 5) and 3 (day 9) are both past,
+  // but only follow-up 2 shows, and not until Mon Apr 20.
+  const late = em("follow_up_1", "2026-04-17T15:00:00Z");
+  const next = nextAction(late, "2026-04-17", TZ);
+  assert.equal(next?.step, "follow_up_2");
+  assert.equal(next?.dueDate, "2026-04-20");
+  assert.equal(next?.state, "upcoming");
+  assert.equal(dueAction(late, "2026-04-20", TZ)?.step, "follow_up_2");
 });
 
-test("switching Primary keeps the step and its due date", () => {
-  const li = nextAction(at("call_1", "2026-04-08T15:00:00Z", "linkedin"), "2026-04-08", TZ);
-  const em = nextAction(at("call_1", "2026-04-08T15:00:00Z", "email"), "2026-04-08", TZ);
-  assert.equal(li?.step, em?.step);
-  assert.equal(li?.dueDate, em?.dueDate);
+test("a step already done early is not repeated: the next one waits for its day", () => {
+  // Follow-up 1 sent on day 1 (Apr 7). Follow-up 2 is still day 5.
+  assert.equal(nextAction(em("follow_up_1", "2026-04-07T15:00:00Z"), "2026-04-07", TZ)?.dueDate, "2026-04-13");
+});
+
+test("without a Loom date the step-change date is the anchor", () => {
+  const p = em("loom_sent", "2026-04-06T15:00:00Z", { loomSentAt: null });
+  assert.equal(nextAction(p, "2026-04-06", TZ)?.dueDate, "2026-04-08");
 });
 
 test("no Primary picked: LinkedIn if connected, else email", () => {
@@ -101,51 +211,25 @@ test("no Primary picked: LinkedIn if connected, else email", () => {
   assert.equal(primaryOf({ primaryChannel: "email", linkedinStatus: "connected" }), "email");
 });
 
-test("each step leads to the next with the right gap", () => {
-  const expect: Array<[string, string, string, string, number | null]> = [
-    // step, changed (Toronto weekday), next step, due date, call number
-    ["follow_up_1", "2026-04-07T15:00:00Z", "call_1", "2026-04-08", 1],
-    ["call_1", "2026-04-08T15:00:00Z", "follow_up_2", "2026-04-09", null],
-    ["follow_up_2", "2026-04-09T15:00:00Z", "call_2", "2026-04-13", 2], // Thu + 2 business days = Mon
-    ["call_2", "2026-04-13T15:00:00Z", "follow_up_3", "2026-04-14", null],
-    ["follow_up_3", "2026-04-14T15:00:00Z", "call_3", "2026-04-16", 3],
-  ];
-  for (const [key, when, step, due, call] of expect) {
-    const next = nextAction(at(key, when), "2026-04-01", TZ);
-    assert.equal(next?.step, step, key);
-    assert.equal(next?.dueDate, due, key);
-    assert.equal(next?.callNumber, call, key);
-  }
-});
-
-test("Call 3 ends the sequence", () => {
-  assert.equal(nextAction(at("call_3", "2026-04-16T15:00:00Z"), "2026-04-20", TZ), null);
-});
-
-test("a late step pushes the rest back", () => {
-  // Call 1 logged a day late on Fri -> email due Mon
-  const next = nextAction(at("call_1", "2026-04-10T15:00:00Z"), "2026-04-10", TZ);
-  assert.equal(next?.dueDate, "2026-04-13");
-});
-
 test("real replies stop the sequence, No reply keeps it going", () => {
   for (const outcome of ["positive_reply", "negative_reply", "booked", "closed"]) {
-    assert.equal(nextAction({ ...person, outcome }, "2026-04-07", TZ), null, outcome);
+    assert.equal(nextAction({ ...li("loom_sent", "2026-04-06T15:00:00Z"), outcome }, "2026-04-07", TZ), null, outcome);
   }
-  assert.equal(nextAction({ ...person, outcome: "no_reply" }, "2026-04-07", TZ)?.step, "follow_up_1");
+  assert.equal(nextAction({ ...li("loom_sent", "2026-04-06T15:00:00Z"), outcome: "no_reply" }, "2026-04-07", TZ)?.step, "follow_up_1");
 });
 
 test("the day is taken in the app time zone", () => {
-  // 11:30 p.m. Toronto on Mon = 04:30 UTC Tue
-  const late = at("loom_sent", "2026-04-07T03:30:00Z");
-  assert.equal(nextAction(late, "2026-04-06", TZ)?.dueDate, "2026-04-07");
+  // 11:30 p.m. Toronto on Mon = 04:30 UTC Tue. Day 0 is Monday, so day 2 is Wednesday.
+  const late = li("loom_sent", "2026-04-07T03:30:00Z", { loomSentAt: new Date("2026-04-07T03:30:00Z") });
+  assert.equal(nextAction(late, "2026-04-06", TZ)?.dueDate, "2026-04-08");
 });
 
 test("weekends are skipped", () => {
   assert.equal(addBusinessDays("2026-04-10", 1), "2026-04-13"); // Fri -> Mon
   assert.equal(addBusinessDays("2026-04-11", 1), "2026-04-13"); // Sat -> Mon
-  // Loom sent on Saturday -> follow-up Monday
-  assert.equal(nextAction(at("loom_sent", "2026-04-11T15:00:00Z"), "2026-04-11", TZ)?.dueDate, "2026-04-13");
+  // Loom sent on Friday -> day 2 is Tuesday
+  const fri = li("loom_sent", "2026-04-10T15:00:00Z", { loomSentAt: new Date("2026-04-10T15:00:00Z") });
+  assert.equal(nextAction(fri, "2026-04-10", TZ)?.dueDate, "2026-04-14");
 });
 
 test("U.S. holidays: Thanksgiving week 2026", () => {
@@ -157,8 +241,9 @@ test("U.S. holidays: Thanksgiving week 2026", () => {
   assert.ok(days.has("2026-05-25")); // Memorial Day
   assert.ok(days.has("2026-07-03")); // July 4 is a Saturday, observed Friday
   assert.equal(isBusinessDay("2026-11-26"), false);
-  // Call 1 done Wed Nov 25 -> email Mon Nov 30
-  assert.equal(nextAction(at("call_1", "2026-11-25T20:00:00Z"), "2026-11-25", TZ)?.dueDate, "2026-11-30");
+  // Loom Mon Nov 23, day 7 skips Thanksgiving and the Friday after: Fri Dec 4
+  const loom = { ...li("follow_up_2", "2026-11-23T20:00:00Z"), loomSentAt: new Date("2026-11-23T20:00:00Z") };
+  assert.equal(nextAction(loom, "2026-11-23", TZ)?.dueDate, "2026-12-04");
 });
 
 test("New Year's on a Saturday is observed the Friday before", () => {
@@ -167,19 +252,16 @@ test("New Year's on a Saturday is observed the Friday before", () => {
 });
 
 test("next 2 days means the next 2 business days", () => {
-  // Loom on Thu Apr 9 -> follow-up Fri Apr 10. Seen from Thu: upcoming.
-  const loom = at("loom_sent", "2026-04-09T15:00:00Z");
-  assert.equal(upcomingAction(loom, "2026-04-09", TZ)?.dueDate, "2026-04-10");
-  // Email sent Fri Apr 10 -> Call 2 Tue Apr 14. Seen from Fri: Mon + Tue are the next 2 business days.
-  const email = at("follow_up_2", "2026-04-10T15:00:00Z");
-  assert.equal(upcomingAction(email, "2026-04-10", TZ)?.dueDate, "2026-04-14");
-  // ...but not from Thu Apr 9 (window ends Mon)
-  assert.equal(upcomingAction(email, "2026-04-09", TZ), null);
+  // Loom on Thu Apr 9 -> day 2 is Mon Apr 13. Seen from Thu: Fri + Mon are the next 2 business days.
+  const loom = li("loom_sent", "2026-04-09T15:00:00Z", { loomSentAt: new Date("2026-04-09T15:00:00Z") });
+  assert.equal(upcomingAction(loom, "2026-04-09", TZ)?.dueDate, "2026-04-13");
+  // ...but not from Wed Apr 8 (window ends Fri)
+  assert.equal(upcomingAction(loom, "2026-04-08", TZ), null);
   // Something due today is not upcoming
-  assert.equal(upcomingAction(loom, "2026-04-10", TZ), null);
+  assert.equal(upcomingAction(loom, "2026-04-13", TZ), null);
 });
 
 test("the next step carries a short name", () => {
-  assert.equal(nextAction(person, "2026-04-06", TZ)?.label, "Follow-up");
-  assert.equal(nextAction(at("call_1", "2026-04-08T15:00:00Z"), "2026-04-08", TZ)?.label, "Email");
+  assert.equal(nextAction(li("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "LinkedIn follow-up");
+  assert.equal(nextAction(em("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "Follow-up 1");
 });

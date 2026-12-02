@@ -6,13 +6,15 @@ import {
   CHANNEL_LABEL,
   LINKEDIN_STATUSES,
   LINKEDIN_STATUS_LABEL,
+  PATHWAYS,
   STEP_KEYS,
   isChannel,
   isLinkedinStatus,
-  primaryOf,
+  pathwayOf,
   sequenceIndex,
+  stepKeysFor,
   stepLabel,
-  type Channel,
+  type Pathway,
 } from "@/lib/cadence";
 import { LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, STEP_CHIP } from "@/lib/colors";
 import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
@@ -36,19 +38,23 @@ export const PRIMARY_OPTIONS: ChipOption[] = CHANNELS.map((value) => ({
   chip: PRIMARY_CHIP[value],
 }));
 
-const STEP_OPTIONS: Record<Channel, ChipOption[]> = {
-  linkedin: STEP_KEYS.map((key) => ({ value: key, label: stepLabel(key, "linkedin"), chip: STEP_CHIP[key] })),
-  email: STEP_KEYS.map((key) => ({ value: key, label: stepLabel(key, "email"), chip: STEP_CHIP[key] })),
-};
+const STEP_OPTIONS = Object.fromEntries(
+  PATHWAYS.map((pathway) => [
+    pathway,
+    stepKeysFor(pathway).map((key) => ({ value: key, label: stepLabel(key, pathway), chip: STEP_CHIP[key] })),
+  ]),
+) as Record<Pathway, ChipOption[]>;
 
-/** Follow-up steps as this person's Primary method names them. */
-export function stepOptions(person: Pick<Person, "primaryChannel" | "linkedinStatus">) {
-  return STEP_OPTIONS[primaryOf(person)];
+type PathwayPerson = Pick<Person, "primaryChannel" | "linkedinStatus" | "email" | "linkedinUrl">;
+
+/** Follow-up steps as this person's pathway names them. */
+export function stepOptions(person: PathwayPerson) {
+  return STEP_OPTIONS[pathwayOf(person)];
 }
 
 /** Every Follow-up label, in sequence order, for the column filter. */
 export const STEP_FILTER_LABELS = [
-  ...new Set(STEP_KEYS.flatMap((key) => [stepLabel(key, "linkedin"), stepLabel(key, "email")])),
+  ...new Set(STEP_KEYS.flatMap((key) => PATHWAYS.filter((p) => stepKeysFor(p).includes(key)).map((p) => stepLabel(key, p)))),
 ];
 
 export function linkedinLabel(p: Pick<Person, "linkedinStatus">) {
@@ -59,8 +65,8 @@ export function primaryLabel(p: Pick<Person, "primaryChannel">) {
   return isChannel(p.primaryChannel) ? CHANNEL_LABEL[p.primaryChannel] : "";
 }
 
-export function stepText(p: Pick<Person, "step" | "primaryChannel" | "linkedinStatus">) {
-  return stepLabel(p.step, primaryOf(p));
+export function stepText(p: Pick<Person, "step"> & PathwayPerson) {
+  return stepLabel(p.step, pathwayOf(p));
 }
 
 /** Sort order for the Follow-up column: blank first, then the sequence, Dead lead last. */

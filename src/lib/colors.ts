@@ -26,15 +26,14 @@ export const PRIMARY_CHIP: Record<string, Chip> = {
   email: CHIP.amber,
 };
 
-/** Outreach Follow-up column: messages teal, calls pink. */
+/** Outreach Follow-up column: Loom amber, messages teal. */
 export const STEP_CHIP: Record<string, Chip> = {
   loom_sent: CHIP.amber,
   follow_up_1: CHIP.teal,
-  call_1: CHIP.pink,
   follow_up_2: CHIP.teal,
-  call_2: CHIP.pink,
   follow_up_3: CHIP.teal,
-  call_3: CHIP.pink,
+  follow_up_4: CHIP.teal,
+  follow_up_5: CHIP.teal,
   dead_lead: CHIP.dark,
 };
 

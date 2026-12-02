@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { Panel } from "@/components/panel";
-import { ENDING_OUTCOMES, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, STEP_KEYS, stepLabel } from "@/lib/cadence";
+import { ENDING_OUTCOMES, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, STEP_KEYS, stepLabelsAcross } from "@/lib/cadence";
 import { LINKEDIN_CHIP, OUTCOME_CHIP, STEP_CHIP } from "@/lib/colors";
 import { formatWatchTime, lastWeeks, outreachTotals, outreachWeekCounts } from "@/lib/outreach-metrics";
 import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
@@ -143,7 +143,7 @@ export function MetricsView({
           <table className="w-max min-w-full border-separate border-spacing-0 border-t border-l border-[#c7c9cc] text-sm">
             <thead>
               <tr>
-                {["Step (LinkedIn / Email)", "In it now", "Replied here", "Positive here"].map((h) => (
+                {["Step (by pathway)", "In it now", "Replied here", "Positive here"].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -153,12 +153,11 @@ export function MetricsView({
             <tbody>
               {STEP_KEYS.map((key) => {
                 const row = data.funnel.get(key) ?? { active: 0, replied: 0, positive: 0 };
-                const li = stepLabel(key, "linkedin");
-                const em = stepLabel(key, "email");
+                const labels = stepLabelsAcross(key).join(" / ");
                 return (
                   <tr key={key}>
                     <td className={td}>
-                      <ChipPill label={li === em ? li : `${li} / ${em}`} chip={STEP_CHIP[key]} />
+                      <ChipPill label={labels} chip={STEP_CHIP[key]} />
                     </td>
                     <td className={`${td} font-semibold`}>{row.active}</td>
                     <td className={`${td} font-semibold`}>{row.replied}</td>
@@ -177,7 +176,7 @@ export function MetricsView({
           <table className="w-max min-w-full border-separate border-spacing-0 border-t border-l border-[#c7c9cc] text-sm">
             <thead>
               <tr>
-                {["Week", "Looms sent", "Looms viewed", "Follow ups", "Calls", "Positive reply", "Negative reply", "Booked", "Closed"].map((h) => (
+                {["Week", "Looms sent", "Looms viewed", "Follow ups", "Positive reply", "Negative reply", "Booked", "Closed"].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -191,7 +190,6 @@ export function MetricsView({
                   <td className={td}>{counts.loom_sent}</td>
                   <td className={td}>{counts.loom_viewed}</td>
                   <td className={td}>{counts.follow_up}</td>
-                  <td className={td}>{counts.call}</td>
                   <td className={td}>{counts.positive_reply}</td>
                   <td className={td}>{counts.negative_reply}</td>
                   <td className={td}>{counts.call_booked}</td>
