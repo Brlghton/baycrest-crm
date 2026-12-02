@@ -397,11 +397,12 @@ export async function clearPeople() {
 const OUTCOME_EVENT = {
   positive_reply: "positive_reply",
   negative_reply: "negative_reply",
+  neutral_reply: "reply",
   booked: "call_booked",
   closed: "closed",
 } as const;
 
-const OUTCOME_EVENT_KINDS: TouchKind[] = ["positive_reply", "negative_reply", "call_booked", "closed"];
+const OUTCOME_EVENT_KINDS: TouchKind[] = ["positive_reply", "negative_reply", "reply", "call_booked", "closed"];
 
 export async function setOutcome(id: string, value: string) {
   await requireSession();

@@ -41,6 +41,7 @@ export const OUTCOME_CHIP: Record<string, Chip> = {
   no_reply: CHIP.gray,
   positive_reply: CHIP.green,
   negative_reply: CHIP.red,
+  neutral_reply: CHIP.amber,
   booked: CHIP.blue,
   closed: CHIP.dark,
 };

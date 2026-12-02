@@ -35,7 +35,11 @@ export function MetricsView({
       byLinkedin.set(p.linkedinStatus, (byLinkedin.get(p.linkedinStatus) ?? 0) + 1);
       const row = p.step ? funnel.get(p.step) : undefined;
       if (row) {
-        if (p.outcome && (ENDING_OUTCOMES as readonly string[]).includes(p.outcome)) {
+        if (p.outcome === "neutral_reply") {
+          // Answered, but the sequence keeps going.
+          row.replied += 1;
+          row.active += 1;
+        } else if (p.outcome && (ENDING_OUTCOMES as readonly string[]).includes(p.outcome)) {
           row.replied += 1;
           if (POSITIVE.includes(p.outcome)) row.positive += 1;
         } else {
@@ -43,7 +47,7 @@ export function MetricsView({
         }
       }
     }
-    const replies = outcomes.positive_reply + outcomes.negative_reply + outcomes.booked + outcomes.closed;
+    const replies = outcomes.positive_reply + outcomes.negative_reply + outcomes.neutral_reply + outcomes.booked + outcomes.closed;
     const positive = outcomes.positive_reply + outcomes.booked + outcomes.closed;
     const totals = outreachTotals(people, events);
     const weeks = lastWeeks(8, zone).map((week) => ({
@@ -176,7 +180,7 @@ export function MetricsView({
           <table className="w-max min-w-full border-separate border-spacing-0 border-t border-l border-[#c7c9cc] text-sm">
             <thead>
               <tr>
-                {["Week", "Looms sent", "Looms viewed", "Follow ups", "Positive reply", "Negative reply", "Booked", "Closed"].map((h) => (
+                {["Week", "Looms sent", "Looms viewed", "Follow ups", "Positive reply", "Negative reply", "Neutral reply", "Booked", "Closed"].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -192,6 +196,7 @@ export function MetricsView({
                   <td className={td}>{counts.follow_up}</td>
                   <td className={td}>{counts.positive_reply}</td>
                   <td className={td}>{counts.negative_reply}</td>
+                  <td className={td}>{counts.reply}</td>
                   <td className={td}>{counts.call_booked}</td>
                   <td className={td}>{counts.closed}</td>
                 </tr>

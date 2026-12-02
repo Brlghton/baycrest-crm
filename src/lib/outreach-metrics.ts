@@ -29,6 +29,7 @@ const EVENT_TOTALS = {
   call: 0,
   positive_reply: 0,
   negative_reply: 0,
+  reply: 0,
   call_booked: 0,
   closed: 0,
 };

@@ -216,6 +216,7 @@ test("real replies stop the sequence, No reply keeps it going", () => {
     assert.equal(nextAction({ ...li("loom_sent", "2026-04-06T15:00:00Z"), outcome }, "2026-04-07", TZ), null, outcome);
   }
   assert.equal(nextAction({ ...li("loom_sent", "2026-04-06T15:00:00Z"), outcome: "no_reply" }, "2026-04-07", TZ)?.step, "follow_up_1");
+  assert.equal(nextAction({ ...li("loom_sent", "2026-04-06T15:00:00Z"), outcome: "neutral_reply" }, "2026-04-07", TZ)?.step, "follow_up_1");
 });
 
 test("the day is taken in the app time zone", () => {
