@@ -42,12 +42,12 @@ function textColumn(id: string, label: string, field: keyof Person & string, ops
   };
 }
 
-/** "Email · Dec 2", "LinkedIn follow-up · today", "Follow-up · overdue", or blank when they're not in the sequence. */
+/** "Email follow-up 1: Dec 2", "LinkedIn follow-up 1: today", "Email follow-up 2: overdue", or blank when they're not in the sequence. */
 function nextStepText(p: Person, today: string, zone: string) {
   const next = nextAction(p, today, zone);
   if (!next) return "";
   const when = next.state === "overdue" ? "overdue" : next.state === "due" ? "today" : formatDay(next.dueDate);
-  return `${next.label} · ${when}`;
+  return `${next.label}: ${when}`;
 }
 
 export function PeopleView({

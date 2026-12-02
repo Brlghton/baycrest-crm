@@ -119,7 +119,7 @@ export function PersonDetail({
           {next ? (
             <p className="text-sm text-ink/70">
               Next: <span className="font-semibold text-ink">{next.label}</span>
-              {" · "}
+              {": "}
               {next.state === "overdue" ? `overdue (was due ${formatDay(next.dueDate)})` : next.state === "due" ? "today" : formatDay(next.dueDate)}
             </p>
           ) : null}

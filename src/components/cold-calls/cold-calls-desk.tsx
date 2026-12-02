@@ -43,7 +43,7 @@ const OUTCOME_CHIP: Record<ColdOutcome, Chip> = {
   call_back: CHIP.teal,
   email_requested: CHIP.amber,
   booked: CHIP.green,
-  closed: CHIP.dark,
+  closed: CHIP.closedGreen,
 };
 
 const OUTCOME_OPTIONS: ChipOption[] = COLD_OUTCOMES.map((value) => ({
@@ -320,7 +320,7 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
 
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr_1fr]">
         <Panel className="grid content-between gap-4 p-5">
-          <p className="text-xs font-semibold text-ink/60">Dials</p>
+          <p className="text-sm font-semibold text-ink">Dials</p>
           <div className="flex items-end gap-6">
             <div>
               <p className="text-5xl font-semibold tracking-[-0.05em]">{m.dialsToday}</p>
@@ -337,15 +337,15 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
           </div>
         </Panel>
         <Panel className="grid content-between gap-4 p-5">
-          <p className="text-xs font-semibold text-ink/60">Calls booked</p>
+          <p className="text-sm font-semibold text-ink">Calls booked</p>
           <p className="text-5xl font-semibold tracking-[-0.05em]">{m.booked}</p>
           <p className="text-xs text-ink/60">
             <span className="font-semibold text-ink">{m.weeks.at(-1)?.booked ?? 0}</span> this week
           </p>
         </Panel>
         <Panel className="grid content-between gap-4 p-5">
-          <p className="text-xs font-semibold text-ink/60">Closed</p>
-          <p className="text-5xl font-semibold tracking-[-0.05em]">{m.closed}</p>
+          <p className="text-sm font-semibold text-ink">Closed</p>
+          <p className="text-5xl font-semibold tracking-[-0.05em] text-[#188038]">{m.closed}</p>
           <p className="text-xs text-ink/60">
             <span className="font-semibold text-ink">{percent(m.closeRate)}</span> of calls booked
           </p>
@@ -354,14 +354,14 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
 
       <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1.4fr]">
         <Panel className="grid content-between gap-3 p-5">
-          <p className="text-xs font-semibold text-ink/60">Dials per booking</p>
+          <p className="text-sm font-semibold text-ink">Dials per booking</p>
           <p className="text-4xl font-semibold tracking-[-0.05em]">
             {m.dialsPerBooking == null ? "–" : Math.round(m.dialsPerBooking * 10) / 10}
           </p>
           <p className="text-xs text-ink/60">How many dials one booked call takes</p>
         </Panel>
         <Panel className="grid content-between gap-3 p-5">
-          <p className="text-xs font-semibold text-ink/60">Booking rate</p>
+          <p className="text-sm font-semibold text-ink">Booking rate</p>
           <p className="text-4xl font-semibold tracking-[-0.05em]">{percent(m.bookingRate)}</p>
           <p className="text-xs text-ink/60">
             {m.booked} booked of {m.leadsDialed} leads dialed
@@ -369,7 +369,7 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
         </Panel>
         <Panel className="grid content-between gap-3 p-5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-xs font-semibold text-ink/60">Leads left</p>
+            <p className="text-sm font-semibold text-ink">Leads left</p>
             <p className="text-xs text-ink/60">
               {m.leadsDialed} of {m.leadsTotal} called
             </p>

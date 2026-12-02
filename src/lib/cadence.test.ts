@@ -96,16 +96,16 @@ test("the pathway comes from Primary and from which contact details exist", () =
 test("labels follow the pathway", () => {
   assert.deepEqual(
     PLANS.email.map((s) => stepLabel(s.key, "email")),
-    ["Loom sent", "Follow-up 1 sent", "Follow-up 2 sent", "Follow-up 3 sent", "Follow-up 4 sent", "Dead lead"],
+    ["Loom sent (Email)", "Email follow-up 1", "Email follow-up 2", "Email follow-up 3", "Email follow-up 4", "Dead lead"],
   );
   assert.deepEqual(
     PLANS.linkedin_email.map((s) => stepLabel(s.key, "linkedin_email")),
-    ["Loom sent", "LinkedIn follow-up sent", "Email sent", "LinkedIn follow-up 2 sent", "Email follow-up sent", "Email follow-up 2 sent", "Dead lead"],
+    ["Loom sent (LinkedIn)", "LinkedIn follow-up 1", "Email Loom sent", "LinkedIn follow-up 2", "Email follow-up 1", "Email follow-up 2", "Dead lead"],
   );
   assert.equal(stepLabel("dead_lead", "email"), "Dead lead");
   assert.equal(stepLabel(null, "email"), "");
   // Rows saved before calls were removed read as the follow-up they were on.
-  assert.equal(stepLabel("call_1", "email"), "Follow-up 1 sent");
+  assert.equal(stepLabel("call_1", "email"), "Email follow-up 1");
 });
 
 test("no step, or Dead lead, has nothing next", () => {
@@ -136,12 +136,12 @@ test("email pathway: each step leads to the next on the day counted from the Loo
 test("LinkedIn pathway: steps, channels and days counted from the Loom", () => {
   // Days 2, 4, 7, 10, 13, 15 = Apr 8, 10, 15, 20, 23, 27.
   const expect: Array<[string, string, string, string, string]> = [
-    ["loom_sent", "follow_up_1", "linkedin", "2026-04-08", "LinkedIn follow-up"],
-    ["follow_up_1", "follow_up_2", "email", "2026-04-10", "Email"],
+    ["loom_sent", "follow_up_1", "linkedin", "2026-04-08", "LinkedIn follow-up 1"],
+    ["follow_up_1", "follow_up_2", "email", "2026-04-10", "Email Loom"],
     ["follow_up_2", "follow_up_3", "linkedin", "2026-04-15", "LinkedIn follow-up 2"],
-    ["follow_up_3", "follow_up_4", "email", "2026-04-20", "Email follow-up"],
+    ["follow_up_3", "follow_up_4", "email", "2026-04-20", "Email follow-up 1"],
     ["follow_up_4", "follow_up_5", "email", "2026-04-23", "Email follow-up 2"],
-    ["follow_up_5", DEAD_LEAD, "email", "2026-04-27", "Mark dead lead"],
+    ["follow_up_5", DEAD_LEAD, "email", "2026-04-27", "Double check"],
   ];
   for (const [key, step, channel, due, label] of expect) {
     const next = nextAction(li(key, "2026-04-06T15:00:00Z"), "2026-04-01", TZ);
@@ -263,6 +263,13 @@ test("next 2 days means the next 2 business days", () => {
 });
 
 test("the next step carries a short name", () => {
-  assert.equal(nextAction(li("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "LinkedIn follow-up");
-  assert.equal(nextAction(em("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "Follow-up 1");
+  assert.equal(nextAction(li("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "LinkedIn follow-up 1");
+  assert.equal(nextAction(em("loom_sent", "2026-04-06T15:00:00Z"), "2026-04-06", TZ)?.label, "Email follow-up 1");
+});
+
+test("what-to-do text never repeats for different touchpoints", () => {
+  for (const pathway of ["email", "linkedin_email", "linkedin_only"] as const) {
+    const actions = PLANS[pathway].map((s) => s.action);
+    assert.equal(new Set(actions).size, actions.length, pathway);
+  }
 });

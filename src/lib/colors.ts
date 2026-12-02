@@ -10,6 +10,7 @@ export const CHIP = {
   red: { className: "bg-[#fad2cf] text-[#a50e0e]", dot: "bg-[#d93025]" },
   teal: { className: "bg-[#c2e7ff] text-[#004a77]", dot: "bg-[#0288d1]" },
   pink: { className: "bg-[#fdcfe8] text-[#9c166b]", dot: "bg-[#d01884]" },
+  closedGreen: { className: "bg-[#188038] text-white", dot: "bg-[#188038]" },
   dark: { className: "bg-[#26292b] text-white", dot: "bg-[#26292b]" },
 } as const satisfies Record<string, Chip>;
 

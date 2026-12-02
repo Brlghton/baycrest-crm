@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { Grid, type Column } from "@/components/grid/grid";
-import { dueAction, upcomingAction, type DueAction } from "@/lib/cadence";
+import { dueAction, nextAction, pathwayOf, stepLabel, upcomingAction, type DueAction, DEAD_LEAD } from "@/lib/cadence";
 import { CHIP } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
@@ -81,6 +81,7 @@ export function TodayView({
       <div className="grid gap-2">
         <h2 className="text-lg font-semibold tracking-tight">Next 2 days</h2>
         <Grid rows={upcomingItems} columns={upcomingColumns} rowKey={rowKey} empty="Nothing in the next 2 days." maxHeight="max-h-[50dvh]" />
+        <PipelineStatus people={people} today={today} zone={zone} />
       </div>
     </div>
   );
@@ -234,3 +235,67 @@ const TODAY_WIDTHS: Record<string, number> = {
   linkedin: 100,
   email: 250,
 };
+
+/** Dropdown: everyone in a follow-up sequence, where they are, and when the next step is due. */
+function PipelineStatus({ people, today, zone }: { people: Person[]; today: string; zone: string }) {
+  const rows = useMemo(() => {
+    return people
+      .filter((p) => p.step)
+      .map((p) => {
+        const next = nextAction(p, today, zone);
+        const ended = p.step === DEAD_LEAD || (p.outcome != null && ["positive_reply", "negative_reply", "booked", "closed"].includes(p.outcome));
+        return { person: p, next, ended, order: next ? next.dueDate : "9999" };
+      })
+      .sort((a, b) => Number(a.ended) - Number(b.ended) || a.order.localeCompare(b.order) || a.person.name.localeCompare(b.person.name));
+  }, [people, today, zone]);
+
+  return (
+    <details className="group rounded-xl border border-[#c7c9cc] bg-white">
+      <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-black">
+        Pipeline status ({rows.length} {rows.length === 1 ? "person" : "people"})
+      </summary>
+      <div className="overflow-x-auto border-t border-[#e2e3e5]">
+        <table className="w-full min-w-[40rem] text-left text-sm text-black">
+          <thead>
+            <tr className="bg-[#f1f3f4] text-[13px] font-bold">
+              {["Name", "Firm", "Where they are", "Next due", "Outcome"].map((h) => (
+                <th key={h} className="px-3 py-2">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td className="px-3 py-3" colSpan={5}>
+                  Nobody is in a follow-up sequence yet.
+                </td>
+              </tr>
+            ) : (
+              rows.map(({ person, next, ended }) => (
+                <tr key={person.id} className="border-t border-[#e2e3e5]">
+                  <td className="px-3 py-1.5 font-medium">{person.name}</td>
+                  <td className="px-3 py-1.5">{person.firm ?? ""}</td>
+                  <td className="px-3 py-1.5">{stepLabel(person.step, pathwayOf(person))}</td>
+                  <td className="px-3 py-1.5">
+                    {next
+                      ? next.state === "overdue"
+                        ? `Overdue (was ${formatDay(next.dueDate)})`
+                        : next.state === "due"
+                          ? "Today"
+                          : formatDay(next.dueDate)
+                      : ended
+                        ? "Done"
+                        : ""}
+                  </td>
+                  <td className="px-3 py-1.5">{isOutcome(person.outcome) ? OUTCOME_LABEL[person.outcome] : ""}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
