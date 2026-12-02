@@ -212,3 +212,17 @@ export function questionColumnWidth(label: string) {
   if (label.length <= 28) return 240;
   return 300;
 }
+/** Yes/No when a value was stored; "Not recorded" when the field exists but is empty. */
+export function consentAnswerLabel(value: unknown) {
+  const text = displayValue(value).trim();
+  if (!text) return "Not recorded";
+  if (/^(yes|y|true|1|on|checked|agreed?)$/i.test(text)) return "Yes";
+  if (/^(no|n|false|0|off|unchecked)$/i.test(text)) return "No";
+  return text;
+}
+
+export function questionAnswerLabel(key: string, value: unknown) {
+  if (isConsentField(key)) return consentAnswerLabel(value);
+  return displayValue(value);
+}
+

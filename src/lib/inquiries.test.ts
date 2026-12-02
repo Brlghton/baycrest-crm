@@ -4,6 +4,8 @@ import {
   isConsentField,
   isHiddenInquiryField,
   normalizeInquiry,
+  consentAnswerLabel,
+  questionAnswerLabel,
   questionColumnWidth,
   questionLabel,
 } from "./inquiries";
@@ -87,4 +89,17 @@ test("shortens the SMS consent legal text to Consent", () => {
   assert.equal(questionLabel("What's your role at the firm?"), "What's your role at the firm?");
   assert.equal(questionLabel("already_has_lawyer"), "Already has lawyer");
   assert.ok(questionColumnWidth("Consent") < questionColumnWidth(key));
+});
+
+test("consent answers show Not recorded when the value is missing", () => {
+  const key =
+    "I agree to receive calls and text messages from Baycrest Systems about my inquiry. Reply STOP to opt out.";
+  assert.equal(consentAnswerLabel(""), "Not recorded");
+  assert.equal(consentAnswerLabel(null), "Not recorded");
+  assert.equal(consentAnswerLabel("   "), "Not recorded");
+  assert.equal(consentAnswerLabel("yes"), "Yes");
+  assert.equal(consentAnswerLabel("true"), "Yes");
+  assert.equal(consentAnswerLabel("no"), "No");
+  assert.equal(questionAnswerLabel(key, ""), "Not recorded");
+  assert.equal(questionAnswerLabel("What's your role at the firm?", "Owner"), "Owner");
 });

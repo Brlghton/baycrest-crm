@@ -20,9 +20,9 @@ import type { Inquiry, SmsMessage } from "@/db/schema";
 import { CHIP, INQUIRY_STATUS_CHIP } from "@/lib/colors";
 import { SMS_STATE_LABEL } from "@/lib/intake/types";
 import { formatWhen } from "@/lib/dates";
-import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, isHiddenInquiryField, questionColumnWidth, questionLabel } from "@/lib/inquiries";
+import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, isHiddenInquiryField, questionAnswerLabel, questionColumnWidth, questionLabel } from "@/lib/inquiries";
 import { mailtoHref, telHref } from "@/lib/links";
-import { displayValue, leadTitle } from "@/lib/text";
+import { leadTitle } from "@/lib/text";
 
 const STATUS_OPTIONS: ChipOption[] = INQUIRY_STATUSES.map((value) => ({
   value,
@@ -38,10 +38,6 @@ function orderedKeys(row: Inquiry) {
   const fieldData = raw && Array.isArray(raw.field_data) ? (raw.field_data as { name?: unknown }[]) : [];
   const order = fieldData.map((item) => (typeof item?.name === "string" ? item.name : "")).filter((key) => key in answers);
   return [...new Set([...order, ...keys])].filter((key) => !isHiddenInquiryField(key));
-}
-
-function answer(row: Inquiry, key: string) {
-  return displayValue((row.formAnswers ?? {})[key]);
 }
 
 export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inquiry[]; zone: string }) {
@@ -125,7 +121,7 @@ export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inqu
         className: "min-w-36",
         value: (r) => formatWhen(r.createdAt, zone),
         sortValue: (r) => new Date(r.createdAt).getTime(),
-        cell: (r) => <span className="block px-2 whitespace-nowrap text-ink/75">{formatWhen(r.createdAt, zone)}</span>,
+        cell: (r) => <span className="block px-2 whitespace-nowrap text-black">{formatWhen(r.createdAt, zone)}</span>,
       },
       {
         id: "phone",
@@ -177,22 +173,6 @@ export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inqu
           />
         ),
       },
-      {
-        id: "texts",
-        label: "Texts",
-        kind: "enum",
-        className: "min-w-32",
-        options: [...Object.values(SMS_STATE_LABEL), "Needs you"],
-        value: (r) => (r.smsNeedsBrighton ? "Needs you" : SMS_STATE_LABEL[r.smsState] ?? r.smsState),
-        cell: (r) => (
-          <span className="block px-2" title={r.smsNote ?? undefined}>
-            <ChipPill
-              label={r.smsNeedsBrighton ? "Needs you" : SMS_STATE_LABEL[r.smsState] ?? r.smsState}
-              chip={r.smsNeedsBrighton ? CHIP.red : SMS_CHIP[r.smsState] ?? CHIP.gray}
-            />
-          </span>
-        ),
-      },
     ];
     if (hasFirm) {
       cols.push({
@@ -225,12 +205,15 @@ export function InquiriesDesk({ inquiries: serverRows, zone }: { inquiries: Inqu
         label,
         kind: "enum",
         className: "min-w-40",
-        value: (r) => answer(r, key),
-        cell: (r) => (
-          <span className="block truncate px-2" title={answer(r, key) || undefined}>
-            {answer(r, key)}
-          </span>
-        ),
+        value: (r) => questionAnswerLabel(key, (r.formAnswers ?? {})[key]),
+        cell: (r) => {
+          const shown = questionAnswerLabel(key, (r.formAnswers ?? {})[key]);
+          return (
+            <span className="block truncate px-2" title={shown || undefined}>
+              {shown}
+            </span>
+          );
+        },
         width: questionColumnWidth(label),
       });
     }
@@ -406,7 +389,7 @@ function InquiryDialog({
             {inquiry.firm ? <Answer label="Firm" value={inquiry.firm} /> : null}
             {inquiry.caseDetails ? <Answer label="Case" value={inquiry.caseDetails} /> : null}
             {answers.map(([key, value]) => (
-              <Answer key={key} label={questionLabel(key)} value={displayValue(value)} />
+              <Answer key={key} label={questionLabel(key)} value={questionAnswerLabel(key, value)} />
             ))}
           </dl>
         ) : null}
