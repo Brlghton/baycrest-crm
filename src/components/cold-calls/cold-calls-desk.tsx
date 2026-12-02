@@ -208,7 +208,6 @@ function ColdCallPeople({ leads, ops }: { leads: ColdCallLeadRow[]; ops: Ops }) 
     return [
       { ...text("name", "Name", "name", 200), sticky: true },
       text("firm", "Firm", "firm", 250),
-      text("metaAds", "Meta ads", "metaAds", 230, true),
       text("phone", "Phone", "phone", 150),
       {
         id: "outcome",
