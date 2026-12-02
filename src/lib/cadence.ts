@@ -49,8 +49,8 @@ const LEGACY_STEP: Record<string, SequenceKey> = {
   call_3: "follow_up_3",
 };
 
-/** Outcomes that mean they answered, so the sequence stops. "No reply" keeps it going. */
-export const ENDING_OUTCOMES = ["positive_reply", "negative_reply", "booked", "closed"] as const;
+/** Outcomes that mean they answered (any reply, Neutral too), so the sequence stops. "No reply" keeps it going. */
+export const ENDING_OUTCOMES = ["positive_reply", "neutral_reply", "negative_reply", "booked", "closed"] as const;
 
 export function isSequenceKey(value: unknown): value is SequenceKey {
   return typeof value === "string" && (SEQUENCE_KEYS as readonly string[]).includes(value);

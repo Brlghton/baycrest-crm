@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { Grid, type Column } from "@/components/grid/grid";
-import { dueAction, nextAction, pathwayOf, stepLabel, upcomingAction, type DueAction, DEAD_LEAD } from "@/lib/cadence";
-import { CHIP } from "@/lib/colors";
+import { DEAD_LEAD, PATHWAYS, PLANS, dueAction, nextAction, pathwayOf, primaryOf, stepKeysFor, stepLabel, upcomingAction, type DueAction } from "@/lib/cadence";
+import { CHIP, OUTCOME_CHIP, stepChipFor } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
-import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
+import { OUTCOMES, OUTCOME_LABEL, displayOutcome, hasReplied } from "@/lib/outcomes";
 import { LoomMadeCell, NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
 import type { Ops, Person } from "./types";
 
@@ -29,7 +29,9 @@ function actionFor({ person, due }: Row): { text: string; href: string | null; e
 
 function ActionCell({ row }: { row: Row }) {
   const { text, href, external } = actionFor(row);
-  const pill = <ChipPill label={text} chip={row.due.kind === "close" ? CHIP.gray : CHIP.blue} className="font-semibold" />;
+  const pill = (
+    <ChipPill label={text} chip={row.due.kind === "close" ? CHIP.gray : row.due.channel === "linkedin" ? CHIP.blue : CHIP.purple} className="font-semibold" />
+  );
   if (!href) return <span className="flex h-8 items-center px-1.5">{pill}</span>;
   return (
     <a
@@ -185,7 +187,7 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
       kind: "enum",
       className: "min-w-40",
       options: OUTCOMES.map((o) => OUTCOME_LABEL[o]),
-      value: (r) => (isOutcome(r.person.outcome) ? OUTCOME_LABEL[r.person.outcome] : ""),
+      value: (r) => { const o = displayOutcome(r.person.outcome); return o ? OUTCOME_LABEL[o] : ""; },
       cell: (r) => <OutcomeCell person={r.person} ops={ops} />,
     },
     {
@@ -236,24 +238,101 @@ const TODAY_WIDTHS: Record<string, number> = {
   email: 250,
 };
 
-/** Dropdown: everyone in a follow-up sequence, where they are, and when the next step is due. */
+/** Dropdown: everyone in a follow-up sequence, where they are, and when the next step is due. Filterable. */
 function PipelineStatus({ people, today, zone }: { people: Person[]; today: string; zone: string }) {
-  const rows = useMemo(() => {
+  const [search, setSearch] = useState("");
+  const [stage, setStage] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [primary, setPrimary] = useState("");
+
+  const all = useMemo(() => {
     return people
       .filter((p) => p.step)
       .map((p) => {
         const next = nextAction(p, today, zone);
-        const ended = p.step === DEAD_LEAD || (p.outcome != null && ["positive_reply", "negative_reply", "booked", "closed"].includes(p.outcome));
-        return { person: p, next, ended, order: next ? next.dueDate : "9999" };
+        const replied = hasReplied(p.outcome);
+        const ended = p.step === DEAD_LEAD || replied || p.outcome === "closed";
+        const pathway = pathwayOf(p);
+        const stageText = replied ? "Replied" : stepLabel(p.step, pathway);
+        return { person: p, next, ended, replied, pathway, stageText, order: next ? next.dueDate : "9999" };
       })
       .sort((a, b) => Number(a.ended) - Number(b.ended) || a.order.localeCompare(b.order) || a.person.name.localeCompare(b.person.name));
   }, [people, today, zone]);
 
+  const stages = useMemo(() => {
+    const labels = new Set<string>();
+    for (const pathway of PATHWAYS) for (const key of stepKeysFor(pathway)) labels.add(stepLabel(key, pathway));
+    return ["Replied", ...labels];
+  }, []);
+
+  const q = search.trim().toLowerCase();
+  const rows = all.filter((r) => {
+    if (q && !`${r.person.name} ${r.person.firm ?? ""}`.toLowerCase().includes(q)) return false;
+    if (stage) {
+      // Replied people are filtered under Replied, and under the stage they replied on.
+      if (stage === "Replied" ? !r.replied : stepLabel(r.person.step, r.pathway) !== stage) return false;
+    }
+    if (outcome) {
+      const o = displayOutcome(r.person.outcome);
+      if (outcome === "none" ? o != null : o !== outcome) return false;
+    }
+    if (primary && primaryOf(r.person) !== primary) return false;
+    return true;
+  });
+
+  const field = "h-8 rounded-md border border-[#c7c9cc] bg-white px-2 text-sm text-black";
   return (
     <details className="group rounded-xl border border-[#c7c9cc] bg-white">
       <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-black">
-        Pipeline status ({rows.length} {rows.length === 1 ? "person" : "people"})
+        Pipeline status ({rows.length}
+        {rows.length === all.length ? "" : ` of ${all.length}`} {all.length === 1 ? "person" : "people"})
       </summary>
+      <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e3e5] px-3 py-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name or firm"
+          aria-label="Search name or firm"
+          className={`${field} w-52`}
+        />
+        <select value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Filter by stage" className={field}>
+          <option value="">All stages</option>
+          {stages.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <select value={outcome} onChange={(e) => setOutcome(e.target.value)} aria-label="Filter by outcome" className={field}>
+          <option value="">All outcomes</option>
+          <option value="none">No outcome yet</option>
+          {OUTCOMES.map((o) => (
+            <option key={o} value={o}>
+              {OUTCOME_LABEL[o]}
+            </option>
+          ))}
+        </select>
+        <select value={primary} onChange={(e) => setPrimary(e.target.value)} aria-label="Filter by primary channel" className={field}>
+          <option value="">All channels</option>
+          <option value="linkedin">LinkedIn primary</option>
+          <option value="email">Email primary</option>
+        </select>
+        {search || stage || outcome || primary ? (
+          <button
+            type="button"
+            className="h-8 rounded-md px-2 text-sm font-medium text-black underline"
+            onClick={() => {
+              setSearch("");
+              setStage("");
+              setOutcome("");
+              setPrimary("");
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
       <div className="overflow-x-auto border-t border-[#e2e3e5]">
         <table className="w-full min-w-[40rem] text-left text-sm text-black">
           <thead>
@@ -269,29 +348,36 @@ function PipelineStatus({ people, today, zone }: { people: Person[]; today: stri
             {rows.length === 0 ? (
               <tr>
                 <td className="px-3 py-3" colSpan={5}>
-                  Nobody is in a follow-up sequence yet.
+                  {all.length === 0 ? "Nobody is in a follow-up sequence yet." : "Nobody matches those filters."}
                 </td>
               </tr>
             ) : (
-              rows.map(({ person, next, ended }) => (
-                <tr key={person.id} className="border-t border-[#e2e3e5]">
-                  <td className="px-3 py-1.5 font-medium">{person.name}</td>
-                  <td className="px-3 py-1.5">{person.firm ?? ""}</td>
-                  <td className="px-3 py-1.5">{stepLabel(person.step, pathwayOf(person))}</td>
-                  <td className="px-3 py-1.5">
-                    {next
-                      ? next.state === "overdue"
-                        ? `Overdue (was ${formatDay(next.dueDate)})`
-                        : next.state === "due"
-                          ? "Today"
-                          : formatDay(next.dueDate)
-                      : ended
-                        ? "Done"
-                        : ""}
-                  </td>
-                  <td className="px-3 py-1.5">{isOutcome(person.outcome) ? OUTCOME_LABEL[person.outcome] : ""}</td>
-                </tr>
-              ))
+              rows.map(({ person, next, ended, replied, pathway }) => {
+                const o = displayOutcome(person.outcome);
+                const channel = PLANS[pathway].find((s) => s.key === person.step)?.channel;
+                return (
+                  <tr key={person.id} className="border-t border-[#e2e3e5]">
+                    <td className="px-3 py-1.5 font-medium">{person.name}</td>
+                    <td className="px-3 py-1.5">{person.firm ?? ""}</td>
+                    <td className="px-3 py-1.5">
+                      <ChipPill label={stepLabel(person.step, pathway)} chip={stepChipFor(person.step ?? "", channel)} />
+                      {replied ? <span className="ml-2 text-xs font-semibold">Replied, follow-ups stopped</span> : null}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      {next
+                        ? next.state === "overdue"
+                          ? `Overdue (was ${formatDay(next.dueDate)})`
+                          : next.state === "due"
+                            ? "Today"
+                            : formatDay(next.dueDate)
+                        : ended
+                          ? "None"
+                          : ""}
+                    </td>
+                    <td className="px-3 py-1.5">{o ? <ChipPill label={OUTCOME_LABEL[o]} chip={OUTCOME_CHIP[o]} /> : null}</td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

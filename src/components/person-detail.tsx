@@ -12,7 +12,7 @@ import {
   stepKeysFor,
   stepLabel,
 } from "@/lib/cadence";
-import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
+import { OUTCOMES, OUTCOME_LABEL, displayOutcome } from "@/lib/outcomes";
 import {
   Dialog,
   DialogContent,
@@ -130,7 +130,7 @@ export function PersonDetail({
           <select
             id={`outcome-${person.id}`}
             className="h-12 rounded-xl border border-input bg-card px-3 text-base"
-            defaultValue={person.outcome ?? ""}
+            defaultValue={displayOutcome(person.outcome) ?? ""}
             onChange={(event) => start(async () => void (await setOutcome(person.id, event.target.value)))}
           >
             <option value=""></option>

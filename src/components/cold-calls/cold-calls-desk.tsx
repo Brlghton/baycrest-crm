@@ -314,92 +314,100 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
   const m = useMemo(() => coldCallMetrics(leads, dials, new Date(), zone), [leads, dials, zone]);
   const calledShare = m.leadsTotal === 0 ? 0 : m.leadsDialed / m.leadsTotal;
 
+  const maxOutcome = Math.max(1, ...COLD_OUTCOMES.map((o) => m.outcomeCounts[o]));
+  const group = "grid content-start gap-3 p-5";
+  const groupTitle = "text-base font-semibold tracking-tight text-ink";
+  const stat = "grid gap-1";
+  const statLabel = "text-xs font-semibold text-ink/60";
+  const statValue = "text-3xl font-semibold tracking-[-0.04em]";
+
   return (
     <div className="grid gap-5">
       <h2 className="text-lg font-semibold tracking-tight">Cold Call Metrics</h2>
 
-      <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr_1fr]">
-        <Panel className="grid content-between gap-4 p-5">
-          <p className="text-sm font-semibold text-ink">Dials</p>
-          <div className="flex items-end gap-6">
-            <div>
-              <p className="text-5xl font-semibold tracking-[-0.05em]">{m.dialsToday}</p>
-              <p className="mt-1 text-xs text-ink/60">today</p>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Panel className={group}>
+          <h3 className={groupTitle}>Dials</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <div className={stat}>
+              <p className={statLabel}>Today</p>
+              <p className={statValue}>{m.dialsToday}</p>
             </div>
-            <div>
-              <p className="text-2xl font-semibold tracking-[-0.04em]">{m.dialsThisWeek}</p>
-              <p className="mt-1 text-xs text-ink/60">this week</p>
+            <div className={stat}>
+              <p className={statLabel}>This week</p>
+              <p className={statValue}>{m.dialsThisWeek}</p>
             </div>
-            <div>
-              <p className="text-2xl font-semibold tracking-[-0.04em]">{m.dialsTotal}</p>
-              <p className="mt-1 text-xs text-ink/60">all time</p>
+            <div className={stat}>
+              <p className={statLabel}>All time</p>
+              <p className={statValue}>{m.dialsTotal}</p>
             </div>
           </div>
         </Panel>
-        <Panel className="grid content-between gap-4 p-5">
-          <p className="text-sm font-semibold text-ink">Calls booked</p>
-          <p className="text-5xl font-semibold tracking-[-0.05em]">{m.booked}</p>
-          <p className="text-xs text-ink/60">
-            <span className="font-semibold text-ink">{m.weeks.at(-1)?.booked ?? 0}</span> this week
-          </p>
-        </Panel>
-        <Panel className="grid content-between gap-4 p-5">
-          <p className="text-sm font-semibold text-ink">Closed</p>
-          <p className="text-5xl font-semibold tracking-[-0.05em] text-[#188038]">{m.closed}</p>
-          <p className="text-xs text-ink/60">
-            <span className="font-semibold text-ink">{percent(m.closeRate)}</span> of calls booked
-          </p>
-        </Panel>
-      </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1.4fr]">
-        <Panel className="grid content-between gap-3 p-5">
-          <p className="text-sm font-semibold text-ink">Dials per booking</p>
-          <p className="text-4xl font-semibold tracking-[-0.05em]">
-            {m.dialsPerBooking == null ? "–" : Math.round(m.dialsPerBooking * 10) / 10}
-          </p>
-          <p className="text-xs text-ink/60">How many dials one booked call takes</p>
-        </Panel>
-        <Panel className="grid content-between gap-3 p-5">
-          <p className="text-sm font-semibold text-ink">Booking rate</p>
-          <p className="text-4xl font-semibold tracking-[-0.05em]">{percent(m.bookingRate)}</p>
-          <p className="text-xs text-ink/60">
-            {m.booked} booked of {m.leadsDialed} leads dialed
-          </p>
-        </Panel>
-        <Panel className="grid content-between gap-3 p-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-semibold text-ink">Leads left</p>
-            <p className="text-xs text-ink/60">
-              {m.leadsDialed} of {m.leadsTotal} called
-            </p>
-          </div>
-          <p className="text-4xl font-semibold tracking-[-0.05em]">{m.leadsLeft}</p>
-          <div
-            className="h-2 w-full rounded-full bg-deep"
-            role="img"
-            aria-label={`${m.leadsDialed} of ${m.leadsTotal} leads called`}
-          >
-            <div className="h-2 rounded-full bg-ink" style={{ width: `${Math.round(calledShare * 100)}%` }} />
+        <Panel className={`${group} lg:col-span-2`}>
+          <h3 className={groupTitle}>Results</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className={stat}>
+              <p className={statLabel}>Calls booked</p>
+              <p className={`${statValue} text-[#0d652d]`}>{m.booked}</p>
+              <p className="text-xs text-ink/60">{m.weeks.at(-1)?.booked ?? 0} this week</p>
+            </div>
+            <div className={stat}>
+              <p className={statLabel}>Closed</p>
+              <p className={`${statValue} text-[#188038]`}>{m.closed}</p>
+              <p className="text-xs text-ink/60">{percent(m.closeRate)} of booked</p>
+            </div>
+            <div className={stat}>
+              <p className={statLabel}>Dials per book</p>
+              <p className={statValue}>{m.dialsPerBooking == null ? "–" : Math.round(m.dialsPerBooking * 10) / 10}</p>
+              <p className="text-xs text-ink/60">dials for one booking</p>
+            </div>
+            <div className={stat}>
+              <p className={statLabel}>Booking rate</p>
+              <p className={statValue}>{percent(m.bookingRate)}</p>
+              <p className="text-xs text-ink/60">
+                {m.booked} of {m.leadsDialed} dialed
+              </p>
+            </div>
           </div>
         </Panel>
       </div>
 
-      <Panel className="grid gap-3 p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-sm font-semibold">Leads by outcome</h3>
-          <p className="text-xs text-ink/60">Current outcome on each lead</p>
+      <Panel className={group}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h3 className={groupTitle}>Leads</h3>
+          <p className="text-xs text-ink/60">
+            {m.leadsDialed} of {m.leadsTotal} called
+          </p>
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-          {COLD_OUTCOMES.map((o) => (
-            <div key={o} className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2">
-                <span className={cn("h-2 w-2 rounded-full", OUTCOME_CHIP[o].dot)} />
-                {COLD_OUTCOME_LABEL[o]}
-              </span>
-              <span className="font-semibold">{m.outcomeCounts[o]}</span>
+        <div className="grid gap-5 lg:grid-cols-[14rem_1fr]">
+          <div className={stat}>
+            <p className={statLabel}>Leads left</p>
+            <p className="text-5xl font-semibold tracking-[-0.05em]">{m.leadsLeft}</p>
+            <div className="mt-1 h-2 w-full rounded-full bg-deep" role="img" aria-label={`${m.leadsDialed} of ${m.leadsTotal} leads called`}>
+              <div className="h-2 rounded-full bg-ink" style={{ width: `${Math.round(calledShare * 100)}%` }} />
             </div>
-          ))}
+          </div>
+          <div className="grid gap-1.5">
+            <p className={statLabel}>Leads by outcome</p>
+            {COLD_OUTCOMES.map((o) => (
+              <div key={o} className="grid grid-cols-[10rem_2rem_1fr] items-center gap-2 text-sm">
+                <span className="flex items-center gap-2">
+                  <span className={cn("h-2 w-2 rounded-full", OUTCOME_CHIP[o].dot)} />
+                  {COLD_OUTCOME_LABEL[o]}
+                </span>
+                <span className={cn("text-right font-semibold", o === "closed" && "text-[#188038]", o === "booked" && "text-[#0d652d]")}>
+                  {m.outcomeCounts[o]}
+                </span>
+                <div className="h-2 rounded-full bg-deep">
+                  <div
+                    className={cn("h-2 rounded-full", OUTCOME_CHIP[o].dot)}
+                    style={{ width: `${Math.round((m.outcomeCounts[o] / maxOutcome) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </Panel>
 

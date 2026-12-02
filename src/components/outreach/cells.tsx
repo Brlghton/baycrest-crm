@@ -7,6 +7,7 @@ import {
   LINKEDIN_STATUSES,
   LINKEDIN_STATUS_LABEL,
   PATHWAYS,
+  PLANS,
   STEP_KEYS,
   isChannel,
   isLinkedinStatus,
@@ -16,8 +17,8 @@ import {
   stepLabel,
   type Pathway,
 } from "@/lib/cadence";
-import { LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, STEP_CHIP } from "@/lib/colors";
-import { OUTCOMES, OUTCOME_LABEL } from "@/lib/outcomes";
+import { LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, stepChipFor } from "@/lib/colors";
+import { OUTCOMES, OUTCOME_LABEL, displayOutcome } from "@/lib/outcomes";
 import type { Ops, Person } from "./types";
 
 export const OUTCOME_OPTIONS: ChipOption[] = OUTCOMES.map((value) => ({
@@ -41,7 +42,7 @@ export const PRIMARY_OPTIONS: ChipOption[] = CHANNELS.map((value) => ({
 const STEP_OPTIONS = Object.fromEntries(
   PATHWAYS.map((pathway) => [
     pathway,
-    stepKeysFor(pathway).map((key) => ({ value: key, label: stepLabel(key, pathway), chip: STEP_CHIP[key] })),
+    stepKeysFor(pathway).map((key) => ({ value: key, label: stepLabel(key, pathway), chip: stepChipFor(key, PLANS[pathway].find((s) => s.key === key)?.channel) })),
   ]),
 ) as Record<Pathway, ChipOption[]>;
 
@@ -132,7 +133,7 @@ export function OutcomeCell({ person, ops }: { person: Person; ops: Ops }) {
   return (
     <ChipSelect
       ariaLabel={`Outcome for ${person.name || "person"}`}
-      value={person.outcome ?? null}
+      value={displayOutcome(person.outcome)}
       options={OUTCOME_OPTIONS}
       allowBlank
       onChange={(value) => ops.setOutcome(person.id, value)}

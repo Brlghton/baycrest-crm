@@ -24,7 +24,7 @@ export const LINKEDIN_CHIP: Record<string, Chip> = {
 /** Outreach Primary column. */
 export const PRIMARY_CHIP: Record<string, Chip> = {
   linkedin: CHIP.blue,
-  email: CHIP.amber,
+  email: CHIP.purple,
 };
 
 /** Outreach Follow-up column: Loom amber, messages teal. */
@@ -35,17 +35,25 @@ export const STEP_CHIP: Record<string, Chip> = {
   follow_up_3: CHIP.teal,
   follow_up_4: CHIP.teal,
   follow_up_5: CHIP.teal,
-  dead_lead: CHIP.dark,
+  dead_lead: CHIP.gray,
 };
 
+/** Replies are green, red or teal, no reply is amber, Booked is the strong green. */
 export const OUTCOME_CHIP: Record<string, Chip> = {
-  no_reply: CHIP.gray,
+  no_reply: CHIP.amber,
   positive_reply: CHIP.green,
   negative_reply: CHIP.red,
-  neutral_reply: CHIP.amber,
-  booked: CHIP.blue,
-  closed: CHIP.dark,
+  neutral_reply: CHIP.teal,
+  booked: CHIP.closedGreen,
+  closed: CHIP.amber,
 };
+
+/** Follow-up step chip by where the message goes: Loom amber, LinkedIn blue, email purple, end of sequence gray. */
+export function stepChipFor(key: string, channel: string | undefined): Chip {
+  if (key === "dead_lead") return CHIP.gray;
+  if (key === "loom_sent") return CHIP.amber;
+  return channel === "linkedin" ? CHIP.blue : CHIP.purple;
+}
 
 export const INQUIRY_STATUS_CHIP: Record<string, Chip> = {
   new: CHIP.amber,

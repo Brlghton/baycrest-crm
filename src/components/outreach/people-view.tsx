@@ -8,7 +8,7 @@ import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import { CHANNELS, CHANNEL_LABEL, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, nextAction } from "@/lib/cadence";
 import { formatDay } from "@/lib/dates";
-import { OUTCOMES, OUTCOME_LABEL, isOutcome } from "@/lib/outcomes";
+import { OUTCOMES, OUTCOME_LABEL, displayOutcome } from "@/lib/outcomes";
 import {
   LinkedinCell,
   LoomMadeCell,
@@ -154,8 +154,8 @@ export function PeopleView({
         kind: "enum",
         className: "min-w-40",
         options: OUTCOMES.map((o) => OUTCOME_LABEL[o]),
-        value: (p) => (isOutcome(p.outcome) ? OUTCOME_LABEL[p.outcome] : ""),
-        sortValue: (p) => (isOutcome(p.outcome) ? OUTCOMES.indexOf(p.outcome) : ""),
+        value: (p) => { const o = displayOutcome(p.outcome); return o ? OUTCOME_LABEL[o] : ""; },
+        sortValue: (p) => { const o = displayOutcome(p.outcome); return o ? OUTCOMES.indexOf(o) : ""; },
         cell: (p) => <OutcomeCell person={p} ops={ops} />,
       },
       textColumn("role", "Role", "role", ops, "min-w-36"),
