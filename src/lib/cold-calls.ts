@@ -13,6 +13,7 @@ export const COLD_OUTCOMES = [
   "bad_number",
   "not_interested",
   "call_back",
+  "email_requested",
   "booked",
   "closed",
 ] as const;
@@ -24,6 +25,7 @@ export const COLD_OUTCOME_LABEL: Record<ColdOutcome, string> = {
   bad_number: "Bad number",
   not_interested: "Not interested",
   call_back: "Call back",
+  email_requested: "Email requested",
   booked: "Booked",
   closed: "Closed",
 };
@@ -103,7 +105,10 @@ export function coldCallMetrics(leads: MetricLead[], dials: MetricDial[], now: D
   let booked = 0;
   let closed = 0;
   let left = 0;
+  const outcomeCounts = Object.fromEntries(COLD_OUTCOMES.map((o) => [o, 0])) as Record<ColdOutcome, number>;
   for (const lead of leads) {
+    const picked = normalizeOutcome(lead.outcome);
+    if (picked) outcomeCounts[picked] += 1;
     // Not called yet: no dial logged and nothing picked.
     if (!dialedIds.has(lead.id) && !lead.outcome) left += 1;
     if (lead.bookedAt) {
@@ -124,6 +129,9 @@ export function coldCallMetrics(leads: MetricLead[], dials: MetricDial[], now: D
     leadsTotal: leads.length,
     leadsDialed: dialed,
     leadsLeft: left,
+    /** Leads by their current outcome. Email requested = gave an email and asked to be emailed. */
+    outcomeCounts,
+    emailRequested: outcomeCounts.email_requested,
     /** Calls booked ÷ leads dialed. Null until someone has been dialed. */
     bookingRate: dialed === 0 ? null : booked / dialed,
     /** Dials it takes to book one call. Null until the first booking. */

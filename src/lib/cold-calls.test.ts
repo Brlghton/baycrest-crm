@@ -15,6 +15,25 @@ test("outcomes: Bad number replaces Wrong number, Closed is not a dial", () => {
   assert.equal(countsAsDial("booked"), true);
 });
 
+test("Email requested is a normal dial, not a dead end", () => {
+  assert.equal(COLD_OUTCOME_LABEL.email_requested, "Email requested");
+  assert.equal(normalizeOutcome("email_requested"), "email_requested");
+  assert.equal(countsAsDial("email_requested"), true);
+  const m = coldCallMetrics(
+    [
+      { id: "a", outcome: "email_requested", bookedAt: null, closedAt: null },
+      { id: "b", outcome: "email_requested", bookedAt: null, closedAt: null },
+      { id: "c", outcome: "no_answer", bookedAt: null, closedAt: null },
+    ],
+    [{ leadId: "a", occurredAt: new Date() }],
+    new Date(),
+    TZ,
+  );
+  assert.equal(m.emailRequested, 2);
+  assert.equal(m.outcomeCounts.no_answer, 1);
+  assert.equal(m.leadsLeft, 0);
+});
+
 test("weeks start on Monday", () => {
   assert.equal(weekOf("2026-11-25"), "2026-11-23"); // Wed
   assert.equal(weekOf("2026-11-29"), "2026-11-23"); // Sun

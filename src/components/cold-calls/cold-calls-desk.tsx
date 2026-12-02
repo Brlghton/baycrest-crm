@@ -41,6 +41,7 @@ const OUTCOME_CHIP: Record<ColdOutcome, Chip> = {
   bad_number: CHIP.pink,
   not_interested: CHIP.red,
   call_back: CHIP.teal,
+  email_requested: CHIP.amber,
   booked: CHIP.green,
   closed: CHIP.dark,
 };
@@ -384,6 +385,24 @@ function ColdCallMetrics({ leads, dials, zone }: { leads: ColdCallLeadRow[]; dia
           </div>
         </Panel>
       </div>
+
+      <Panel className="grid gap-3 p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-sm font-semibold">Leads by outcome</h3>
+          <p className="text-xs text-ink/60">Current outcome on each lead</p>
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+          {COLD_OUTCOMES.map((o) => (
+            <div key={o} className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <span className={cn("h-2 w-2 rounded-full", OUTCOME_CHIP[o].dot)} />
+                {COLD_OUTCOME_LABEL[o]}
+              </span>
+              <span className="font-semibold">{m.outcomeCounts[o]}</span>
+            </div>
+          ))}
+        </div>
+      </Panel>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <WeeklyBars title="Dials per week" weeks={m.weeks.map((w) => ({ week: w.week, value: w.dials }))} unit="dials" />
