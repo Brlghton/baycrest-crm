@@ -129,7 +129,7 @@ export async function listPeople(filter: {
     .from(prospects)
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(direction(sort), asc(prospects.name))
-    .limit(1000);
+    .limit(5000);
 }
 
 export async function listTouchEvents() {
