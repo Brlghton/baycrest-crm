@@ -7,6 +7,7 @@ import { TextCell } from "@/components/grid/text-cell";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import { CHANNELS, CHANNEL_LABEL, LINKEDIN_STATUSES, LINKEDIN_STATUS_LABEL, nextAction } from "@/lib/cadence";
+import { isOriginalProspect } from "@/lib/queues";
 import { formatDay } from "@/lib/dates";
 import { OUTCOMES, OUTCOME_LABEL, displayOutcome } from "@/lib/outcomes";
 import {
@@ -101,8 +102,8 @@ export function PeopleView({
         kind: "enum",
         className: "min-w-32",
         options: ["Email list", "LinkedIn list"],
-        value: (p) => p.listTag ?? "",
-        cell: (p) => <span className="block px-2 text-sm whitespace-nowrap">{p.listTag ?? ""}</span>,
+        value: (p) => p.listTag ?? (isOriginalProspect(p) ? "Original" : ""),
+        cell: (p) => <span className="block px-2 text-sm whitespace-nowrap">{p.listTag ?? (isOriginalProspect(p) ? "Original" : "")}</span>,
       },
       textColumn("source", "Source", "source", ops, "min-w-40"),
       {

@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Grid, type Column } from "@/components/grid/grid";
-import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
-import { hasReplied } from "@/lib/outcomes";
-import { isRejected, isUnsure } from "@/lib/verify-flags";
+import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow } from "@/lib/queues";
+import { isUnsure } from "@/lib/verify-flags";
 import { NameCell } from "./cells";
 import type { Ops, Person } from "./types";
 
@@ -13,22 +12,7 @@ import type { Ops, Person } from "./types";
 export const DAILY_REQUESTS = 25;
 const SHOWN = 25;
 
-export function isEmailQueue(p: Person) {
-  return p.listTag === "Email list" && !p.step && !hasReplied(p.outcome) && !!mailtoHref(p.email);
-}
-
-export function isLinkedinQueue(p: Person) {
-  return p.listTag === "LinkedIn list" && !isRejected(p) && p.linkedinStatus === "not_connected" && !p.step && !hasReplied(p.outcome) && !!safeWebUrl(p.linkedinUrl);
-}
-
-export function isWaitingForAccept(p: Person) {
-  return p.listTag === "LinkedIn list" && p.linkedinStatus === "invite_sent" && !p.step && !hasReplied(p.outcome);
-}
-
-/** Connected, with no Loom sent yet: the Loom goes out now. */
-export function needsLoomNow(p: Person) {
-  return p.linkedinStatus === "connected" && !p.step && !hasReplied(p.outcome);
-}
+export { isEmailQueue, isLinkedinQueue, needsLoomNow };
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -96,7 +80,10 @@ function Summary({ children }: { children: React.ReactNode }) {
 export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) {
   const [all, setAll] = useState(false);
   const [confirming, setConfirming] = useState<Person | null>(null);
-  const queue = useMemo(() => people.filter(isEmailQueue), [people]);
+  const queue = useMemo(() => {
+    const rows = people.filter(isEmailQueue);
+    return rows.sort((a, b) => Number(isOriginalProspect(b)) - Number(isOriginalProspect(a)) || a.name.localeCompare(b.name));
+  }, [people]);
   const rows = all ? queue : queue.slice(0, SHOWN);
 
   const columns = useMemo<Column<Person>[]>(
@@ -154,15 +141,16 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
         label: "Meta ads",
         kind: "text",
         className: "min-w-28",
-        value: (p) => p.metaAdsUrl ?? "",
+        value: (p) => metaAdsHref(p) ?? metaAdsLabel(p),
         cell: (p) => {
-          const href = safeWebUrl(p.metaAdsUrl);
+          const href = metaAdsHref(p);
+          const label = metaAdsLabel(p);
           return href ? (
             <a href={href} target="_blank" rel="noreferrer" className="block px-2 font-medium underline underline-offset-2">
               View ads
             </a>
           ) : (
-            <span className="block px-2" />
+            <span className="block px-2">{label}</span>
           );
         },
       },
