@@ -35,6 +35,8 @@ const FIELDS = [
   { field: "firm", label: "Firm" },
   { field: "metaAds", label: "Meta ads" },
   { field: "metaAdsUrl", label: "Meta ads link (last 6 months)" },
+  { field: "loomUrl", label: "Loom video" },
+  { field: "callTime", label: "Call time" },
   { field: "location", label: "Location" },
   { field: "email", label: "Email" },
   { field: "phone", label: "Phone" },
@@ -64,6 +66,13 @@ export function PersonDetail({
         <DialogHeader>
           <DialogTitle>{person.name || "Person"}</DialogTitle>
         </DialogHeader>
+
+        <p className="text-sm text-ink/70">
+          {person.listTag ?? "Original"}
+          {person.loomSentAt ? ` · Loom sent ${formatWhen(person.loomSentAt, zone)}` : ""}
+          {person.loomDraftAt ? " · Draft created" : ""}
+          {person.source ? ` · Source: ${person.source}` : ""}
+        </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-2">
@@ -160,7 +169,7 @@ export function PersonDetail({
         <div className="grid gap-3 sm:grid-cols-2">
           {FIELDS.map((item) => {
             const value = (person[item.field] as string | null) ?? "";
-            const href = item.field === "linkedinUrl" || item.field === "website" || item.field === "metaAds" || item.field === "metaAdsUrl" ? safeWebUrl(value) : null;
+            const href = item.field === "linkedinUrl" || item.field === "website" || item.field === "metaAds" || item.field === "metaAdsUrl" || item.field === "loomUrl" ? safeWebUrl(value) : null;
             return (
               <div key={item.field} className="grid gap-1.5">
                 <Label htmlFor={`${item.field}-${person.id}`}>{item.label}</Label>

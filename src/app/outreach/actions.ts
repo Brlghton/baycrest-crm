@@ -23,6 +23,10 @@ import { IMPORT_FIELDS, mapRows, parseCsv, type ImportField } from "@/lib/csv";
 import { linkedinKey } from "@/lib/dedupe";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { fetchSheetCsv } from "@/lib/sheets";
+import { createDraft } from "@/lib/gmail";
+import { buildLoomEmail } from "@/lib/loom-email-template";
+import { mailtoHref, safeWebUrl } from "@/lib/links";
+import { metaAdsLabel } from "@/lib/queues";
 import { isOutcome } from "@/lib/outcomes";
 import { clip, isUuid } from "@/lib/text";
 
@@ -44,6 +48,8 @@ const TEXT_FIELDS = {
   website: 500,
   metaAds: 500,
   metaAdsUrl: 1000,
+  loomUrl: 1000,
+  callTime: 120,
   phone: 50,
   notes: 10000,
 } as const;
@@ -204,6 +210,8 @@ export async function updateProspectField(id: string, field: string, value: stri
     website: key === "website" ? stored : undefined,
     metaAds: key === "metaAds" ? stored : undefined,
     metaAdsUrl: key === "metaAdsUrl" ? stored : undefined,
+    loomUrl: key === "loomUrl" ? stored : undefined,
+    callTime: key === "callTime" ? stored : undefined,
     metaAdsCheckedAt: key === "metaAdsUrl" ? new Date() : undefined,
     phone: key === "phone" ? stored : undefined,
     notes: key === "notes" ? stored ?? "" : undefined,
@@ -510,4 +518,37 @@ export async function advanceStepQuick(id: string, step: string) {
   if (!next || next.step !== step) return;
   await applyStepChange(id, step);
   refresh();
+}
+
+/**
+ * Email queue "Send a Loom": saves a Gmail DRAFT only (nothing is sent), then moves the person
+ * into Follow-up like Mark Loom sent did. If the draft fails, nothing changes.
+ */
+export async function sendLoomDraft(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireSession();
+  if (!isUuid(id)) return { ok: false, error: "Unknown person." };
+  const [person] = await db.select().from(prospects).where(eq(prospects.id, id));
+  if (!person) return { ok: false, error: "Unknown person." };
+  const loomUrl = safeWebUrl(person.loomUrl);
+  const callTime = (person.callTime ?? "").trim();
+  const to = mailtoHref(person.email) ? (person.email ?? "").trim() : "";
+  if (!loomUrl) return { ok: false, error: "Paste the Loom link first." };
+  if (!callTime) return { ok: false, error: "Add a call time first, for example Tuesday at 3 pm." };
+  if (!to) return { ok: false, error: "This person has no valid email." };
+  try {
+    const mail = buildLoomEmail({
+      firstName: person.name.trim().split(/\s+/)[0] ?? "",
+      firm: person.firm ?? "",
+      loomUrl,
+      callTime,
+      runsMetaAds: metaAdsLabel(person) !== "",
+    });
+    await createDraft({ to, subject: mail.subject, body: mail.body });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not create the draft." };
+  }
+  await db.update(prospects).set({ loomDraftAt: new Date(), updatedAt: new Date() }).where(eq(prospects.id, id));
+  await applyStepChange(id, "loom_sent");
+  refresh();
+  return { ok: true };
 }

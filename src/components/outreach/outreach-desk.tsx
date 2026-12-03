@@ -33,7 +33,11 @@ export function OutreachDesk({
   events,
   today,
   zone,
+  gmail,
+  gmailNotice,
 }: {
+  gmail: string;
+  gmailNotice: string;
   initialTab: Tab;
   people: Person[];
   events: TouchEventRow[];
@@ -157,7 +161,7 @@ export function OutreachDesk({
       ) : null}
       {visited.has("email") ? (
         <div hidden={tab !== "email"} data-view="email">
-          <EmailQueueView people={people} ops={ops} />
+          <EmailQueueView people={people} ops={ops} gmail={gmail} gmailNotice={gmailNotice} />
         </div>
       ) : null}
       {visited.has("linkedin") ? (

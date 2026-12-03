@@ -127,6 +127,12 @@ export const prospects = pgTable(
     metaAdsCheckedAt: timestamp("meta_ads_checked_at", { withTimezone: true }),
     /** Brighton connected with them on LinkedIn when he sent the Loom (for the A/B comparison). */
     linkedinInvite: boolean("linkedin_invite").notNull().default(false),
+    /** Loom link Brighton pastes in the Email queue. */
+    loomUrl: text("loom_url"),
+    /** Free text for the email CTA, for example "Tuesday at 3 pm". */
+    callTime: text("call_time"),
+    /** When the Gmail draft with the Loom was created. The CRM never sends it. */
+    loomDraftAt: timestamp("loom_draft_at", { withTimezone: true }),
     /** Where the lead file came from, for example a source name and date. */
     source: text("source"),
     /** When the LinkedIn connection request was sent. */
@@ -290,3 +296,10 @@ export type Prospect = typeof prospects.$inferSelect;
 export type TouchEvent = typeof touchEvents.$inferSelect;
 export type ColdCallLead = typeof coldCallLeads.$inferSelect;
 export type SmsMessage = typeof smsMessages.$inferSelect;
+
+/** Server-side secrets the CRM manages itself, for example the Gmail refresh token. Never sent to the browser. */
+export const appSecrets = pgTable("app_secrets", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

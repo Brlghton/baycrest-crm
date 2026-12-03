@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { sendLoomDraft } from "@/app/outreach/actions";
+import { TextCell } from "@/components/grid/text-cell";
 import { Grid, type Column } from "@/components/grid/grid";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow } from "@/lib/queues";
@@ -58,9 +60,12 @@ function textCol(id: string, label: string, get: (p: Person) => string, classNam
   return { id, label, kind: "text", className, value: get, cell: (p) => <span className="block truncate px-2">{get(p)}</span> };
 }
 
-export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) {
+export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Person[]; ops: Ops; gmail: string; gmailNotice: string }) {
   const [all, setAll] = useState(false);
   const [confirming, setConfirming] = useState<Person | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(gmailNotice);
   const queue = useMemo(() => {
     const rows = people.filter(isEmailQueue);
     return rows.sort((a, b) => Number(isOriginalProspect(b)) - Number(isOriginalProspect(a)) || a.name.localeCompare(b.name));
@@ -155,12 +160,37 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
         ),
       },
       {
+        id: "loomUrl",
+        label: "Loom video",
+        kind: "text",
+        className: "min-w-64",
+        value: (p) => p.loomUrl ?? "",
+        cell: (p) => <TextCell ariaLabel={`Loom link for ${p.name}`} value={p.loomUrl ?? ""} link onSave={(value) => ops.editField(p.id, "loomUrl", value)} />,
+      },
+      {
+        id: "callTime",
+        label: "Call time",
+        kind: "text",
+        className: "min-w-44",
+        value: (p) => p.callTime ?? "",
+        cell: (p) => <TextCell ariaLabel={`Call time for ${p.name}`} value={p.callTime ?? ""} onSave={(value) => ops.editField(p.id, "callTime", value)} />,
+      },
+      {
         id: "done",
-        label: "Loom sent",
+        label: "Loom",
         kind: "enum",
-        className: "min-w-28",
-        value: () => "",
-        cell: (p) => <ActionButton label="Mark Loom sent" ariaLabel={`Mark Loom sent to ${p.name}`} onClick={() => setConfirming(p)} />,
+        className: "min-w-36",
+        value: (p) => (p.loomDraftAt ? "Draft created" : ""),
+        cell: (p) =>
+          p.loomDraftAt ? (
+            <span className="block px-2 text-sm font-medium">Draft created</span>
+          ) : safeWebUrl(p.loomUrl) ? (
+            <ActionButton label="Send a Loom" ariaLabel={`Send a Loom to ${p.name}`} onClick={() => { setError(""); setConfirming(p); }} />
+          ) : (
+            <button type="button" disabled title="Paste the Loom link first" className="mx-1 h-6 rounded-md bg-ink/20 px-3 text-xs font-medium whitespace-nowrap text-ink/50">
+              Send a Loom
+            </button>
+          ),
       },
     ],
     [ops],
@@ -168,26 +198,68 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
 
   return (
     <div className="grid gap-3">
+      {gmail !== "connected" || notice ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {gmail !== "connected" ? (
+            gmail === "no_client" ? (
+              <span className="font-medium text-amber-700">Gmail drafts are not set up yet: the Google OAuth client is missing.</span>
+            ) : (
+              <a href="/api/gmail/connect" className="h-8 rounded-md bg-ink px-3 text-sm leading-8 font-medium text-canvas">
+                Connect Gmail
+              </a>
+            )
+          ) : null}
+          {notice ? <span className="font-medium">{notice}</span> : null}
+        </div>
+      ) : null}
       {confirming ? (
-        <div role="dialog" aria-modal="true" aria-label="Confirm Loom sent" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+        <div role="dialog" aria-modal="true" aria-label="Confirm Send a Loom" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div className="grid w-full max-w-sm gap-4 rounded-2xl bg-card p-5 shadow-xl">
-            <p className="text-base font-semibold">Mark Loom sent to {confirming.name || "this person"}?</p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirming(null)} className="h-10 rounded-lg border border-ink/15 px-4 text-sm font-medium">
-                Cancel
-              </button>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => {
-                  ops.setStep(confirming.id, "loom_sent");
-                  setConfirming(null);
-                }}
-                className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-canvas"
-              >
-                Yes
-              </button>
-            </div>
+            {!(confirming.callTime ?? "").trim() ? (
+              <>
+                <p className="text-base font-semibold">Add a call time for {confirming.name || "this person"} first, for example Tuesday at 3 pm.</p>
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setConfirming(null)} className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-canvas">
+                    OK
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-semibold">Save a Loom email draft for {confirming.name || "this person"}?</p>
+                <p className="text-sm text-ink/70">It goes to your Gmail Drafts. Nothing is sent. They move to Follow-up.</p>
+                {error ? <p className="text-sm font-medium text-[#a50e0e]">{error}</p> : null}
+                <div className="flex justify-end gap-2">
+                  <button type="button" disabled={busy} onClick={() => setConfirming(null)} className="h-10 rounded-lg border border-ink/15 px-4 text-sm font-medium">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    autoFocus
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        const result = await sendLoomDraft(confirming.id);
+                        if (result.ok) {
+                          setNotice(`Draft created for ${confirming.name || "this person"}. Check Gmail Drafts.`);
+                          setConfirming(null);
+                        } else {
+                          setError(result.error);
+                        }
+                      } catch {
+                        setError("Something went wrong. Nothing was changed.");
+                      }
+                      setBusy(false);
+                    }}
+                    className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-canvas disabled:opacity-60"
+                  >
+                    {busy ? "Saving" : "Yes"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}
