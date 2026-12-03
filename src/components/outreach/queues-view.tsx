@@ -5,6 +5,7 @@ import { Grid, type Column } from "@/components/grid/grid";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { hasReplied } from "@/lib/outcomes";
+import { isRejected, isUnsure } from "@/lib/verify-flags";
 import { NameCell } from "./cells";
 import type { Ops, Person } from "./types";
 
@@ -17,7 +18,7 @@ export function isEmailQueue(p: Person) {
 }
 
 export function isLinkedinQueue(p: Person) {
-  return p.listTag === "LinkedIn list" && p.linkedinStatus === "not_connected" && !p.step && !hasReplied(p.outcome) && !!safeWebUrl(p.linkedinUrl);
+  return p.listTag === "LinkedIn list" && !isRejected(p) && p.linkedinStatus === "not_connected" && !p.step && !hasReplied(p.outcome) && !!safeWebUrl(p.linkedinUrl);
 }
 
 export function isWaitingForAccept(p: Person) {
@@ -194,6 +195,14 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
+      {
+        id: "check",
+        label: "Check",
+        kind: "text",
+        className: "min-w-24",
+        value: (p) => (isUnsure(p) ? "Unsure" : ""),
+        cell: (p) => (isUnsure(p) ? <span title={p.notes ?? ""} className="block px-2 text-xs font-medium text-amber-700">Unsure</span> : <span className="block px-2" />),
+      },
       {
         id: "linkedin",
         label: "LinkedIn",
