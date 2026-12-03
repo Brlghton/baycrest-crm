@@ -12,9 +12,24 @@ export const LINKEDIN_STATUSES = ["not_connected", "invite_sent", "connected"] a
 export type LinkedinStatus = (typeof LINKEDIN_STATUSES)[number];
 export const LINKEDIN_STATUS_LABEL: Record<LinkedinStatus, string> = {
   not_connected: "Not connected",
-  invite_sent: "Invite sent",
+  invite_sent: "Connection request sent",
   connected: "Connected",
 };
+
+/** The two Outreach lists. Email list people get the Loom by email; LinkedIn list people get a connection request first. */
+export const LIST_TAGS = ["Email list", "LinkedIn list"] as const;
+export type ListTag = (typeof LIST_TAGS)[number];
+export function isListTag(value: unknown): value is ListTag {
+  return typeof value === "string" && (LIST_TAGS as readonly string[]).includes(value);
+}
+/** Accepts "email", "Email list", "linkedin list" and similar from an imported sheet. */
+export function listTagFromImport(value: string | null | undefined): ListTag | null {
+  const text = value?.trim().toLowerCase() ?? "";
+  if (!text) return null;
+  if (text.startsWith("email")) return "Email list";
+  if (text.startsWith("linkedin")) return "LinkedIn list";
+  return null;
+}
 
 export const CHANNELS = ["linkedin", "email"] as const;
 export const CHANNEL_LABEL: Record<Channel, string> = { linkedin: "LinkedIn", email: "Email" };

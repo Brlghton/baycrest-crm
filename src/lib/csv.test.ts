@@ -28,3 +28,13 @@ test("maps LinkedIn URL, website, and status without mixing them up", () => {
   assert.equal(mapped.prospects[0]?.status, "Invite sent");
   assert.equal(mapped.skipped, 1);
 });
+
+test("list and source columns are mapped", () => {
+  const csv = "Name,Firm,Email,List,Source\nAda Lovelace,Lovelace Injury,ada@firm.example,Email list,justia-test";
+  const { headers, rows } = parseCsv(csv);
+  const mapping = suggestMapping(headers);
+  assert.deepEqual(mapping, ["name", "firm", "email", "list", "source"]);
+  const mapped = mapRows(headers, rows, mapping);
+  assert.equal(mapped.prospects[0]?.list, "Email list");
+  assert.equal(mapped.prospects[0]?.source, "justia-test");
+});

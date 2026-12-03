@@ -95,6 +95,15 @@ export function PeopleView({
         value: (p) => p.name,
         cell: (p) => <NameCell person={p} ops={ops} />,
       },
+      {
+        id: "list",
+        label: "List",
+        kind: "enum",
+        className: "min-w-32",
+        options: ["Email list", "LinkedIn list"],
+        value: (p) => p.listTag ?? "",
+        cell: (p) => <span className="block px-2 text-sm whitespace-nowrap">{p.listTag ?? ""}</span>,
+      },
       textColumn("metaAds", "Meta ads", "metaAds", ops, "min-w-48 max-w-72", true),
       {
         id: "linkedinStatus",
@@ -259,6 +268,7 @@ export function PeopleView({
 
 const PEOPLE_WIDTHS: Record<string, number> = {
   name: 200,
+  list: 130,
   metaAds: 230,
   linkedinStatus: 160,
   primary: 120,

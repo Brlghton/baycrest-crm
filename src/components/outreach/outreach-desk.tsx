@@ -16,12 +16,15 @@ import { latestLoomSync } from "@/lib/outreach-metrics";
 import { cn } from "@/lib/utils";
 import { MetricsView } from "./metrics-view";
 import { PeopleView } from "./people-view";
+import { EmailQueueView, LinkedinQueueView } from "./queues-view";
 import { TodayView } from "./today-view";
 import type { Ops, Person, TouchEventRow } from "./types";
 
 const TABS = [
   { id: "today", label: "Today" },
   { id: "people", label: "People" },
+  { id: "email", label: "Email queue" },
+  { id: "linkedin", label: "LinkedIn queue" },
   { id: "metrics", label: "Metrics" },
 ] as const;
 
@@ -75,6 +78,8 @@ export function OutreachDesk({
           const change: Partial<Person> = { linkedinStatus: value as Person["linkedinStatus"] };
           // Mirrors the server: Connected makes LinkedIn primary unless they're already in the sequence.
           if (value === "connected" && !step) change.primaryChannel = "linkedin";
+          if (value === "invite_sent") change.inviteSentAt = new Date();
+          if (value === "connected") change.acceptedAt = new Date();
           return { ...current, [id]: { ...local, ...change } };
         });
         start(() => setLinkedinStatus(id, value));
@@ -123,7 +128,7 @@ export function OutreachDesk({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <nav className="grid w-full max-w-xl grid-cols-3 gap-2" aria-label="Outreach">
+        <nav className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Outreach">
           {TABS.map((item) => {
             const active = tab === item.id;
             return (
@@ -155,6 +160,16 @@ export function OutreachDesk({
       {visited.has("people") ? (
         <div hidden={tab !== "people"} data-view="people">
           <PeopleView people={people} ops={ops} today={today} zone={zone} />
+        </div>
+      ) : null}
+      {visited.has("email") ? (
+        <div hidden={tab !== "email"} data-view="email">
+          <EmailQueueView people={people} ops={ops} />
+        </div>
+      ) : null}
+      {visited.has("linkedin") ? (
+        <div hidden={tab !== "linkedin"} data-view="linkedin">
+          <LinkedinQueueView people={people} ops={ops} today={today} zone={zone} />
         </div>
       ) : null}
       {visited.has("metrics") ? (

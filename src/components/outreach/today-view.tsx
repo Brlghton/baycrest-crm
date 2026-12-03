@@ -9,6 +9,7 @@ import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { OUTCOMES, OUTCOME_LABEL, displayOutcome, hasReplied } from "@/lib/outcomes";
 import { LoomMadeCell, NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
+import { SendLoomNowSection } from "./queues-view";
 import type { Ops, Person } from "./types";
 
 type Row = { person: Person; due: DueAction };
@@ -79,6 +80,7 @@ export function TodayView({
 
   return (
     <div className="grid gap-8">
+      <SendLoomNowSection people={people} ops={ops} />
       <Grid rows={dueItems} columns={todayColumns} rowKey={rowKey} empty="Nothing due today." maxHeight="max-h-[60dvh]" />
       <div className="grid gap-2">
         <h2 className="text-lg font-semibold tracking-tight">Next 2 days</h2>

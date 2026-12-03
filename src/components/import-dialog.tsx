@@ -60,15 +60,50 @@ export function ImportDialog({ target = "outreach" }: { target?: "outreach" | "c
     });
   }
 
+  function skippedText(r: { email: number; linkedin: number; name: number; domain: number; noName: number; overLimit: number }) {
+    const parts = [
+      r.email ? `${r.email} same email` : "",
+      r.linkedin ? `${r.linkedin} same LinkedIn` : "",
+      r.name ? `${r.name} same name and firm` : "",
+      r.domain ? `${r.domain} same firm website` : "",
+      r.noName ? `${r.noName} no name` : "",
+      r.overLimit ? `${r.overLimit} over the 2,000 row limit` : "",
+    ].filter(Boolean);
+    return parts.length ? ` (${parts.join(", ")})` : "";
+  }
+
+  /** Counts what an import would add and skip. Writes nothing. */
+  function check() {
+    setError("");
+    setResult("");
+    startTransition(async () => {
+      const checked = await importProspects(csv, mapping, true);
+      if (!checked.ok) {
+        setError(checked.error);
+        return;
+      }
+      setResult(`Check only, nothing added. Would add ${checked.imported}. Would skip ${checked.skipped}${skippedText(checked.reasons)}.`);
+    });
+  }
+
   function commit() {
     setError("");
     startTransition(async () => {
-      const imported = target === "coldCalls" ? await importColdCallLeads(csv, mapping) : await importProspects(csv, mapping);
+      if (target === "coldCalls") {
+        const imported = await importColdCallLeads(csv, mapping);
+        if (!imported.ok) {
+          setError(imported.error);
+          return;
+        }
+        setResult(`Imported ${imported.imported}. Skipped ${imported.skipped}.`);
+        return;
+      }
+      const imported = await importProspects(csv, mapping);
       if (!imported.ok) {
         setError(imported.error);
         return;
       }
-      setResult(`Imported ${imported.imported}. Skipped ${imported.skipped}.`);
+      setResult(`Imported ${imported.imported}. Skipped ${imported.skipped}${skippedText(imported.reasons)}.`);
     });
   }
 
@@ -153,10 +188,15 @@ export function ImportDialog({ target = "outreach" }: { target?: "outreach" | "c
                   {preview.prospects.map((prospect) => (
                     <li key={`${prospect.name}-${prospect.email ?? ""}`}>
                       {prospect.name}
-                      {prospect.firm ? ` · ${prospect.firm}` : ""}
+                      {prospect.firm ? ` at ${prospect.firm}` : ""}
                     </li>
                   ))}
                 </ul>
+              ) : null}
+              {target === "outreach" ? (
+                <Button type="button" variant="outline" disabled={pending || !mapping.includes("name")} onClick={check}>
+                  {pending ? "Checking…" : "Check for duplicates first"}
+                </Button>
               ) : null}
               <Button type="button" disabled={pending || !mapping.includes("name")} onClick={commit}>
                 {pending ? "Importing…" : "Import"}

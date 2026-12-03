@@ -3,7 +3,7 @@ import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "
 import type { InquiryStatus } from "../lib/inquiries";
 import type { ColdOutcome, ColdStatus } from "../lib/cold-calls";
 import type { Outcome } from "../lib/outcomes";
-import type { Channel, LinkedinStatus, StepKey } from "../lib/cadence";
+import type { Channel, LinkedinStatus, ListTag, StepKey } from "../lib/cadence";
 import type { SmsDirection, SmsKind, SmsState } from "../lib/intake/types";
 
 export type LoomChannel = "linkedin" | "email";
@@ -112,6 +112,14 @@ export const prospects = pgTable(
     linkedinStatus: text("linkedin_status").$type<LinkedinStatus>().notNull().default("not_connected"),
     /** Primary method: the channel the Loom and follow-ups go on. */
     primaryChannel: text("primary_channel").$type<Channel>(),
+    /** Which Outreach list this person belongs to: "Email list" or "LinkedIn list". Null for older rows. */
+    listTag: text("list_tag").$type<ListTag>(),
+    /** Where the lead file came from, for example a source name and date. */
+    source: text("source"),
+    /** When the LinkedIn connection request was sent. */
+    inviteSentAt: timestamp("invite_sent_at", { withTimezone: true }),
+    /** When they accepted the connection request. */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     /** Tracking only: Brighton checked that he recorded a Loom. Does not start the sequence or affect Looms sent. */
     loomMade: boolean("loom_made").notNull().default(false),
     /** Follow-up step (null until the Loom is sent). Labels depend on primaryChannel. */

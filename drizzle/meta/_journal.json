@@ -134,6 +134,13 @@
       "when": 1796250000000,
       "tag": "0019_contract_6500_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796350000000,
+      "tag": "0020_outreach_lists",
+      "breakpoints": true
     }
   ]
 }

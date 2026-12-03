@@ -5,7 +5,7 @@ import { appTimeZone, todayISO } from "@/lib/dates";
 import { firstParam } from "@/lib/text";
 
 function isTab(value: string): value is Tab {
-  return value === "today" || value === "people" || value === "metrics";
+  return value === "today" || value === "people" || value === "email" || value === "linkedin" || value === "metrics";
 }
 
 export default async function OutreachPage({
