@@ -54,27 +54,8 @@ function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? "";
 }
 
-function sameDay(a: Date | string | null | undefined, today: string, zone: string) {
-  if (!a) return false;
-  const d = a instanceof Date ? a : new Date(a);
-  if (Number.isNaN(d.getTime())) return false;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d) === today;
-}
-
-function daysSince(value: Date | string | null | undefined) {
-  if (!value) return "";
-  const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  return days <= 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
-}
-
 function textCol(id: string, label: string, get: (p: Person) => string, className: string): Column<Person> {
   return { id, label, kind: "text", className, value: get, cell: (p) => <span className="block truncate px-2">{get(p)}</span> };
-}
-
-function Summary({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-ink/70">{children}</p>;
 }
 
 export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) {
@@ -283,7 +264,6 @@ export function SendLoomNowSection({ people, ops }: { people: Person[]; ops: Ops
     () => [
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
-      textCol("accepted", "Accepted", (p) => (p.acceptedAt ? daysSince(p.acceptedAt) : ""), "min-w-32"),
       {
         id: "linkedin",
         label: "LinkedIn",

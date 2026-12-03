@@ -36,7 +36,6 @@ const FIELDS = [
   { field: "metaAds", label: "Meta ads" },
   { field: "metaAdsUrl", label: "Meta ads link (last 6 months)" },
   { field: "location", label: "Location" },
-  { field: "source", label: "Source" },
   { field: "email", label: "Email" },
   { field: "phone", label: "Phone" },
   { field: "linkedinUrl", label: "LinkedIn" },
