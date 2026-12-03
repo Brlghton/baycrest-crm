@@ -20,7 +20,7 @@ import {
   type StepKey,
 } from "@/lib/cadence";
 import { IMPORT_FIELDS, mapRows, parseCsv, type ImportField } from "@/lib/csv";
-import { domainOf, linkedinKey } from "@/lib/dedupe";
+import { linkedinKey } from "@/lib/dedupe";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { fetchSheetCsv } from "@/lib/sheets";
 import { isOutcome } from "@/lib/outcomes";
@@ -37,6 +37,10 @@ const TEXT_FIELDS = {
   email: 320,
   firm: 300,
   location: 160,
+  state: 40,
+  emailStatus: 60,
+  emailConfidence: 60,
+  source: 200,
   website: 500,
   metaAds: 500,
   phone: 50,
@@ -79,8 +83,7 @@ export async function loadSheetCsv(url: string) {
 /**
  * Imports people into Outreach. With dryRun it only counts what would be added and why the rest are skipped;
  * nothing is written and nothing is sent. Duplicates are matched against everyone already in Outreach and
- * Cold Calls by email, LinkedIn profile, name and firm, and firm website domain (and phone for Cold Calls).
- * Inside one file the same firm website domain is only added once per list.
+ * Cold Calls by email, LinkedIn profile, and name plus firm. The same firm may appear more than once.
  */
 export async function importProspects(csvText: string, mapping: ImportField[], dryRun = false) {
   await requireSession();
@@ -111,9 +114,6 @@ export async function importProspects(csvText: string, mapping: ImportField[], d
   const names = new Set(
     existing.map((row) => `${row.name.trim().toLowerCase()}|${(row.firm ?? "").trim().toLowerCase()}`),
   );
-  const domains = new Set(
-    [...existing, ...cold].flatMap((row) => [domainOf(row.website), domainOf(row.email)]).filter(Boolean),
-  );
   const statusId = await legacyStatusId();
   if (!statusId) return { ok: false as const, error: "The Status table is empty." };
 
@@ -125,16 +125,13 @@ export async function importProspects(csvText: string, mapping: ImportField[], d
     const email = prospect.email?.trim().toLowerCase() ?? "";
     const linkedin = linkedinKey(prospect.linkedinUrl);
     const nameKey = `${prospect.name.toLowerCase()}|${(prospect.firm ?? "").toLowerCase()}`;
-    const domain = domainOf(prospect.website) || domainOf(prospect.email);
     if (email && emails.has(email)) reasons.email += 1;
     else if (linkedin && links.has(linkedin)) reasons.linkedin += 1;
     else if (names.has(nameKey)) reasons.name += 1;
-    else if (domain && domains.has(domain)) reasons.domain += 1;
     else {
       if (email) emails.add(email);
       if (linkedin) links.add(linkedin);
       names.add(nameKey);
-      if (domain) domains.add(domain);
 
       const listTag = listTagFromImport(prospect.list);
       const linkedinStatus = linkedinFromImport(prospect.status);
@@ -152,6 +149,10 @@ export async function importProspects(csvText: string, mapping: ImportField[], d
         notes: prospect.notes,
         listTag,
         source: prospect.source,
+        state: prospect.state,
+        emailStatus: prospect.emailStatus,
+        emailConfidence: prospect.emailConfidence,
+        emailVerifiedAt: prospect.emailStatus ? now : null,
         linkedinStatus,
         // Email list people always go by email. Otherwise no LinkedIn profile means email is the only way in.
         primaryChannel:
@@ -195,6 +196,10 @@ export async function updateProspectField(id: string, field: string, value: stri
     email: key === "email" ? stored : undefined,
     firm: key === "firm" ? stored : undefined,
     location: key === "location" ? stored : undefined,
+    state: key === "state" ? stored : undefined,
+    emailStatus: key === "emailStatus" ? stored : undefined,
+    emailConfidence: key === "emailConfidence" ? stored : undefined,
+    source: key === "source" ? stored : undefined,
     website: key === "website" ? stored : undefined,
     metaAds: key === "metaAds" ? stored : undefined,
     phone: key === "phone" ? stored : undefined,

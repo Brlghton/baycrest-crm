@@ -14,6 +14,9 @@ export const IMPORT_FIELDS = [
   "notes",
   "list",
   "source",
+  "state",
+  "emailStatus",
+  "emailConfidence",
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number] | "skip";
 
@@ -32,12 +35,18 @@ export const IMPORT_FIELD_LABEL: Record<ImportField, string> = {
   notes: "Notes",
   list: "List (Email list or LinkedIn list)",
   source: "Source",
+  state: "State",
+  emailStatus: "Email verification status",
+  emailConfidence: "Email confidence",
 };
 
 const FIELD_PATTERNS: { field: Exclude<ImportField, "skip">; pattern: RegExp }[] = [
   { field: "metaAds", pattern: /\bmeta\s*ads?\b|ad\s*library/i },
   { field: "list", pattern: /^list(_?tag)?$/i },
   { field: "source", pattern: /^source$/i },
+  { field: "emailStatus", pattern: /(email|verification).*(status|result)|^icypeas_status$/i },
+  { field: "emailConfidence", pattern: /certainty|confidence/i },
+  { field: "state", pattern: /^state$/i },
   { field: "email", pattern: /e-?mail/i },
   { field: "phone", pattern: /phone|mobile|cell/i },
   { field: "linkedin", pattern: /linkedin/i },
@@ -89,6 +98,9 @@ export type MappedProspect = {
   notes: string;
   list: string | null;
   source: string | null;
+  state: string | null;
+  emailStatus: string | null;
+  emailConfidence: string | null;
 };
 
 export function mapRows(headers: string[], rows: string[][], mapping: ImportField[]) {
@@ -126,6 +138,9 @@ export function mapRows(headers: string[], rows: string[][], mapping: ImportFiel
       phone: one("phone", 50),
       list: one("list", 40),
       source: one("source", 200),
+      state: one("state", 40),
+      emailStatus: one("emailStatus", 60),
+      emailConfidence: one("emailConfidence", 60),
       notes: (buckets.notes ?? []).join("\n").slice(0, 10000),
     });
   }

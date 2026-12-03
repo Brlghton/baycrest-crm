@@ -114,6 +114,13 @@ export const prospects = pgTable(
     primaryChannel: text("primary_channel").$type<Channel>(),
     /** Which Outreach list this person belongs to: "Email list" or "LinkedIn list". Null for older rows. */
     listTag: text("list_tag").$type<ListTag>(),
+    /** US state, two letters. */
+    state: text("state"),
+    /** Email verification result from the verifier (for example valid, risky, catch-all). */
+    emailStatus: text("email_status"),
+    /** Verifier confidence for the email (for example 99% or high). */
+    emailConfidence: text("email_confidence"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     /** Where the lead file came from, for example a source name and date. */
     source: text("source"),
     /** When the LinkedIn connection request was sent. */
