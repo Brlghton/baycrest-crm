@@ -104,9 +104,6 @@ export function PeopleView({
         value: (p) => p.listTag ?? "",
         cell: (p) => <span className="block px-2 text-sm whitespace-nowrap">{p.listTag ?? ""}</span>,
       },
-      textColumn("state", "State", "state", ops, "min-w-20"),
-      textColumn("emailStatus", "Email verification", "emailStatus", ops, "min-w-36"),
-      textColumn("emailConfidence", "Email confidence", "emailConfidence", ops, "min-w-32"),
       textColumn("source", "Source", "source", ops, "min-w-40"),
       {
         id: "added",
@@ -309,9 +306,6 @@ export function PeopleView({
 const PEOPLE_WIDTHS: Record<string, number> = {
   name: 200,
   list: 130,
-  state: 80,
-  emailStatus: 150,
-  emailConfidence: 130,
   source: 170,
   added: 110,
   invited: 120,

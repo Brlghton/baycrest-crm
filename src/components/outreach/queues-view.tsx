@@ -104,7 +104,6 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
-      textCol("location", "State", (p) => p.location ?? "", "min-w-28"),
       {
         id: "email",
         label: "Email",
@@ -195,7 +194,6 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
-      textCol("location", "State", (p) => p.location ?? "", "min-w-28"),
       {
         id: "linkedin",
         label: "LinkedIn",
