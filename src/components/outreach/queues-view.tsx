@@ -95,9 +95,8 @@ function Summary({ children }: { children: React.ReactNode }) {
 
 export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) {
   const [all, setAll] = useState(false);
+  const [confirming, setConfirming] = useState<Person | null>(null);
   const queue = useMemo(() => people.filter(isEmailQueue), [people]);
-  const listed = useMemo(() => people.filter((p) => p.listTag === "Email list"), [people]);
-  const sent = listed.filter((p) => p.step).length;
   const rows = all ? queue : queue.slice(0, SHOWN);
 
   const columns = useMemo<Column<Person>[]>(
@@ -151,12 +150,48 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
         },
       },
       {
+        id: "metaAds",
+        label: "Meta ads",
+        kind: "text",
+        className: "min-w-28",
+        value: (p) => p.metaAdsUrl ?? "",
+        cell: (p) => {
+          const href = safeWebUrl(p.metaAdsUrl);
+          return href ? (
+            <a href={href} target="_blank" rel="noreferrer" className="block px-2 font-medium underline underline-offset-2">
+              View ads
+            </a>
+          ) : (
+            <span className="block px-2" />
+          );
+        },
+      },
+      {
+        id: "linkedinInvite",
+        label: "LinkedIn invite",
+        kind: "enum",
+        className: "min-w-32",
+        options: ["Yes", "No"],
+        value: (p) => (p.linkedinInvite ? "Yes" : "No"),
+        cell: (p) => (
+          <label className="flex h-8 items-center px-2">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={p.linkedinInvite}
+              aria-label={`Connected with ${p.name} on LinkedIn`}
+              onChange={(event) => ops.setLinkedinInvite(p.id, event.target.checked)}
+            />
+          </label>
+        ),
+      },
+      {
         id: "done",
         label: "Loom sent",
         kind: "enum",
         className: "min-w-28",
         value: () => "",
-        cell: (p) => <ActionButton label="Mark Loom sent" ariaLabel={`Mark Loom sent to ${p.name}`} onClick={() => ops.setStep(p.id, "loom_sent")} />,
+        cell: (p) => <ActionButton label="Mark Loom sent" ariaLabel={`Mark Loom sent to ${p.name}`} onClick={() => setConfirming(p)} />,
       },
     ],
     [ops],
@@ -164,9 +199,29 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
 
   return (
     <div className="grid gap-3">
-      <Summary>
-        {queue.length} left in the Email list queue. {sent} Looms sent from this list. Send each Loom by hand from your own mailbox, then press Mark Loom sent. Follow-ups then show up in Today.
-      </Summary>
+      {confirming ? (
+        <div role="dialog" aria-modal="true" aria-label="Confirm Loom sent" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+          <div className="grid w-full max-w-sm gap-4 rounded-2xl bg-card p-5 shadow-xl">
+            <p className="text-base font-semibold">Mark Loom sent to {confirming.name || "this person"}?</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirming(null)} className="h-10 rounded-lg border border-ink/15 px-4 text-sm font-medium">
+                Cancel
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  ops.setStep(confirming.id, "loom_sent");
+                  setConfirming(null);
+                }}
+                className="h-10 rounded-lg bg-ink px-4 text-sm font-medium text-canvas"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <Grid rows={rows} columns={columns} rowKey={(p) => p.id} empty="Nobody left in the Email list queue." maxHeight="max-h-[70dvh]" />
       {queue.length > SHOWN ? (
         <button type="button" onClick={() => setAll((v) => !v)} className="justify-self-start text-sm underline underline-offset-2">
@@ -179,16 +234,6 @@ export function EmailQueueView({ people, ops }: { people: Person[]; ops: Ops }) 
 
 export function LinkedinQueueView({ people, ops, today, zone }: { people: Person[]; ops: Ops; today: string; zone: string }) {
   const queue = useMemo(() => people.filter(isLinkedinQueue).slice(0, SHOWN), [people]);
-  const total = useMemo(() => people.filter(isLinkedinQueue).length, [people]);
-  const waiting = useMemo(
-    () =>
-      people
-        .filter(isWaitingForAccept)
-        .sort((a, b) => new Date(a.inviteSentAt ?? 0).getTime() - new Date(b.inviteSentAt ?? 0).getTime()),
-    [people],
-  );
-  const requestedToday = people.filter((p) => p.listTag === "LinkedIn list" && sameDay(p.inviteSentAt, today, zone)).length;
-  const accepted = people.filter((p) => p.listTag === "LinkedIn list" && p.acceptedAt).length;
 
   const sendColumns = useMemo<Column<Person>[]>(
     () => [
@@ -227,50 +272,11 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
     [ops],
   );
 
-  const waitingColumns = useMemo<Column<Person>[]>(
-    () => [
-      { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
-      textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
-      textCol("sent", "Request sent", (p) => (p.inviteSentAt ? `${formatDay(new Date(p.inviteSentAt).toISOString().slice(0, 10))}, ${daysSince(p.inviteSentAt)}` : ""), "min-w-44"),
-      {
-        id: "linkedin",
-        label: "LinkedIn",
-        kind: "text",
-        className: "min-w-36",
-        value: (p) => p.linkedinUrl ?? "",
-        cell: (p) => (
-          <a href={safeWebUrl(p.linkedinUrl) ?? undefined} target="_blank" rel="noreferrer" className="block px-2 font-medium underline underline-offset-2">
-            Open profile
-          </a>
-        ),
-      },
-      {
-        id: "accepted",
-        label: "Accepted",
-        kind: "enum",
-        className: "min-w-28",
-        value: () => "",
-        cell: (p) => <ActionButton label="Accepted" ariaLabel={`Mark ${p.name} accepted`} onClick={() => ops.setLinkedin(p.id, "connected")} />,
-      },
-    ],
-    [ops],
-  );
-
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-3">
       <div className="grid gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Send connection requests</h2>
-        <Summary>
-          {requestedToday} of {DAILY_REQUESTS} requested today. {total} left in the LinkedIn list queue. Open each profile, send the request, then press Requested.
-        </Summary>
         <Grid rows={queue} columns={sendColumns} rowKey={(p) => p.id} empty="Nobody left in the LinkedIn list queue." maxHeight="max-h-[55dvh]" />
-      </div>
-      <div className="grid gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Waiting to accept</h2>
-        <Summary>
-          {waiting.length} waiting. {accepted} accepted so far. When someone accepts, press Accepted and they move to the top of Today to get their Loom.
-        </Summary>
-        <Grid rows={waiting} columns={waitingColumns} rowKey={(p) => p.id} empty="Nobody is waiting on a request." maxHeight="max-h-[50dvh]" />
       </div>
     </div>
   );

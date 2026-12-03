@@ -5,27 +5,24 @@ import {
   advanceStepQuick,
   setLinkedinStatus,
   setOutcome as setOutcomeAction,
+  setLinkedinInvite as setLinkedinInviteAction,
   setLoomMade,
   setPrimaryChannel,
   setStep as setStepAction,
   updateProspectField,
 } from "@/app/outreach/actions";
 import { PersonDetail } from "@/components/person-detail";
-import { formatWhen } from "@/lib/dates";
-import { latestLoomSync } from "@/lib/outreach-metrics";
 import { cn } from "@/lib/utils";
-import { MetricsView } from "./metrics-view";
 import { PeopleView } from "./people-view";
 import { EmailQueueView, LinkedinQueueView } from "./queues-view";
 import { TodayView } from "./today-view";
 import type { Ops, Person, TouchEventRow } from "./types";
 
 const TABS = [
-  { id: "today", label: "Today" },
-  { id: "people", label: "People" },
+  { id: "today", label: "Follow-up" },
+  { id: "people", label: "Total" },
   { id: "email", label: "Email queue" },
   { id: "linkedin", label: "LinkedIn queue" },
-  { id: "metrics", label: "Metrics" },
 ] as const;
 
 export type Tab = (typeof TABS)[number]["id"];
@@ -92,6 +89,10 @@ export function OutreachDesk({
         patch(id, { loomMade: value });
         start(() => setLoomMade(id, value));
       },
+      setLinkedinInvite: (id, value) => {
+        patch(id, { linkedinInvite: value });
+        start(() => setLinkedinInviteAction(id, value));
+      },
       setStep: (id, value) => {
         const now = new Date();
         patch(id, { step: (value || null) as Person["step"], stepChangedAt: value ? now : null, lastTouchedAt: value ? now : undefined });
@@ -120,15 +121,10 @@ export function OutreachDesk({
 
   const openPerson = openId ? people.find((p) => p.id === openId) ?? null : null;
 
-  const lastSyncedAt = useMemo(() => latestLoomSync(people), [people]);
-  const lastSyncedLabel = lastSyncedAt
-    ? `Last synced ${formatWhen(lastSyncedAt, zone)}`
-    : "Not synced yet";
-
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <nav className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Outreach">
+        <nav className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Outreach">
           {TABS.map((item) => {
             const active = tab === item.id;
             return (
@@ -147,9 +143,6 @@ export function OutreachDesk({
             );
           })}
         </nav>
-        {tab === "metrics" ? (
-          <p className="text-xs text-ink/60 whitespace-nowrap">{lastSyncedLabel}</p>
-        ) : null}
       </div>
 
       {visited.has("today") ? (
@@ -170,11 +163,6 @@ export function OutreachDesk({
       {visited.has("linkedin") ? (
         <div hidden={tab !== "linkedin"} data-view="linkedin">
           <LinkedinQueueView people={people} ops={ops} today={today} zone={zone} />
-        </div>
-      ) : null}
-      {visited.has("metrics") ? (
-        <div hidden={tab !== "metrics"} data-view="metrics">
-          <MetricsView people={people} events={events} zone={zone} />
         </div>
       ) : null}
 

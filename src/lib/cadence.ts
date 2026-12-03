@@ -125,21 +125,21 @@ function dead(): PlanStep {
 }
 
 const EMAIL_PLAN: PlanStep[] = [
-  { key: "loom_sent", day: 0, kind: "loom", channel: "email", label: "Loom sent (Email)", short: "Loom", action: "Email the Loom" },
-  { key: "follow_up_1", day: 2, kind: "message", channel: "email", label: "Email follow-up 1", short: "Email follow-up 1", action: "Email follow-up, touchpoint 1 (same thread)" },
-  { key: "follow_up_2", day: 5, kind: "message", channel: "email", label: "Email follow-up 2", short: "Email follow-up 2", action: "Email follow-up, touchpoint 2 (same thread)" },
-  { key: "follow_up_3", day: 9, kind: "message", channel: "email", label: "Email follow-up 3", short: "Email follow-up 3", action: "Email follow-up, touchpoint 3 (same thread)" },
-  { key: "follow_up_4", day: 12, kind: "message", channel: "email", label: "Email follow-up 4", short: "Email follow-up 4", action: "Email follow-up, touchpoint 4 (same thread)" },
+  { key: "loom_sent", day: 0, kind: "loom", channel: "email", label: "Loom sent (Email)", short: "Loom", action: "Email Loom" },
+  { key: "follow_up_1", day: 2, kind: "message", channel: "email", label: "Email follow-up 1", short: "Email follow-up 1", action: "Email, touchpoint 1" },
+  { key: "follow_up_2", day: 5, kind: "message", channel: "email", label: "Email follow-up 2", short: "Email follow-up 2", action: "Email, touchpoint 2" },
+  { key: "follow_up_3", day: 9, kind: "message", channel: "email", label: "Email follow-up 3", short: "Email follow-up 3", action: "Email, touchpoint 3" },
+  { key: "follow_up_4", day: 12, kind: "message", channel: "email", label: "Email follow-up 4", short: "Email follow-up 4", action: "Email, touchpoint 4" },
   dead(),
 ];
 
 const LINKEDIN_PLAN: PlanStep[] = [
   { key: "loom_sent", day: 0, kind: "loom", channel: "linkedin", label: "Loom sent (LinkedIn)", short: "Loom", action: "Send the Loom on LinkedIn" },
-  { key: "follow_up_1", day: 2, kind: "message", channel: "linkedin", label: "LinkedIn follow-up 1", short: "LinkedIn follow-up 1", action: "Follow up on LinkedIn, touchpoint 1" },
-  { key: "follow_up_2", day: 4, kind: "message", channel: "email", label: "Email Loom sent", short: "Email Loom", action: "Email them the Loom, email touchpoint 1" },
-  { key: "follow_up_3", day: 7, kind: "message", channel: "linkedin", label: "LinkedIn follow-up 2", short: "LinkedIn follow-up 2", action: "Follow up on LinkedIn, touchpoint 2" },
-  { key: "follow_up_4", day: 10, kind: "message", channel: "email", label: "Email follow-up 1", short: "Email follow-up 1", action: "Email follow-up, email touchpoint 2" },
-  { key: "follow_up_5", day: 13, kind: "message", channel: "email", label: "Email follow-up 2", short: "Email follow-up 2", action: "Email follow-up, email touchpoint 3" },
+  { key: "follow_up_1", day: 2, kind: "message", channel: "linkedin", label: "LinkedIn follow-up 1", short: "LinkedIn follow-up 1", action: "LinkedIn message, touchpoint 1" },
+  { key: "follow_up_2", day: 4, kind: "message", channel: "email", label: "Email Loom sent", short: "Email Loom", action: "Email Loom, touchpoint 1" },
+  { key: "follow_up_3", day: 7, kind: "message", channel: "linkedin", label: "LinkedIn follow-up 2", short: "LinkedIn follow-up 2", action: "LinkedIn message, touchpoint 2" },
+  { key: "follow_up_4", day: 10, kind: "message", channel: "email", label: "Email follow-up 1", short: "Email follow-up 1", action: "Email, touchpoint 2" },
+  { key: "follow_up_5", day: 13, kind: "message", channel: "email", label: "Email follow-up 2", short: "Email follow-up 2", action: "Email, touchpoint 3" },
   dead(),
 ];
 
@@ -158,7 +158,7 @@ const LINKEDIN_ONLY_PLAN: PlanStep[] = [
     channel: "linkedin",
     label: `LinkedIn follow-up ${i + 1}`,
     short: `LinkedIn follow-up ${i + 1}`,
-    action: `Follow up on LinkedIn, touchpoint ${i + 1}`,
+    action: `LinkedIn message, touchpoint ${i + 1}`,
   })),
   dead(),
 ];

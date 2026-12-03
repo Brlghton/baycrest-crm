@@ -9,7 +9,8 @@ import {
   sequenceIndex,
   type Pathway,
 } from "@/lib/cadence";
-import { formatWatchTime, outreachTotals } from "@/lib/outreach-metrics";
+import { formatWhen } from "@/lib/dates";
+import { formatWatchTime, latestLoomSync, outreachTotals, personHasLoom } from "@/lib/outreach-metrics";
 import { OUTCOME_LABEL, displayOutcome, hasReplied } from "@/lib/outcomes";
 import type { Person, TouchEventRow } from "./types";
 
@@ -21,10 +22,11 @@ type StageRow = { key: string; label: string; here: number };
 export function MetricsView({
   people,
   events,
+  zone,
 }: {
   people: Person[];
   events: TouchEventRow[];
-  zone?: string;
+  zone: string;
 }) {
   const data = useMemo(() => {
     const outcomes = { positive_reply: 0, neutral_reply: 0, negative_reply: 0, booked: 0, no_reply: 0, blank: 0 };
@@ -55,7 +57,15 @@ export function MetricsView({
     const replies = outcomes.positive_reply + outcomes.negative_reply + outcomes.neutral_reply + outcomes.booked;
     const positive = outcomes.positive_reply + outcomes.booked;
     const totals = outreachTotals(people, events);
-    return { outcomes, stages, replies, positive, totals };
+    // LinkedIn invite A/B: reply rate among people who got a Loom, split by the checkbox.
+    const ab = { on: { sent: 0, replied: 0 }, off: { sent: 0, replied: 0 } };
+    for (const p of people) {
+      if (!personHasLoom(p)) continue;
+      const g = p.linkedinInvite ? ab.on : ab.off;
+      g.sent += 1;
+      if (hasReplied(p.outcome)) g.replied += 1;
+    }
+    return { outcomes, stages, replies, positive, totals, ab };
   }, [people, events]);
 
   const rate = data.replies === 0 ? null : data.positive / data.replies;
@@ -68,10 +78,15 @@ export function MetricsView({
     { label: OUTCOME_LABEL.negative_reply, value: data.outcomes.negative_reply },
     { label: OUTCOME_LABEL.booked, value: data.outcomes.booked },
   ];
+  const BAR_COLORS = ["bg-sky-600", "bg-violet-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-teal-600"];
+  const pct = (g: { sent: number; replied: number }) => `${Math.round((g.replied / g.sent) * 100)}% (${g.replied} of ${g.sent})`;
+  const showAb = data.ab.on.sent > 0 && data.ab.off.sent > 0;
+  const lastSyncedAt = latestLoomSync(people);
   const widest = Math.max(1, ...funnel.map((f) => f.value));
 
   return (
     <div className="grid gap-6">
+      <p className="text-xs text-ink/60">{lastSyncedAt ? `Last synced ${formatWhen(lastSyncedAt, zone)}` : "Not synced yet"}</p>
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Tile label="Looms sent" value={data.totals.loom_sent} />
         <Tile label="Looms viewed" value={data.totals.loom_viewed} />
@@ -87,16 +102,22 @@ export function MetricsView({
         <Tile label="Replies" value={data.replies} />
         <Tile label="Positive reply rate" value={rate == null ? "NA" : `${Math.round(rate * 100)}%`} />
         <Tile label="Booked" value={data.outcomes.booked} />
+        {showAb ? (
+          <Tile
+            label="Reply rate: LinkedIn invite vs none"
+            value={`${pct(data.ab.on)} vs ${pct(data.ab.off)}`}
+          />
+        ) : null}
       </div>
 
       <section className="grid content-start gap-2">
         <h2 className="text-lg font-semibold tracking-tight text-black">Outcome funnel</h2>
         <div className="grid gap-1.5">
-          {funnel.map((row) => (
+          {funnel.map((row, i) => (
             <div key={row.label} className="grid grid-cols-[11rem_1fr_3rem] items-center gap-3 text-sm text-black">
               <span>{row.label}</span>
               <div className="h-5 rounded bg-deep">
-                <div className="h-5 rounded bg-ink/70" style={{ width: `${Math.round((row.value / widest) * 100)}%` }} />
+                <div className={`h-5 rounded ${BAR_COLORS[i % BAR_COLORS.length]}`} style={{ width: `${Math.round((row.value / widest) * 100)}%` }} />
               </div>
               <span className="text-right font-semibold">{row.value}</span>
             </div>

@@ -19,10 +19,7 @@ function actionFor({ person, due }: Row): { text: string; href: string | null; e
   if (due.kind === "close") return { text: due.action, href: null, external: false };
   if (due.channel === "linkedin") {
     const href = safeWebUrl(person.linkedinUrl);
-    // Never assume a connection: a message only once connected, otherwise a note on the invite.
-    const how = person.linkedinStatus === "connected" ? "message" : "note on the invite";
-    const text = `${due.action} (${how})`;
-    return { text: href ? text : `${due.action} (add their LinkedIn)`, href, external: true };
+    return { text: href ? due.action : `${due.action} (add their LinkedIn)`, href, external: true };
   }
   const href = mailtoHref(person.email);
   return { text: href ? due.action : `${due.action} (add an email)`, href, external: false };

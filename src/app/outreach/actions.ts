@@ -43,6 +43,7 @@ const TEXT_FIELDS = {
   source: 200,
   website: 500,
   metaAds: 500,
+  metaAdsUrl: 1000,
   phone: 50,
   notes: 10000,
 } as const;
@@ -202,6 +203,8 @@ export async function updateProspectField(id: string, field: string, value: stri
     source: key === "source" ? stored : undefined,
     website: key === "website" ? stored : undefined,
     metaAds: key === "metaAds" ? stored : undefined,
+    metaAdsUrl: key === "metaAdsUrl" ? stored : undefined,
+    metaAdsCheckedAt: key === "metaAdsUrl" ? new Date() : undefined,
     phone: key === "phone" ? stored : undefined,
     notes: key === "notes" ? stored ?? "" : undefined,
     updatedAt: new Date(),
@@ -316,6 +319,13 @@ export async function setPrimaryChannel(id: string, value: string) {
 }
 
 /** Tracking only. Does not change the Follow-up step, Loom sent date, or Looms sent metric. */
+export async function setLinkedinInvite(id: string, value: boolean) {
+  await requireSession();
+  if (!isUuid(id) || typeof value !== "boolean") return;
+  await db.update(prospects).set({ linkedinInvite: value, updatedAt: new Date() }).where(eq(prospects.id, id));
+  refresh();
+}
+
 export async function setLoomMade(id: string, value: boolean) {
   await requireSession();
   if (!isUuid(id) || typeof value !== "boolean") return;

@@ -148,6 +148,13 @@
       "when": 1796360000000,
       "tag": "0021_lead_data",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796370000000,
+      "tag": "0022_meta_ads_url_linkedin_invite",
+      "breakpoints": true
     }
   ]
 }

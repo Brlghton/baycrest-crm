@@ -121,6 +121,12 @@ export const prospects = pgTable(
     /** Verifier confidence for the email (for example 99% or high). */
     emailConfidence: text("email_confidence"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    /** Meta Ad Library link for ads this firm ran in the last 6 months. Null when none found or not checked. */
+    metaAdsUrl: text("meta_ads_url"),
+    /** When the Meta ads check for this person was last done. */
+    metaAdsCheckedAt: timestamp("meta_ads_checked_at", { withTimezone: true }),
+    /** Brighton connected with them on LinkedIn when he sent the Loom (for the A/B comparison). */
+    linkedinInvite: boolean("linkedin_invite").notNull().default(false),
     /** Where the lead file came from, for example a source name and date. */
     source: text("source"),
     /** When the LinkedIn connection request was sent. */

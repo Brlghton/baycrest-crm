@@ -12,6 +12,8 @@ export type Ops = {
   setPrimary: (id: string, value: string) => void;
   /** Tracking only: whether a Loom was recorded. */
   setLoomMade: (id: string, value: boolean) => void;
+  /** Email queue: he also connected with them on LinkedIn when sending the Loom. */
+  setLinkedinInvite: (id: string, value: boolean) => void;
   /** Follow-up step ("" clears). */
   setStep: (id: string, value: string) => void;
   setOutcome: (id: string, outcome: string) => void;

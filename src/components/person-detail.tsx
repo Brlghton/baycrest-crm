@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setLinkedinStatus, setLoomMade, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
+import { setLinkedinInvite, setLinkedinStatus, setLoomMade, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
 import {
   CHANNELS,
   CHANNEL_LABEL,
@@ -34,6 +34,7 @@ const FIELDS = [
   { field: "role", label: "Role" },
   { field: "firm", label: "Firm" },
   { field: "metaAds", label: "Meta ads" },
+  { field: "metaAdsUrl", label: "Meta ads link (last 6 months)" },
   { field: "location", label: "Location" },
   { field: "source", label: "Source" },
   { field: "email", label: "Email" },
@@ -99,6 +100,20 @@ export function PersonDetail({
           </div>
         </div>
 
+        <div className="grid gap-2">
+          <Label htmlFor={`li-invite-${person.id}`}>LinkedIn invite (connected when the Loom was sent)</Label>
+          <label className="flex h-12 items-center gap-3 rounded-xl border border-input bg-card px-3 text-base">
+            <input
+              id={`li-invite-${person.id}`}
+              type="checkbox"
+              className="size-4"
+              defaultChecked={person.linkedinInvite}
+              onChange={(event) => start(() => setLinkedinInvite(person.id, event.target.checked))}
+            />
+            <span>Connected on LinkedIn</span>
+          </label>
+        </div>
+
         <LoomMadeField key={person.id} personId={person.id} initial={Boolean(person.loomMade)} start={start} />
         <LoomViewStats person={person} zone={zone} />
 
@@ -146,7 +161,7 @@ export function PersonDetail({
         <div className="grid gap-3 sm:grid-cols-2">
           {FIELDS.map((item) => {
             const value = (person[item.field] as string | null) ?? "";
-            const href = item.field === "linkedinUrl" || item.field === "website" || item.field === "metaAds" ? safeWebUrl(value) : null;
+            const href = item.field === "linkedinUrl" || item.field === "website" || item.field === "metaAds" || item.field === "metaAdsUrl" ? safeWebUrl(value) : null;
             return (
               <div key={item.field} className="grid gap-1.5">
                 <Label htmlFor={`${item.field}-${person.id}`}>{item.label}</Label>
