@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow } from "./queues";
+import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow, sortEmailQueue } from "./queues";
 
 const ads = "https://www.facebook.com/ads/library/?id=1";
 
@@ -42,4 +42,19 @@ test("Meta ads column uses either link field and can show Yes without a URL", ()
   assert.equal(metaAdsLabel({ metaAdsUrl: null, metaAds: ads }), "View ads");
   assert.equal(metaAdsLabel({ metaAdsUrl: null, metaAds: "Yes" }), "Yes");
   assert.equal(metaAdsLabel({ metaAdsUrl: null, metaAds: null }), "");
+});
+
+test("Email Queue sorts Meta ads first, then originals, then name", () => {
+  const rows = [
+    { name: "Zoe List", listTag: "Email list", metaAdsUrl: null, metaAds: null },
+    { name: "Amy List Ads", listTag: "Email list", metaAdsUrl: ads, metaAds: null },
+    { name: "Zoe Original", listTag: null, metaAdsUrl: null, metaAds: null },
+    { name: "Amy Original Ads", listTag: null, metaAds: "Yes", metaAdsUrl: null },
+    { name: "Bob List Ads", listTag: "Email list", metaAdsUrl: null, metaAds: ads },
+    { name: "Amy Original", listTag: null, metaAdsUrl: "", metaAds: "" },
+  ];
+  assert.deepEqual(
+    sortEmailQueue(rows).map((p) => p.name),
+    ["Amy Original Ads", "Amy List Ads", "Bob List Ads", "Amy Original", "Zoe Original", "Zoe List"],
+  );
 });

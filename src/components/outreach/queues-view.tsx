@@ -5,8 +5,7 @@ import { sendLoomDraft } from "@/app/outreach/actions";
 import { TextCell } from "@/components/grid/text-cell";
 import { Grid, type Column } from "@/components/grid/grid";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
-import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow } from "@/lib/queues";
-import { isUnsure } from "@/lib/verify-flags";
+import { isEmailQueue, isLinkedinQueue, metaAdsHref, metaAdsLabel, needsLoomNow, sortEmailQueue } from "@/lib/queues";
 import { NameCell } from "./cells";
 import type { Ops, Person } from "./types";
 
@@ -66,10 +65,7 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(gmailNotice);
-  const queue = useMemo(() => {
-    const rows = people.filter(isEmailQueue);
-    return rows.sort((a, b) => Number(isOriginalProspect(b)) - Number(isOriginalProspect(a)) || a.name.localeCompare(b.name));
-  }, [people]);
+  const queue = useMemo(() => sortEmailQueue(people.filter(isEmailQueue)), [people]);
   const rows = all ? queue : queue.slice(0, SHOWN);
 
   const columns = useMemo<Column<Person>[]>(
@@ -281,14 +277,6 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
-      {
-        id: "check",
-        label: "Check",
-        kind: "text",
-        className: "min-w-24",
-        value: (p) => (isUnsure(p) ? "Unsure" : ""),
-        cell: (p) => (isUnsure(p) ? <span title={p.notes ?? ""} className="block px-2 text-xs font-medium text-amber-700">Unsure</span> : <span className="block px-2" />),
-      },
       {
         id: "linkedin",
         label: "LinkedIn",

@@ -8,7 +8,7 @@ import { CHIP, OUTCOME_CHIP, stepChipFor } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { OUTCOMES, OUTCOME_LABEL, displayOutcome, hasReplied } from "@/lib/outcomes";
-import { LoomMadeCell, NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
+import { NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
 import { SendLoomNowSection } from "./queues-view";
 import type { Ops, Person } from "./types";
 
@@ -161,16 +161,6 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
       cell: (r) => <PrimaryCell person={r.person} ops={ops} />,
     },
     {
-      id: "loomMade",
-      label: "Loom Made",
-      kind: "enum",
-      className: "min-w-28",
-      options: ["Loom recorded", "No Loom recorded"],
-      value: (r) => (r.person.loomMade ? "Loom recorded" : "No Loom recorded"),
-      sortValue: (r) => (r.person.loomMade ? 1 : 0),
-      cell: (r) => <LoomMadeCell person={r.person} ops={ops} />,
-    },
-    {
       id: "step",
       label: "Follow-up",
       kind: "enum",
@@ -230,7 +220,6 @@ const TODAY_WIDTHS: Record<string, number> = {
   due: 110,
   done: 90,
   primary: 120,
-  loomMade: 120,
   step: 170,
   outcome: 160,
   linkedin: 100,

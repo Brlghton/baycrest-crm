@@ -50,3 +50,27 @@ export function metaAdsLabel(p: { metaAdsUrl?: string | null; metaAds?: string |
   const raw = (p.metaAdsUrl ?? p.metaAds ?? "").trim();
   return /^yes$/i.test(raw) ? "Yes" : "";
 }
+
+/** True when the Meta ads column would show a link or "Yes". */
+export function hasMetaAds(p: { metaAdsUrl?: string | null; metaAds?: string | null }) {
+  return metaAdsLabel(p) !== "";
+}
+
+/**
+ * Email Queue order: people with Meta ads first, then the previous order
+ * (originals ahead of list rows, then name) within each group.
+ */
+export function compareEmailQueue(
+  a: { name: string; listTag?: string | null; metaAdsUrl?: string | null; metaAds?: string | null },
+  b: { name: string; listTag?: string | null; metaAdsUrl?: string | null; metaAds?: string | null },
+) {
+  return (
+    Number(hasMetaAds(b)) - Number(hasMetaAds(a)) ||
+    Number(isOriginalProspect(b)) - Number(isOriginalProspect(a)) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+export function sortEmailQueue<T extends { name: string; listTag?: string | null; metaAdsUrl?: string | null; metaAds?: string | null }>(rows: T[]) {
+  return [...rows].sort(compareEmailQueue);
+}
