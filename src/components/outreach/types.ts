@@ -20,6 +20,8 @@ export type Ops = {
   /** Today's Done: move to the Follow-up step that was due. */
   completeStep: (id: string, step: StepKey) => void;
   openPerson: (id: string) => void;
+  /** Interview or Pitch ("" clears). */
+  setOutreachType: (id: string, value: string) => void;
 };
 
 export function shortDate(value: Date | string | null | undefined) {

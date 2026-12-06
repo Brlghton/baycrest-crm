@@ -6,6 +6,7 @@ import {
   setLinkedinStatus,
   setOutcome as setOutcomeAction,
   setLinkedinInvite as setLinkedinInviteAction,
+  setOutreachType as setOutreachTypeAction,
   setLoomMade,
   setPrimaryChannel,
   setStep as setStepAction,
@@ -35,9 +36,11 @@ export function OutreachDesk({
   zone,
   gmail,
   gmailNotice,
+  emailBatch,
 }: {
   gmail: string;
   gmailNotice: string;
+  emailBatch: { pitch: number; interview: number };
   initialTab: Tab;
   people: Person[];
   events: TouchEventRow[];
@@ -92,6 +95,10 @@ export function OutreachDesk({
       setLoomMade: (id, value) => {
         patch(id, { loomMade: value });
         start(() => setLoomMade(id, value));
+      },
+      setOutreachType: (id, value) => {
+        patch(id, { outreachType: value || null });
+        start(() => setOutreachTypeAction(id, value));
       },
       setLinkedinInvite: (id, value) => {
         patch(id, { linkedinInvite: value });
@@ -161,7 +168,7 @@ export function OutreachDesk({
       ) : null}
       {visited.has("email") ? (
         <div hidden={tab !== "email"} data-view="email">
-          <EmailQueueView people={people} ops={ops} gmail={gmail} gmailNotice={gmailNotice} />
+          <EmailQueueView people={people} ops={ops} gmail={gmail} gmailNotice={gmailNotice} batch={emailBatch} />
         </div>
       ) : null}
       {visited.has("linkedin") ? (

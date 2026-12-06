@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow, sortEmailQueue } from "./queues";
+import { batchNeed, isEmailQueue, isLinkedinQueue, isOriginalProspect, metaAdsHref, metaAdsLabel, needsLoomNow, pickBatch, sortEmailQueue } from "./queues";
 
 const ads = "https://www.facebook.com/ads/library/?id=1";
 
@@ -57,4 +57,25 @@ test("Email Queue sorts Meta ads first, then originals, then name", () => {
     sortEmailQueue(rows).map((p) => p.name),
     ["Amy Original Ads", "Amy List Ads", "Bob List Ads", "Amy Original", "Zoe Original", "Zoe List"],
   );
+});
+
+test("pickBatch alternates tags down the queue so both get firms with ads", () => {
+  const pool = Array.from({ length: 10 }, (_, i) => ({ id: i, loomUrl: null as string | null }));
+  const { pitch, interview } = pickBatch(pool, { pitch: 2, interview: 5 });
+  assert.deepEqual(pitch.map((p) => p.id), [0, 2]);
+  assert.deepEqual(interview.map((p) => p.id), [1, 3, 4, 5, 6]);
+});
+
+test("pickBatch keeps people with a Loom link on pitch and respects zero sizes", () => {
+  const pool = [{ id: 0, loomUrl: null }, { id: 1, loomUrl: "https://loom.com/x" }, { id: 2, loomUrl: null }];
+  const res = pickBatch(pool, { pitch: 1, interview: 5 });
+  assert.deepEqual(res.pitch.map((p) => p.id), [1]);
+  assert.deepEqual(res.interview.map((p) => p.id), [0, 2]);
+  assert.equal(pickBatch(pool, { pitch: 0, interview: 0 }).interview.length, 0);
+});
+
+test("batchNeed counts people already tagged and waiting", () => {
+  const queue = [{ outreachType: "pitch" }, { outreachType: "interview" }, { outreachType: null }];
+  assert.deepEqual(batchNeed(queue, { pitch: 10, interview: 30 }), { pitch: 9, interview: 29 });
+  assert.deepEqual(batchNeed([{ outreachType: "pitch" }, { outreachType: "pitch" }], { pitch: 1, interview: 0 }), { pitch: 0, interview: 0 });
 });

@@ -13,6 +13,7 @@ import {
   isSequenceKey,
   isStepKey,
   nextAction,
+  pathwayOf,
   primaryOf,
   sequenceIndex,
   stepChannel,
@@ -23,10 +24,20 @@ import { IMPORT_FIELDS, mapRows, parseCsv, type ImportField } from "@/lib/csv";
 import { linkedinKey } from "@/lib/dedupe";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { fetchSheetCsv } from "@/lib/sheets";
-import { createDraft } from "@/lib/gmail";
-import { buildLoomEmail } from "@/lib/loom-email-template";
+import { accessToken, createDraft, threadMessages } from "@/lib/gmail";
+import {
+  buildFollowUpBody,
+  buildInterviewEmail,
+  buildLoomEmail,
+  firstEmailSubject,
+  firstNameOf,
+  isOutreachType,
+  replySubject,
+} from "@/lib/outreach-templates";
+import { ensureDailyBatches, saveEmailBatchSizes } from "@/lib/outreach-batches";
+import { checkReplies } from "@/lib/reply-check";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
-import { metaAdsLabel } from "@/lib/queues";
+import { EMAIL_FOLLOW_UP_TOUCHPOINT, metaAdsLabel } from "@/lib/queues";
 import { isOutcome } from "@/lib/outcomes";
 import { clip, isUuid } from "@/lib/text";
 
@@ -453,6 +464,7 @@ export async function clearPeople() {
 }
 
 const OUTCOME_EVENT = {
+  replied: "reply",
   positive_reply: "positive_reply",
   negative_reply: "negative_reply",
   neutral_reply: "reply",
@@ -520,11 +532,36 @@ export async function advanceStepQuick(id: string, step: string) {
   refresh();
 }
 
+type DraftResult = { ok: true; note?: string } | { ok: false; error: string };
+
+/** Saves the first email as a Gmail DRAFT (never sent), keeps its thread for follow ups, and moves them to Follow-up. */
+async function saveFirstDraft(id: string, to: string, mail: { subject: string; body: string }, type: "pitch" | "interview"): Promise<DraftResult> {
+  let draft: Awaited<ReturnType<typeof createDraft>>;
+  try {
+    draft = await createDraft({ to, subject: mail.subject, body: mail.body });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not create the draft." };
+  }
+  await db
+    .update(prospects)
+    .set({
+      loomDraftAt: type === "pitch" ? new Date() : undefined,
+      outreachType: type,
+      gmailThreadId: draft.threadId || null,
+      gmailMessageId: draft.messageId || null,
+      updatedAt: new Date(),
+    })
+    .where(eq(prospects.id, id));
+  await applyStepChange(id, "loom_sent");
+  refresh();
+  return { ok: true };
+}
+
 /**
- * Email queue "Send a Loom": saves a Gmail DRAFT only (nothing is sent), then moves the person
- * into Follow-up like Mark Loom sent did. If the draft fails, nothing changes.
+ * Email queue "Send a Loom" (pitch): saves a Gmail DRAFT only (nothing is sent), then moves the
+ * person into Follow-up. If the draft fails, nothing changes.
  */
-export async function sendLoomDraft(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendLoomDraft(id: string): Promise<DraftResult> {
   await requireSession();
   if (!isUuid(id)) return { ok: false, error: "Unknown person." };
   const [person] = await db.select().from(prospects).where(eq(prospects.id, id));
@@ -535,20 +572,114 @@ export async function sendLoomDraft(id: string): Promise<{ ok: true } | { ok: fa
   if (!loomUrl) return { ok: false, error: "Paste the Loom link first." };
   if (!callTime) return { ok: false, error: "Add a call time first, for example Tuesday at 3 pm." };
   if (!to) return { ok: false, error: "This person has no valid email." };
+  const mail = buildLoomEmail({
+    firstName: firstNameOf(person.name),
+    firm: person.firm ?? "",
+    loomUrl,
+    callTime,
+    runsMetaAds: metaAdsLabel(person) !== "",
+  });
+  return saveFirstDraft(id, to, mail, "pitch");
+}
+
+/** Email queue "Send interview ask": same draft only flow, no Loom link needed. */
+export async function sendInterviewDraft(id: string): Promise<DraftResult> {
+  await requireSession();
+  if (!isUuid(id)) return { ok: false, error: "Unknown person." };
+  const [person] = await db.select().from(prospects).where(eq(prospects.id, id));
+  if (!person) return { ok: false, error: "Unknown person." };
+  const to = mailtoHref(person.email) ? (person.email ?? "").trim() : "";
+  if (!to) return { ok: false, error: "This person has no valid email." };
+  const mail = buildInterviewEmail({ firstName: firstNameOf(person.name), firm: person.firm ?? "" });
+  return saveFirstDraft(id, to, mail, "interview");
+}
+
+/**
+ * Follow-up tab: saves the due email touchpoint (days 2, 5, 9, 12) as a Gmail DRAFT reply in the
+ * first email's thread, then marks the step done. No thread on file: a new draft, and the note says so.
+ */
+export async function createFollowUpDraft(id: string, step: string): Promise<DraftResult> {
+  await requireSession();
+  if (!isUuid(id) || !isStepKey(step)) return { ok: false, error: "Unknown step." };
+  const touchpoint = EMAIL_FOLLOW_UP_TOUCHPOINT[step];
+  const [person] = await db.select().from(prospects).where(eq(prospects.id, id));
+  if (!person || !touchpoint) return { ok: false, error: "Unknown step." };
+  if (pathwayOf(person) !== "email") return { ok: false, error: "Drafts are for the email pathway." };
+  const zone = appTimeZone();
+  const next = nextAction(person, todayISO(new Date(), zone), zone);
+  if (!next || next.step !== step) return { ok: false, error: "That touchpoint is not due." };
+  const to = mailtoHref(person.email) ? (person.email ?? "").trim() : "";
+  if (!to) return { ok: false, error: "This person has no valid email." };
+  const type = isOutreachType(person.outreachType) ? person.outreachType : "pitch";
+  const names = { firstName: firstNameOf(person.name), firm: person.firm ?? "" };
+  const body = buildFollowUpBody(type, touchpoint, names);
+  const fallbackSubject = firstEmailSubject(type, names);
+  let note: string | undefined;
+  let draft: Awaited<ReturnType<typeof createDraft>>;
   try {
-    const mail = buildLoomEmail({
-      firstName: person.name.trim().split(/\s+/)[0] ?? "",
-      firm: person.firm ?? "",
-      loomUrl,
-      callTime,
-      runsMetaAds: metaAdsLabel(person) !== "",
-    });
-    await createDraft({ to, subject: mail.subject, body: mail.body });
+    const token = await accessToken();
+    if (person.gmailThreadId) {
+      // Needs the read scope; without it, reply in the thread by id and the original subject.
+      const messages = await threadMessages(person.gmailThreadId, token).catch(() => undefined);
+      if (messages === null) {
+        note = "Gmail thread not found, saved as a new email";
+        draft = await createDraft({ to, subject: fallbackSubject, body }, token);
+      } else if (messages === undefined) {
+        draft = await createDraft({ to, subject: replySubject(fallbackSubject), body, threadId: person.gmailThreadId }, token);
+      } else {
+        const sent = messages.filter((m) => m.labelIds.includes("SENT"));
+        if (sent.length === 0) return { ok: false, error: "Send the first email in Gmail first." };
+        const last = sent[sent.length - 1];
+        const inReplyTo = last.headers["message-id"] ?? "";
+        const references = `${last.headers.references ?? ""} ${inReplyTo}`.trim();
+        draft = await createDraft(
+          { to, subject: replySubject(sent[0].headers.subject || fallbackSubject), body, threadId: person.gmailThreadId, inReplyTo, references },
+          token,
+        );
+      }
+    } else {
+      note = "No Gmail thread on file, saved as a new email";
+      draft = await createDraft({ to, subject: fallbackSubject, body }, token);
+    }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not create the draft." };
   }
-  await db.update(prospects).set({ loomDraftAt: new Date(), updatedAt: new Date() }).where(eq(prospects.id, id));
-  await applyStepChange(id, "loom_sent");
+  if (!person.gmailThreadId && draft.threadId) {
+    await db.update(prospects).set({ gmailThreadId: draft.threadId, gmailMessageId: draft.messageId || null }).where(eq(prospects.id, id));
+  }
+  await applyStepChange(id, step);
   refresh();
-  return { ok: true };
+  return note ? { ok: true, note } : { ok: true };
+}
+
+/** Person popup: Interview or Pitch (or blank). */
+export async function setOutreachType(id: string, value: string) {
+  await requireSession();
+  if (!isUuid(id) || !(value === "" || isOutreachType(value))) return;
+  await db
+    .update(prospects)
+    .set({ outreachType: value || null, updatedAt: new Date() })
+    .where(eq(prospects.id, id));
+  refresh();
+}
+
+/** Email queue setting: daily pitch and interview batch sizes. Tops up today's batch right away. */
+export async function setEmailBatchSizes(pitch: number, interview: number) {
+  await requireSession();
+  const saved = await saveEmailBatchSizes({ pitch, interview });
+  await ensureDailyBatches({ force: true });
+  refresh();
+  return saved;
+}
+
+/** Follow-up tab load: checks Gmail for replies (at most every 2 minutes). */
+export async function checkRepliesNow() {
+  await requireSession();
+  try {
+    const result = await checkReplies({ minIntervalMs: 120_000, budgetMs: 20_000 });
+    if (result.replied > 0) refresh();
+    return { replied: result.replied };
+  } catch {
+    return { replied: 0 };
+  }
 }

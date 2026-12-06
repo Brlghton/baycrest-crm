@@ -29,7 +29,7 @@ export function MetricsView({
   zone: string;
 }) {
   const data = useMemo(() => {
-    const outcomes = { positive_reply: 0, neutral_reply: 0, negative_reply: 0, booked: 0, no_reply: 0, blank: 0 };
+    const outcomes = { replied: 0, positive_reply: 0, neutral_reply: 0, negative_reply: 0, booked: 0, no_reply: 0, blank: 0 };
     const stages = new Map<Pathway, { rows: StageRow[]; replied: number }>();
     for (const pathway of PATHWAYS) {
       stages.set(pathway, {
@@ -54,9 +54,20 @@ export function MetricsView({
       const row = group.rows.find((r) => sequenceIndex(r.key) === index);
       if (row) row.here += 1;
     }
-    const replies = outcomes.positive_reply + outcomes.negative_reply + outcomes.neutral_reply + outcomes.booked;
+    const replies = outcomes.replied + outcomes.positive_reply + outcomes.negative_reply + outcomes.neutral_reply + outcomes.booked;
     const positive = outcomes.positive_reply + outcomes.booked;
-    const totals = outreachTotals(people, events);
+    // Loom numbers count pitch people only; interview asks carry no Loom.
+    const pitchPeople = people.filter((p) => p.outreachType !== "interview");
+    const pitchIds = new Set(pitchPeople.map((p) => p.id));
+    const totals = outreachTotals(pitchPeople, events.filter((e) => !e.prospectId || pitchIds.has(e.prospectId)));
+    // Reply rate by tag among people who were sent the first email or message.
+    const byTag = { interview: { sent: 0, replied: 0 }, pitch: { sent: 0, replied: 0 } };
+    for (const p of people) {
+      if (!personHasLoom(p)) continue;
+      const g = p.outreachType === "interview" ? byTag.interview : byTag.pitch;
+      g.sent += 1;
+      if (hasReplied(p.outcome)) g.replied += 1;
+    }
     // LinkedIn invite A/B: reply rate among people who got a Loom, split by the checkbox.
     const ab = { on: { sent: 0, replied: 0 }, off: { sent: 0, replied: 0 } };
     for (const p of people) {
@@ -65,7 +76,7 @@ export function MetricsView({
       g.sent += 1;
       if (hasReplied(p.outcome)) g.replied += 1;
     }
-    return { outcomes, stages, replies, positive, totals, ab };
+    return { outcomes, stages, replies, positive, totals, ab, byTag };
   }, [people, events]);
 
   const rate = data.replies === 0 ? null : data.positive / data.replies;
@@ -102,6 +113,8 @@ export function MetricsView({
         <Tile label="Replies" value={data.replies} />
         <Tile label="Positive reply rate" value={rate == null ? "NA" : `${Math.round(rate * 100)}%`} />
         <Tile label="Booked" value={data.outcomes.booked} />
+        <Tile label="Interview reply rate" value={data.byTag.interview.sent ? pct(data.byTag.interview) : "NA"} />
+        <Tile label="Pitch reply rate" value={data.byTag.pitch.sent ? pct(data.byTag.pitch) : "NA"} />
         {showAb ? (
           <Tile
             label="Reply rate: LinkedIn invite vs none"
@@ -128,6 +141,12 @@ export function MetricsView({
             <span>{OUTCOME_LABEL.no_reply}</span>
             <span className="font-semibold">{data.outcomes.no_reply}</span>
           </div>
+          {data.outcomes.replied > 0 ? (
+            <div className="flex justify-between">
+              <span>Replied, outcome not picked yet</span>
+              <span className="font-semibold">{data.outcomes.replied}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between">
             <span>No outcome set yet</span>
             <span className="font-semibold">{data.outcomes.blank}</span>

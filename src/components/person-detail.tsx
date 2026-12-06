@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setLinkedinInvite, setLinkedinStatus, setLoomMade, setOutcome, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
+import { setLinkedinInvite, setLinkedinStatus, setLoomMade, setOutcome, setOutreachType, setPrimaryChannel, setStep, updateProspectField } from "@/app/outreach/actions";
+import { OUTREACH_TYPES, OUTREACH_TYPE_LABEL } from "@/lib/outreach-templates";
 import {
   CHANNELS,
   CHANNEL_LABEL,
@@ -9,6 +10,7 @@ import {
   LINKEDIN_STATUS_LABEL,
   nextAction,
   pathwayOf,
+  labelForType,
   stepKeysFor,
   stepLabel,
 } from "@/lib/cadence";
@@ -136,17 +138,34 @@ export function PersonDetail({
             <option value=""></option>
             {stepKeysFor(pathwayOf(person)).map((key) => (
               <option key={key} value={key}>
-                {stepLabel(key, pathwayOf(person))}
+                {labelForType(stepLabel(key, pathwayOf(person)), person.outreachType)}
               </option>
             ))}
           </select>
           {next ? (
             <p className="text-sm text-ink/70">
-              Next: <span className="font-semibold text-ink">{next.label}</span>
+              Next: <span className="font-semibold text-ink">{labelForType(next.label, person.outreachType)}</span>
               {": "}
               {next.state === "overdue" ? `overdue (was due ${formatDay(next.dueDate)})` : next.state === "due" ? "today" : formatDay(next.dueDate)}
             </p>
           ) : null}
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor={`type-${person.id}`}>Interview or pitch</Label>
+          <select
+            id={`type-${person.id}`}
+            className="h-12 rounded-xl border border-input bg-card px-3 text-base"
+            defaultValue={person.outreachType ?? ""}
+            onChange={(event) => start(async () => void (await setOutreachType(person.id, event.target.value)))}
+          >
+            <option value=""></option>
+            {OUTREACH_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {OUTREACH_TYPE_LABEL[value]}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="grid gap-2">

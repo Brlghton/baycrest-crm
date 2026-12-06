@@ -1,21 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { checkRepliesNow, createFollowUpDraft } from "@/app/outreach/actions";
 import { ChipPill } from "@/components/grid/chip";
 import { Grid, type Column } from "@/components/grid/grid";
-import { DEAD_LEAD, PATHWAYS, PLANS, dueAction, nextAction, pathwayOf, primaryOf, stepKeysFor, stepLabel, upcomingAction, type DueAction } from "@/lib/cadence";
+import { DEAD_LEAD, PATHWAYS, PLANS, labelForType, dueAction, nextAction, pathwayOf, primaryOf, stepKeysFor, stepLabel, upcomingAction, type DueAction } from "@/lib/cadence";
 import { CHIP, OUTCOME_CHIP, stepChipFor } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { OUTCOMES, OUTCOME_LABEL, displayOutcome, hasReplied } from "@/lib/outcomes";
-import { NameCell, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
+import { EMAIL_FOLLOW_UP_TOUCHPOINT } from "@/lib/queues";
+import { NameCell, TypeTag, typeText, OutcomeCell, PrimaryCell, STEP_FILTER_LABELS, StepCell, primaryLabel, stepOrder, stepText } from "./cells";
 import { SendLoomNowSection } from "./queues-view";
 import type { Ops, Person } from "./types";
 
 type Row = { person: Person; due: DueAction };
 
+type Drafting = { busyId: string | null; run: (row: Row) => void };
+
+/** Email pathway touchpoints on days 2, 5, 9 and 12 get a one click Gmail draft. */
+function canDraft({ person, due }: Row) {
+  return due.kind !== "close" && due.step in EMAIL_FOLLOW_UP_TOUCHPOINT && pathwayOf(person) === "email" && !!mailtoHref(person.email);
+}
+
 /** Plain-English instruction for the step, plus where to do it. */
-function actionFor({ person, due }: Row): { text: string; href: string | null; external: boolean } {
+function actionFor({ person, due: raw }: Row): { text: string; href: string | null; external: boolean } {
+  const due = { ...raw, action: labelForType(raw.action, person.outreachType) };
   if (due.kind === "close") return { text: due.action, href: null, external: false };
   if (due.channel === "linkedin") {
     const href = safeWebUrl(person.linkedinUrl);
@@ -72,12 +83,44 @@ export function TodayView({
     return { dueItems, upcomingItems };
   }, [people, today, zone]);
 
-  const todayColumns = useMemo(() => columnsFor("today", ops), [ops]);
-  const upcomingColumns = useMemo(() => columnsFor("upcoming", ops), [ops]);
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+
+  // Gmail reply check whenever Follow-up loads (the server skips it if it ran in the last 2 minutes).
+  useEffect(() => {
+    let live = true;
+    checkRepliesNow()
+      .then((result) => {
+        if (live && result.replied > 0) router.refresh();
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [router]);
+
+  const runDraft = useCallback(async (row: Row) => {
+    setBusyId(row.person.id);
+    setNotice("");
+    try {
+      const result = await createFollowUpDraft(row.person.id, row.due.step);
+      const who = row.person.name || "this person";
+      setNotice(result.ok ? `Draft created for ${who}${result.note ? ` (${result.note})` : ""}. Check Gmail Drafts.` : `${who}: ${result.error}`);
+    } catch {
+      setNotice("Something went wrong. Nothing was changed.");
+    }
+    setBusyId(null);
+  }, []);
+  const drafting = useMemo<Drafting>(() => ({ busyId, run: (row) => void runDraft(row) }), [busyId, runDraft]);
+
+  const todayColumns = useMemo(() => columnsFor("today", ops, drafting), [ops, drafting]);
+  const upcomingColumns = useMemo(() => columnsFor("upcoming", ops, drafting), [ops, drafting]);
 
   return (
     <div className="grid gap-8">
       <SendLoomNowSection people={people} ops={ops} />
+      {notice ? <p className="text-sm font-medium">{notice}</p> : null}
       <Grid rows={dueItems} columns={todayColumns} rowKey={rowKey} empty="Nothing due today." maxHeight="max-h-[60dvh]" />
       <div className="grid gap-2">
         <h2 className="text-lg font-semibold tracking-tight">Next 2 days</h2>
@@ -92,7 +135,7 @@ function rowKey(row: Row) {
   return row.person.id;
 }
 
-function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
+function columnsFor(mode: "today" | "upcoming", ops: Ops, drafting: Drafting): Column<Row>[] {
   const cols: Column<Row>[] = [
     {
       id: "name",
@@ -102,6 +145,15 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
       className: "min-w-44 w-48",
       value: (r) => r.person.name,
       cell: (r) => <NameCell person={r.person} ops={ops} />,
+    },
+    {
+      id: "type",
+      label: "Type",
+      kind: "enum",
+      className: "min-w-28",
+      options: ["Interview", "Pitch"],
+      value: (r) => typeText(r.person.outreachType),
+      cell: (r) => <TypeTag type={r.person.outreachType} />,
     },
     {
       id: "action",
@@ -126,6 +178,25 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
     },
   ];
   if (mode === "today") {
+    cols.push({
+      id: "draft",
+      label: "Gmail",
+      kind: "enum",
+      className: "min-w-36",
+      value: (r) => (canDraft(r) ? (r.person.gmailThreadId ? "Draft reply" : "Draft (new email)") : ""),
+      cell: (r) =>
+        canDraft(r) ? (
+          <button
+            type="button"
+            disabled={drafting.busyId !== null}
+            onClick={() => drafting.run(r)}
+            title={r.person.gmailThreadId ? undefined : "No Gmail thread on file, so this saves a new email"}
+            className="mx-1 h-6 rounded-md bg-ink px-3 text-xs font-medium whitespace-nowrap text-canvas hover:bg-ink/85 disabled:opacity-60"
+          >
+            {drafting.busyId === r.person.id ? "Saving" : r.person.gmailThreadId ? "Draft reply" : "Draft (new email)"}
+          </button>
+        ) : null,
+    });
     cols.push({
       id: "done",
       label: "Done",
@@ -214,6 +285,8 @@ function columnsFor(mode: "today" | "upcoming", ops: Ops): Column<Row>[] {
 }
 
 const TODAY_WIDTHS: Record<string, number> = {
+  type: 110,
+  draft: 150,
   name: 200,
   firm: 240,
   action: 290,
@@ -348,7 +421,7 @@ function PipelineStatus({ people, today, zone }: { people: Person[]; today: stri
                     <td className="px-3 py-1.5 font-medium">{person.name}</td>
                     <td className="px-3 py-1.5">{person.firm ?? ""}</td>
                     <td className="px-3 py-1.5">
-                      <ChipPill label={stepLabel(person.step, pathway)} chip={stepChipFor(person.step ?? "", channel)} />
+                      <ChipPill label={labelForType(stepLabel(person.step, pathway), person.outreachType)} chip={stepChipFor(person.step ?? "", channel)} />
                       {replied ? <span className="ml-2 text-xs font-semibold">Replied, follow-ups stopped</span> : null}
                     </td>
                     <td className="px-3 py-1.5">

@@ -65,7 +65,7 @@ const LEGACY_STEP: Record<string, SequenceKey> = {
 };
 
 /** Outcomes that mean they answered (any reply, Neutral too), so the sequence stops. "No reply" keeps it going. */
-export const ENDING_OUTCOMES = ["positive_reply", "neutral_reply", "negative_reply", "booked", "closed"] as const;
+export const ENDING_OUTCOMES = ["replied", "positive_reply", "neutral_reply", "negative_reply", "booked", "closed"] as const;
 
 export function isSequenceKey(value: unknown): value is SequenceKey {
   return typeof value === "string" && (SEQUENCE_KEYS as readonly string[]).includes(value);
@@ -385,4 +385,14 @@ export function upcomingAction(
   if (!next || next.state !== "upcoming") return null;
   if (next.dueDate > addBusinessDays(today, aheadDays)) return null;
   return next;
+}
+
+/** Interview people get no Loom: their step and action names say "ask" instead. */
+export function labelForType(text: string, type?: string | null) {
+  if (type !== "interview") return text;
+  return text
+    .replace(/^Loom sent/, "Ask sent")
+    .replace(/\bthe Loom\b/, "the interview ask")
+    .replace(/\bEmail Loom sent\b/, "Email ask sent")
+    .replace(/\bEmail Loom\b/, "Email interview ask");
 }

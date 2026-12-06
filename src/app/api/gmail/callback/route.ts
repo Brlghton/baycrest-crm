@@ -14,11 +14,11 @@ export async function GET(request: NextRequest) {
   const code = params.get("code");
   if (!code || !expected || params.get("state") !== expected) return back(request, "failed");
   try {
-    const { accessToken, refreshToken } = await exchangeCode(code, request.nextUrl.origin);
+    const { accessToken, refreshToken, scope } = await exchangeCode(code, request.nextUrl.origin);
     if (!refreshToken) return back(request, "no_refresh");
     const email = await profileEmail(accessToken);
     if (email.toLowerCase() !== GMAIL_ACCOUNT) return back(request, "wrong_account");
-    await saveRefreshToken(refreshToken);
+    await saveRefreshToken(refreshToken, scope);
     return back(request, "connected");
   } catch {
     return back(request, "failed");

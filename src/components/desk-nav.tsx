@@ -11,7 +11,7 @@ const links = [
   { href: "/inquiries", label: "Inquiries" },
   { href: "/outreach", label: "Outreach" },
   { href: "/metrics", label: "Metrics" },
-  { href: "/contracts", label: "Contracts" },
+  // Contracts is hidden from nav; the page still works at /contracts.
 ];
 
 export function DeskNav() {
@@ -40,7 +40,7 @@ export function DeskNav() {
           </Button>
         </form>
       </div>
-      <nav className="grid w-full max-w-2xl grid-cols-4 gap-2 px-4 pb-3 sm:px-6" aria-label="Desk">
+      <nav className="grid w-full max-w-xl grid-cols-3 gap-2 px-4 pb-3 sm:px-6" aria-label="Desk">
         {links.map((link) => {
           const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (

@@ -133,6 +133,15 @@ export const prospects = pgTable(
     callTime: text("call_time"),
     /** When the Gmail draft with the Loom was created. The CRM never sends it. */
     loomDraftAt: timestamp("loom_draft_at", { withTimezone: true }),
+    /** "interview" or "pitch". Set when they enter a daily batch; changeable in the person popup. */
+    outreachType: text("outreach_type"),
+    /** Day (YYYY-MM-DD, app time zone) they entered a daily batch. */
+    batchDate: text("batch_date"),
+    /** Gmail thread and message ids of the first email draft, so follow-ups reply in the same thread. */
+    gmailThreadId: text("gmail_thread_id"),
+    gmailMessageId: text("gmail_message_id"),
+    /** When the reply check found a reply from them in Gmail. */
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
     /** Where the lead file came from, for example a source name and date. */
     source: text("source"),
     /** When the LinkedIn connection request was sent. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChipSelect, type ChipOption } from "@/components/grid/chip";
+import { ChipPill, ChipSelect, type ChipOption } from "@/components/grid/chip";
 import {
   CHANNELS,
   CHANNEL_LABEL,
@@ -11,15 +11,31 @@ import {
   STEP_KEYS,
   isChannel,
   isLinkedinStatus,
+  labelForType,
   pathwayOf,
   sequenceIndex,
   stepKeysFor,
   stepLabel,
   type Pathway,
 } from "@/lib/cadence";
-import { LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, stepChipFor } from "@/lib/colors";
+import { CHIP, LINKEDIN_CHIP, OUTCOME_CHIP, PRIMARY_CHIP, stepChipFor } from "@/lib/colors";
+import { OUTREACH_TYPE_LABEL, isOutreachType } from "@/lib/outreach-templates";
 import { OUTCOMES, OUTCOME_LABEL, displayOutcome } from "@/lib/outcomes";
 import type { Ops, Person } from "./types";
+
+/** Small Interview / Pitch label. */
+export function TypeTag({ type }: { type: string | null | undefined }) {
+  if (!isOutreachType(type)) return <span className="block px-2" />;
+  return (
+    <span className="flex h-8 items-center px-1.5">
+      <ChipPill label={OUTREACH_TYPE_LABEL[type]} chip={type === "interview" ? CHIP.purple : CHIP.amber} />
+    </span>
+  );
+}
+
+export function typeText(type: string | null | undefined) {
+  return isOutreachType(type) ? OUTREACH_TYPE_LABEL[type] : "";
+}
 
 export const OUTCOME_OPTIONS: ChipOption[] = OUTCOMES.map((value) => ({
   value,
@@ -49,13 +65,18 @@ const STEP_OPTIONS = Object.fromEntries(
 type PathwayPerson = Pick<Person, "primaryChannel" | "linkedinStatus" | "email" | "linkedinUrl">;
 
 /** Follow-up steps as this person's pathway names them. */
-export function stepOptions(person: PathwayPerson) {
-  return STEP_OPTIONS[pathwayOf(person)];
+export function stepOptions(person: PathwayPerson & { outreachType?: string | null }) {
+  const options = STEP_OPTIONS[pathwayOf(person)];
+  return person.outreachType === "interview" ? options.map((o) => ({ ...o, label: labelForType(o.label, "interview") })) : options;
 }
 
 /** Every Follow-up label, in sequence order, for the column filter. */
 export const STEP_FILTER_LABELS = [
-  ...new Set(STEP_KEYS.flatMap((key) => PATHWAYS.filter((p) => stepKeysFor(p).includes(key)).map((p) => stepLabel(key, p)))),
+  ...new Set(
+    STEP_KEYS.flatMap((key) =>
+      PATHWAYS.filter((p) => stepKeysFor(p).includes(key)).flatMap((p) => [stepLabel(key, p), labelForType(stepLabel(key, p), "interview")]),
+    ),
+  ),
 ];
 
 export function linkedinLabel(p: Pick<Person, "linkedinStatus">) {
@@ -66,8 +87,8 @@ export function primaryLabel(p: Pick<Person, "primaryChannel">) {
   return isChannel(p.primaryChannel) ? CHANNEL_LABEL[p.primaryChannel] : "";
 }
 
-export function stepText(p: Pick<Person, "step"> & PathwayPerson) {
-  return stepLabel(p.step, pathwayOf(p));
+export function stepText(p: Pick<Person, "step"> & PathwayPerson & { outreachType?: string | null }) {
+  return labelForType(stepLabel(p.step, pathwayOf(p)), p.outreachType);
 }
 
 /** Sort order for the Follow-up column: blank first, then the sequence, Dead lead last. */

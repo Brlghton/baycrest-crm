@@ -10,6 +10,11 @@
       "schedule": "0 15,19,23,3 * * *",
       "path": "/api/contracts/cron",
       "requestMethod": "GET"
+    },
+    "reply-check": {
+      "schedule": "0 0-4,15-23 * * *",
+      "path": "/api/outreach/replies/cron",
+      "requestMethod": "GET"
     }
   }
 }

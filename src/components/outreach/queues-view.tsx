@@ -1,21 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { sendLoomDraft } from "@/app/outreach/actions";
+import { sendInterviewDraft, sendLoomDraft, setEmailBatchSizes } from "@/app/outreach/actions";
 import { TextCell } from "@/components/grid/text-cell";
 import { Grid, type Column } from "@/components/grid/grid";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
+import { buildLinkedinText, firstNameOf, isOutreachType } from "@/lib/outreach-templates";
 import { isEmailQueue, isLinkedinQueue, metaAdsHref, metaAdsLabel, needsLoomNow, sortEmailQueue } from "@/lib/queues";
-import { NameCell } from "./cells";
+import { NameCell, TypeTag, typeText } from "./cells";
 import type { Ops, Person } from "./types";
-
-/** How many connection requests to send in a day. */
-export const DAILY_REQUESTS = 25;
-const SHOWN = 25;
 
 export { isEmailQueue, isLinkedinQueue, needsLoomNow };
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+function CopyButton({ text, label, caption = "Copy" }: { text: string; label: string; caption?: string }) {
   const [done, setDone] = useState(false);
   if (!text) return null;
   return (
@@ -33,7 +30,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }}
       className="h-6 shrink-0 rounded-md border border-ink/15 bg-card px-2 text-xs font-medium text-ink hover:bg-deep"
     >
-      {done ? "Copied" : "Copy"}
+      {done ? "Copied" : caption}
     </button>
   );
 }
@@ -51,26 +48,105 @@ export function ActionButton({ label, onClick, ariaLabel }: { label: string; onC
   );
 }
 
-function firstName(name: string) {
-  return name.trim().split(/\s+/)[0] ?? "";
+const firstName = firstNameOf;
+
+function typeCol(): Column<Person> {
+  return { id: "type", label: "Type", kind: "enum", className: "min-w-28", options: ["Interview", "Pitch"], value: (p) => typeText(p.outreachType), cell: (p) => <TypeTag type={p.outreachType} /> };
+}
+
+function linkedinCopy(p: Person, kind: "note" | "message") {
+  if (!isOutreachType(p.outreachType)) return "";
+  return buildLinkedinText(p.outreachType, kind, { firstName: firstNameOf(p.name), firm: p.firm ?? "", loomUrl: p.loomUrl });
+}
+
+function copyCol(kind: "note" | "message"): Column<Person> {
+  return {
+    id: "copy",
+    label: "Message",
+    kind: "text",
+    className: "min-w-32",
+    value: (p) => linkedinCopy(p, kind),
+    cell: (p) => (
+      <span className="flex h-8 items-center px-1.5">
+        <CopyButton text={linkedinCopy(p, kind)} label={`message for ${p.name}`} caption="Copy message" />
+      </span>
+    ),
+  };
+}
+
+const disabledButton = "mx-1 h-6 rounded-md bg-ink/20 px-3 text-xs font-medium whitespace-nowrap text-ink/50";
+
+function BatchSize({ label, value, onSave }: { label: string; value: number; onSave: (n: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(String(value));
+  }
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      {label}
+      <input
+        type="number"
+        min={0}
+        max={500}
+        inputMode="numeric"
+        value={draft}
+        aria-label={label}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          const n = Math.round(Number(draft));
+          if (Number.isFinite(n) && n >= 0 && n !== value) onSave(Math.min(n, 500));
+          else setDraft(String(value));
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+        }}
+        className="h-8 w-16 rounded-md border border-ink/15 bg-card px-2 text-sm"
+      />
+    </label>
+  );
 }
 
 function textCol(id: string, label: string, get: (p: Person) => string, className: string): Column<Person> {
   return { id, label, kind: "text", className, value: get, cell: (p) => <span className="block truncate px-2">{get(p)}</span> };
 }
 
-export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Person[]; ops: Ops; gmail: string; gmailNotice: string }) {
-  const [all, setAll] = useState(false);
+export function EmailQueueView({
+  people,
+  ops,
+  gmail,
+  gmailNotice,
+  batch,
+}: {
+  people: Person[];
+  ops: Ops;
+  gmail: string;
+  gmailNotice: string;
+  batch: { pitch: number; interview: number };
+}) {
   const [confirming, setConfirming] = useState<Person | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(gmailNotice);
-  const queue = useMemo(() => sortEmailQueue(people.filter(isEmailQueue)), [people]);
-  const rows = all ? queue : queue.slice(0, SHOWN);
+  const [sizes, setSizes] = useState(batch);
+  const [seenBatch, setSeenBatch] = useState(batch);
+  if (seenBatch !== batch) {
+    setSeenBatch(batch);
+    setSizes(batch);
+  }
+  // Today's batch: tagged people still waiting, in the ads first order.
+  const rows = useMemo(() => sortEmailQueue(people.filter((p) => isEmailQueue(p) && isOutreachType(p.outreachType))), [people]);
+
+  const saveSizes = (next: { pitch: number; interview: number }) => {
+    setSizes(next);
+    void setEmailBatchSizes(next.pitch, next.interview).catch(() => setSizes(batch));
+  };
 
   const columns = useMemo<Column<Person>[]>(
     () => [
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
+      typeCol(),
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
       {
@@ -161,7 +237,12 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
         kind: "text",
         className: "min-w-64",
         value: (p) => p.loomUrl ?? "",
-        cell: (p) => <TextCell ariaLabel={`Loom link for ${p.name}`} value={p.loomUrl ?? ""} link onSave={(value) => ops.editField(p.id, "loomUrl", value)} />,
+        cell: (p) =>
+          p.outreachType === "pitch" ? (
+            <TextCell ariaLabel={`Loom link for ${p.name}`} value={p.loomUrl ?? ""} link onSave={(value) => ops.editField(p.id, "loomUrl", value)} />
+          ) : (
+            <span className="block px-2" />
+          ),
       },
       {
         id: "callTime",
@@ -169,49 +250,61 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
         kind: "text",
         className: "min-w-44",
         value: (p) => p.callTime ?? "",
-        cell: (p) => <TextCell ariaLabel={`Call time for ${p.name}`} value={p.callTime ?? ""} onSave={(value) => ops.editField(p.id, "callTime", value)} />,
+        cell: (p) =>
+          p.outreachType === "pitch" ? (
+            <TextCell ariaLabel={`Call time for ${p.name}`} value={p.callTime ?? ""} onSave={(value) => ops.editField(p.id, "callTime", value)} />
+          ) : (
+            <span className="block px-2" />
+          ),
       },
       {
         id: "done",
-        label: "Loom",
+        label: "Send",
         kind: "enum",
-        className: "min-w-36",
+        className: "min-w-40",
         value: (p) => (p.loomDraftAt ? "Draft created" : ""),
-        cell: (p) =>
-          p.loomDraftAt ? (
-            <span className="block px-2 text-sm font-medium">Draft created</span>
-          ) : safeWebUrl(p.loomUrl) ? (
-            <ActionButton label="Send a Loom" ariaLabel={`Send a Loom to ${p.name}`} onClick={() => { setError(""); setConfirming(p); }} />
+        cell: (p) => {
+          if (p.loomDraftAt) return <span className="block px-2 text-sm font-medium">Draft created</span>;
+          const open = () => {
+            setError("");
+            setConfirming(p);
+          };
+          if (p.outreachType === "interview") return <ActionButton label="Send interview ask" ariaLabel={`Send interview ask to ${p.name}`} onClick={open} />;
+          return safeWebUrl(p.loomUrl) ? (
+            <ActionButton label="Send a Loom" ariaLabel={`Send a Loom to ${p.name}`} onClick={open} />
           ) : (
-            <button type="button" disabled title="Paste the Loom link first" className="mx-1 h-6 rounded-md bg-ink/20 px-3 text-xs font-medium whitespace-nowrap text-ink/50">
+            <button type="button" disabled title="Paste the Loom link first" className={disabledButton}>
               Send a Loom
             </button>
-          ),
+          );
+        },
       },
     ],
     [ops],
   );
 
+  const needsCallTime = confirming?.outreachType === "pitch" && !(confirming.callTime ?? "").trim();
+
   return (
     <div className="grid gap-3">
-      {gmail !== "connected" || notice ? (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          {gmail !== "connected" ? (
-            gmail === "no_client" ? (
-              <span className="font-medium text-amber-700">Gmail drafts are not set up yet: the Google OAuth client is missing.</span>
-            ) : (
-              <a href="/api/gmail/connect" className="h-8 rounded-md bg-ink px-3 text-sm leading-8 font-medium text-canvas">
-                Connect Gmail
-              </a>
-            )
-          ) : null}
-          {notice ? <span className="font-medium">{notice}</span> : null}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <BatchSize label="Pitch per day" value={sizes.pitch} onSave={(n) => saveSizes({ ...sizes, pitch: n })} />
+        <BatchSize label="Interview per day" value={sizes.interview} onSave={(n) => saveSizes({ ...sizes, interview: n })} />
+        {gmail !== "connected" ? (
+          gmail === "no_client" ? (
+            <span className="font-medium text-amber-700">Gmail drafts are not set up yet: the Google OAuth client is missing.</span>
+          ) : (
+            <a href="/api/gmail/connect" className="h-8 rounded-md bg-ink px-3 text-sm leading-8 font-medium text-canvas">
+              Connect Gmail
+            </a>
+          )
+        ) : null}
+        {notice ? <span className="font-medium">{notice}</span> : null}
+      </div>
       {confirming ? (
-        <div role="dialog" aria-modal="true" aria-label="Confirm Send a Loom" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+        <div role="dialog" aria-modal="true" aria-label="Confirm draft" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div className="grid w-full max-w-sm gap-4 rounded-2xl bg-card p-5 shadow-xl">
-            {!(confirming.callTime ?? "").trim() ? (
+            {needsCallTime ? (
               <>
                 <p className="text-base font-semibold">Add a call time for {confirming.name || "this person"} first, for example Tuesday at 3 pm.</p>
                 <div className="flex justify-end">
@@ -222,7 +315,9 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
               </>
             ) : (
               <>
-                <p className="text-base font-semibold">Save a Loom email draft for {confirming.name || "this person"}?</p>
+                <p className="text-base font-semibold">
+                  Save {confirming.outreachType === "interview" ? "an interview ask" : "a Loom email"} draft for {confirming.name || "this person"}?
+                </p>
                 <p className="text-sm text-ink/70">It goes to your Gmail Drafts. Nothing is sent. They move to Follow-up.</p>
                 {error ? <p className="text-sm font-medium text-[#a50e0e]">{error}</p> : null}
                 <div className="flex justify-end gap-2">
@@ -237,7 +332,7 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
                       setBusy(true);
                       setError("");
                       try {
-                        const result = await sendLoomDraft(confirming.id);
+                        const result = confirming.outreachType === "interview" ? await sendInterviewDraft(confirming.id) : await sendLoomDraft(confirming.id);
                         if (result.ok) {
                           setNotice(`Draft created for ${confirming.name || "this person"}. Check Gmail Drafts.`);
                           setConfirming(null);
@@ -259,29 +354,25 @@ export function EmailQueueView({ people, ops, gmail, gmailNotice }: { people: Pe
           </div>
         </div>
       ) : null}
-      <Grid rows={rows} columns={columns} rowKey={(p) => p.id} empty="Nobody left in the Email list queue." maxHeight="max-h-[70dvh]" />
-      {queue.length > SHOWN ? (
-        <button type="button" onClick={() => setAll((v) => !v)} className="justify-self-start text-sm underline underline-offset-2">
-          {all ? `Show the first ${SHOWN}` : `Show all ${queue.length}`}
-        </button>
-      ) : null}
+      <Grid rows={rows} columns={columns} rowKey={(p) => p.id} empty="Nobody in today's batch." maxHeight="max-h-[70dvh]" />
     </div>
   );
 }
 
-export function LinkedinQueueView({ people, ops, today, zone }: { people: Person[]; ops: Ops; today: string; zone: string }) {
-  const queue = useMemo(() => people.filter(isLinkedinQueue).slice(0, SHOWN), [people]);
+export function LinkedinQueueView({ people, ops }: { people: Person[]; ops: Ops; today?: string; zone?: string }) {
+  const queue = useMemo(() => sortEmailQueue(people.filter((p) => isLinkedinQueue(p) && isOutreachType(p.outreachType))), [people]);
 
   const sendColumns = useMemo<Column<Person>[]>(
     () => [
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
+      typeCol(),
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       textCol("role", "Role", (p) => p.role ?? "", "min-w-36"),
       {
         id: "linkedin",
         label: "LinkedIn",
         kind: "text",
-        className: "min-w-40",
+        className: "min-w-32",
         value: (p) => p.linkedinUrl ?? "",
         cell: (p) => (
           <a href={safeWebUrl(p.linkedinUrl) ?? undefined} target="_blank" rel="noreferrer" className="block px-2 font-medium underline underline-offset-2">
@@ -289,6 +380,7 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
           </a>
         ),
       },
+      copyCol("note"),
       {
         id: "requested",
         label: "Requested",
@@ -301,17 +393,10 @@ export function LinkedinQueueView({ people, ops, today, zone }: { people: Person
     [ops],
   );
 
-  return (
-    <div className="grid gap-3">
-      <div className="grid gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Send connection requests</h2>
-        <Grid rows={queue} columns={sendColumns} rowKey={(p) => p.id} empty="Nobody left in the LinkedIn list queue." maxHeight="max-h-[55dvh]" />
-      </div>
-    </div>
-  );
+  return <Grid rows={queue} columns={sendColumns} rowKey={(p) => p.id} empty="Nobody in today's batch." maxHeight="max-h-[70dvh]" />;
 }
 
-/** Today, top section: people who accepted and are waiting for their Loom. */
+/** Follow-up, top section: LinkedIn people who accepted and are waiting for their first message. */
 export function SendLoomNowSection({ people, ops }: { people: Person[]; ops: Ops }) {
   const rows = useMemo(
     () =>
@@ -323,26 +408,33 @@ export function SendLoomNowSection({ people, ops }: { people: Person[]; ops: Ops
   const columns = useMemo<Column<Person>[]>(
     () => [
       { id: "name", label: "Name", kind: "text", sticky: true, className: "min-w-44 w-48", value: (p) => p.name, cell: (p) => <NameCell person={p} ops={ops} /> },
+      typeCol(),
       textCol("firm", "Firm", (p) => p.firm ?? "", "min-w-48"),
       {
         id: "linkedin",
         label: "LinkedIn",
         kind: "text",
-        className: "min-w-40",
+        className: "min-w-32",
         value: (p) => p.linkedinUrl ?? "",
         cell: (p) => (
           <a href={safeWebUrl(p.linkedinUrl) ?? undefined} target="_blank" rel="noreferrer" className="block px-2 font-medium underline underline-offset-2">
-            Message on LinkedIn
+            Open profile
           </a>
         ),
       },
+      copyCol("message"),
       {
         id: "done",
-        label: "Loom sent",
+        label: "Sent",
         kind: "enum",
         className: "min-w-28",
         value: () => "",
-        cell: (p) => <ActionButton label="Mark Loom sent" ariaLabel={`Mark Loom sent to ${p.name}`} onClick={() => ops.setStep(p.id, "loom_sent")} />,
+        cell: (p) =>
+          p.outreachType === "interview" ? (
+            <ActionButton label="Mark sent" ariaLabel={`Mark interview ask sent to ${p.name}`} onClick={() => ops.setStep(p.id, "loom_sent")} />
+          ) : (
+            <ActionButton label="Mark Loom sent" ariaLabel={`Mark Loom sent to ${p.name}`} onClick={() => ops.setStep(p.id, "loom_sent")} />
+          ),
       },
     ],
     [ops],
@@ -350,7 +442,7 @@ export function SendLoomNowSection({ people, ops }: { people: Person[]; ops: Ops
   if (rows.length === 0) return null;
   return (
     <div className="grid gap-2">
-      <h2 className="text-lg font-semibold tracking-tight">Connected: send Loom now ({rows.length})</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Connected ({rows.length})</h2>
       <Grid rows={rows} columns={columns} rowKey={(p) => p.id} empty="" maxHeight="max-h-[40dvh]" />
     </div>
   );

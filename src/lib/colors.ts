@@ -41,6 +41,7 @@ export const STEP_CHIP: Record<string, Chip> = {
 /** Replies are green, red or teal, no reply is amber, Booked is the strong green. */
 export const OUTCOME_CHIP: Record<string, Chip> = {
   no_reply: CHIP.amber,
+  replied: CHIP.blue,
   positive_reply: CHIP.green,
   negative_reply: CHIP.red,
   neutral_reply: CHIP.teal,
