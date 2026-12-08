@@ -257,12 +257,12 @@ export function ContractPanel({
         <Field label="Call hours" hint="Inquiries outside these hours go straight to text follow up">
           {input("callHours", { placeholder: "Blank means regular business hours" })}
         </Field>
-        <Field label="Total due" hint="$6,000 USD per batch, one payment upfront, for 10 qualified leads. $4,000 base plus 10 x $200 refund per lead not delivered. Up to 10 within 60 days, never promised.">
+        <Field label="Total due" hint="$6,500 USD per batch, one payment upfront, for 10 qualified leads ($650 each). $4,500 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="TODO: the new $6,000 Stripe link is not in yet. The default is still the old $6,500 USD link, so paste the $6,000 link before sending." wide>
+        <Field label="Payment link" hint="TODO: the new Stripe link for $6,500 upfront for 10 qualified leads is not in yet. The default is the old $6,500 link for 5 consultations with different terms, so replace it before sending. The amount matches, so no warning shows." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
         <Field label="Exclusivity area" hint="The firm's service area" wide>
@@ -318,7 +318,7 @@ export function ContractPanel({
               </p>
             ) : null}
             <p className="text-sm text-ink/70">
-              Contracts use DocuSeal template 7393642 for the $6,000 offer (10 qualified leads). Check its wording against the new offer before the first send.
+              Contracts use DocuSeal template 7393700 (v4) for the $6,500 offer (10 qualified leads). Check its wording against the new offer before the first send.
             </p>
             {bracketsLeft ? (
               <p className="text-sm text-ink/70">

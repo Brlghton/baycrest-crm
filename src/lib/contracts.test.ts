@@ -43,16 +43,17 @@ const terms: DraftTerms = {
   qualificationCriteria: "",
 };
 
-test("default deal totals $6,000: $4,000 base plus 10 x $200 refund per lead", () => {
+test("default deal totals $6,500: $4,500 ad and setup fund plus 10 x $200 fee per lead", () => {
   assert.equal(DEFAULT_CONSULTATIONS_PER_BATCH, 10);
   assert.equal(DEFAULT_PRICE_PER_CONSULTATION, 200);
-  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 4000);
+  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 4500);
   assert.equal(DEFAULT_DELIVERY_WINDOW_DAYS, 60);
-  assert.equal(totalDue(terms), 6000);
-  assert.equal(formatUsd(totalDue(terms)), "$6,000 USD");
-  assert.equal(totalDue({ ...terms, batches: 2 }), 12000);
-  // The default payment link is still the old $6,500 Stripe link until the new $6,000 link is added.
-  assert.notEqual(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
+  assert.equal(totalDue(terms), 6500);
+  assert.equal(formatUsd(totalDue(terms)), "$6,500 USD");
+  assert.equal(totalDue({ ...terms, batches: 2 }), 13000);
+  // The default payment link is still the OLD $6,500 link (5 consultations, different terms) and must be replaced.
+  // Its amount equals the new total, so the amount mismatch warning does not show.
+  assert.equal(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
 });
 
 test("clampInt reads money strings", () => {
@@ -84,7 +85,7 @@ test("submission request keeps order, skips blanks, auto dates", () => {
     baycrestEmail: "brighton@baycrestgrowth.com",
     baycrestName: "Brighton Christensen",
   });
-  assert.equal(req.template_id, 7393642);
+  assert.equal(req.template_id, 7393700);
   assert.equal(req.order, "preserved");
   assert.equal(req.send_email, false);
   const [b, f] = req.submitters;
@@ -96,9 +97,9 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(f.completed_redirect_url, undefined);
   assert.equal(b.completed_redirect_url, undefined);
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x]));
-  assert.equal(byName["Total Due"].default_value, "6,000");
+  assert.equal(byName["Total Due"].default_value, "6,500");
   assert.equal(byName["Fee per Lead"].default_value, "200");
-  assert.equal(byName["Ad and Setup Fund"].default_value, "4,000");
+  assert.equal(byName["Ad and Setup Fund"].default_value, "4,500");
   assert.equal(byName["Delivery Window"].default_value, "60");
   assert.equal(byName["Price per Consultation"], undefined);
   assert.equal(byName["Consultations per Batch"], undefined);
