@@ -1,7 +1,7 @@
 /**
  * Every outreach template in one place. PLACEHOLDER COPY: Brighton rewrites it here.
  * Placeholders: {firstName} {firm} {loomUrl} {callTime} {opener}
- * Copy rules: plain and concrete, no filler, no dashes, say consultations (never the other word).
+ * Copy rules: plain and concrete, no filler, no dashes. Offer (2026-12-07): $6,000 USD upfront for 10 qualified leads.
  */
 
 export type OutreachType = "interview" | "pitch";
@@ -17,10 +17,10 @@ export const OUTREACH_TYPE_LABEL: Record<OutreachType, string> = { interview: "I
 /* ---------- Pitch email (Loom) ---------- */
 
 /** Opening line for people who run Meta ads. */
-export const OPENER_META_ADS = "I saw that {firm} is running Meta ads, so I recorded a short video on how those ads can bring in more consultations.";
+export const OPENER_META_ADS = "I saw that {firm} is running Meta ads, so I recorded a short video on how those ads can bring in more qualified leads.";
 
 /** Opening line for everyone else. */
-export const OPENER_OTHER = "I came across {firm} online and recorded a short video on how a few changes could bring in more consultations.";
+export const OPENER_OTHER = "I came across {firm} online and recorded a short video on how a few changes could bring in more qualified leads.";
 
 export const SUBJECT = "Quick video for {firm}";
 
@@ -61,12 +61,12 @@ Happy to walk you through the idea on a short call. Does this week work?
 Brighton`,
   `Hi {firstName},
 
-Is getting more consultations a priority for {firm} this quarter?
+Is getting more qualified leads a priority for {firm} this quarter?
 
 Brighton`,
   `Hi {firstName},
 
-I will leave it here. If more consultations become a priority for {firm}, just reply to this email.
+I will leave it here. If more qualified leads become a priority for {firm}, just reply to this email.
 
 Brighton`,
 ] as const;
@@ -96,7 +96,7 @@ Brighton`,
 
 /* ---------- LinkedIn (PLACEHOLDER). Connection notes stay under 200 characters. ---------- */
 
-export const LINKEDIN_PITCH_NOTE = "Hi {firstName}, I help PI firms get more consultations and have an idea for {firm}. Happy to connect.";
+export const LINKEDIN_PITCH_NOTE = "Hi {firstName}, I help PI firms get more qualified leads and have an idea for {firm}. Happy to connect.";
 
 export const LINKEDIN_PITCH_MESSAGE = "Thanks for connecting, {firstName}. I recorded a short video with an idea for {firm}.";
 

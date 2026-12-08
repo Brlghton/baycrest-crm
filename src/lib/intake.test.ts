@@ -22,8 +22,7 @@ test("templates follow the copy rules", () => {
   for (const text of all) {
     const withoutLink = text.replace(LINK, "");
     assert.ok(!/[-\u2013\u2014]/.test(withoutLink), `dash in: ${text}`);
-    assert.ok(!/\bleads?\b/i.test(text), `says leads: ${text}`);
-    assert.ok(!/guarantee|refund|setup fee|attend/i.test(text), `forbidden promise: ${text}`);
+    assert.ok(!/guarantee|setup fee|attend|10 (delivered|guaranteed)/i.test(text), `forbidden promise: ${text}`);
     assert.ok(text.length <= 320, `too long (${text.length}): ${text}`);
   }
   assert.match(firstText(who), /^Hi Jane, it's Brighton from Baycrest\./);
@@ -34,7 +33,8 @@ test("templates follow the copy rules", () => {
   for (const text of all) {
     assert.match(text, /Reply STOP to opt out\.$/);
   }
-  assert.match(pricingReply(who), /\$1,700 USD per consultation/);
+  assert.match(pricingReply(who), /\$6,000 USD upfront for 10 qualified leads/);
+  assert.match(pricingReply(who), /\$200 refunded per lead not delivered/);
   assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
   assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));
 });

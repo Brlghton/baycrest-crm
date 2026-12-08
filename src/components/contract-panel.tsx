@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ContractDraft } from "@/db/schema";
 import {
   DEFAULT_PAYMENT_LINK,
+  DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PAYMENT_LINK_TOTAL,
   DEFAULT_PRICE_PER_CONSULTATION,
   STAGE_LABEL,
@@ -94,7 +95,7 @@ export function ContractPanel({
     () =>
       totalDue({
         batches: clampInt(form.batches, 1, 100, 1),
-        consultationsPerBatch: clampInt(form.consultationsPerBatch, 1, 1000, 5),
+        consultationsPerBatch: clampInt(form.consultationsPerBatch, 1, 1000, DEFAULT_CONSULTATIONS_PER_BATCH),
         pricePerConsultation: clampInt(form.pricePerConsultation, 0, 1_000_000, DEFAULT_PRICE_PER_CONSULTATION),
       }),
     [form.batches, form.consultationsPerBatch, form.pricePerConsultation],
@@ -248,20 +249,20 @@ export function ContractPanel({
         <h2 className="text-base font-semibold sm:col-span-2">Terms</h2>
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
-        <Field label="Consultations per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
-        <Field label="Fee per consultation (USD)" hint="Earned per delivered consultation. Refunded for each one short of the batch size.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
+        <Field label="Refund per lead not delivered (USD)" hint="$200 refunded for each qualified lead not delivered, for up to 10 leads within 60 days of cleared payment.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
         <Field label="Call window (minutes)" hint="How long the firm has to call before our text follow up starts">
           {input("callWindow", { inputMode: "numeric" })}
         </Field>
         <Field label="Call hours" hint="Inquiries outside these hours go straight to text follow up">
           {input("callHours", { placeholder: "Blank means regular business hours" })}
         </Field>
-        <Field label="Total due" hint="100% due at signing: $5,000 non-refundable ad and setup fund per batch plus the fee. Up to 5 within 60 days, never promised.">
+        <Field label="Total due" hint="$6,000 USD per batch, one payment upfront, for 10 qualified leads. $4,000 base plus 10 x $200 refund per lead not delivered. Up to 10 within 60 days, never promised.">
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="Default is the Stripe link for $6,500 USD (1 batch of 5, cards only). Use a different link if the total changes." wide>
+        <Field label="Payment link" hint="TODO: the new $6,000 Stripe link is not in yet. The default is still the old $6,500 USD link, so paste the $6,000 link before sending." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
         <Field label="Exclusivity area" hint="The firm's service area" wide>
@@ -317,7 +318,7 @@ export function ContractPanel({
               </p>
             ) : null}
             <p className="text-sm text-ink/70">
-              The contract template is a v2 draft for the $6,500 offer. It has [bracketed] open items and a blank for flagged consultations, and it still needs Brighton&apos;s dad to review it. Don&apos;t send it as final.
+              Contracts use DocuSeal template 7393642 for the $6,000 offer (10 qualified leads). Check its wording against the new offer before the first send.
             </p>
             {bracketsLeft ? (
               <p className="text-sm text-ink/70">

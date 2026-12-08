@@ -65,7 +65,7 @@ test("template copy has no dashes or banned phrases", () => {
   assert.ok(ALL_TEMPLATES.length >= 18);
   for (const text of ALL_TEMPLATES) {
     assert.ok(!/[-\u2013\u2014]/.test(text), text);
-    assert.ok(!/bumping this up|circling back|bringing this up|just checking in|touching base|following up|\bleads?\b/i.test(text), text);
+    assert.ok(!/bumping this up|circling back|bringing this up|just checking in|touching base|following up/i.test(text), text);
     for (const [, key] of text.matchAll(/\{(\w+)\}/g)) assert.ok(["firstName", "firm", "loomUrl", "callTime", "opener"].includes(key), key);
   }
 });

@@ -1,18 +1,36 @@
 /** Pure contract helpers. No server or browser imports so tests can run them directly. */
 
-/** v2 DRAFT template ($6,500 upfront, prorated refund), pending legal review. v1 is template 7088861 and is kept in DocuSeal. */
-export const DOCUSEAL_TEMPLATE_ID = 7251007;
+/**
+ * Offer (2026-12-07): $6,000 USD, one payment upfront, for 10 qualified leads.
+ * A qualified lead is a person who submits the form and meets the firm's agreed criteria. It counts even if the firm never reaches or books them.
+ * A lead that does not fit is replaced free if the firm flags it within 5 business days with a reason.
+ * $200 is refunded per lead not delivered, for up to 10 leads within 60 days of cleared payment. Never promise that 10 will be delivered.
+ * Follow up texting is not built, so it is not part of the offer.
+ *
+ * DocuSeal template for the 10 qualified leads offer: 7393642 (https://docuseal.com/templates/7393642).
+ * Its field names are "Leads per Batch" and "Fee per Lead", and it has no "Booking Calendar" field.
+ * The old v2 draft for the $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
+ */
+export const DOCUSEAL_TEMPLATE_ID = 7393642;
 export const BAYCREST_ROLE = "Baycrest";
 export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
-export const DEFAULT_CONSULTATIONS_PER_BATCH = 5;
-/** The Fee per Consultation: $300, earned for each delivered qualified consultation and refunded for each one short. */
-export const DEFAULT_PRICE_PER_CONSULTATION = 300;
-/** Non-refundable ad and setup fund per batch. */
-export const DEFAULT_AD_AND_SETUP_FUND = 5000;
+/** Leads per batch: up to 10 qualified leads. */
+export const DEFAULT_CONSULTATIONS_PER_BATCH = 10;
+/** The Fee per Consultation, now the refund per lead: $200 refunded for each qualified lead not delivered. */
+export const DEFAULT_PRICE_PER_CONSULTATION = 200;
+/**
+ * The part of the upfront payment that is not refunded per lead. $4,000 = $6,000 minus 10 x $200,
+ * so one batch totals $6,000 and refunds never go past $2,000.
+ */
+export const DEFAULT_AD_AND_SETUP_FUND = 4000;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
-/** Live Stripe link for $6,500 USD (cards only): 1 batch = $5,000 ad and setup fund + 5 x $300 fee. The older $8,500 and $6,000 links should not be sent. */
+/**
+ * TODO(10-lead offer): DEFAULT_PAYMENT_LINK. Put the new Stripe link for $6,000 USD (10 qualified leads) here.
+ * Until then this is the old Stripe link for $6,500 USD, kept so drafts still have a working link.
+ * DEFAULT_PAYMENT_LINK_TOTAL is what this link charges, so the contract panel warns while it is the $6,500 link.
+ */
 export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003";
 export const DEFAULT_PAYMENT_LINK_TOTAL = 6500;
 export const DEFAULT_CALL_WINDOW = 15;
@@ -125,7 +143,7 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
-/** Per batch: the ad and setup fund plus the fee (consultations per batch x fee per consultation). */
+/** Per batch: the non refunded base plus the per lead refund (leads per batch x refund per lead). One batch is $6,000. */
 export function totalDue(terms: Pick<DraftTerms, "batches" | "consultationsPerBatch" | "pricePerConsultation">) {
   return terms.batches * (DEFAULT_AD_AND_SETUP_FUND + terms.consultationsPerBatch * terms.pricePerConsultation);
 }
@@ -171,9 +189,9 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string) {
     "Signer Email": terms.signerEmail,
     "Effective Date": effectiveDate,
     "Number of Batches": String(terms.batches),
-    "Consultations per Batch": String(terms.consultationsPerBatch),
+    "Leads per Batch": String(terms.consultationsPerBatch),
     "Ad and Setup Fund": formatAmount(DEFAULT_AD_AND_SETUP_FUND),
-    "Fee per Consultation": formatAmount(terms.pricePerConsultation),
+    "Fee per Lead": formatAmount(terms.pricePerConsultation),
     "Delivery Window": String(DEFAULT_DELIVERY_WINDOW_DAYS),
     "Call Window": String(terms.callWindow),
     "Call Hours": terms.callHours,

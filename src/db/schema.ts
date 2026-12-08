@@ -265,8 +265,8 @@ export const contractDrafts = pgTable(
     effectiveDate: text("effective_date"),
     startDate: text("start_date").notNull().default(""),
     batches: integer("batches").notNull().default(1),
-    consultationsPerBatch: integer("consultations_per_batch").notNull().default(5),
-    pricePerConsultation: integer("price_per_consultation").notNull().default(300),
+    consultationsPerBatch: integer("consultations_per_batch").notNull().default(10),
+    pricePerConsultation: integer("price_per_consultation").notNull().default(200),
     /** Minutes the firm has to call before Baycrest's text follow up starts. */
     callWindow: integer("call_window").notNull().default(15),
     /** Blank means the firm's regular business hours in its time zone. */
