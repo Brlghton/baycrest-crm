@@ -51,8 +51,7 @@ test("default deal totals $6,500: $4,500 ad and setup fund plus 10 x $200 fee pe
   assert.equal(totalDue(terms), 6500);
   assert.equal(formatUsd(totalDue(terms)), "$6,500 USD");
   assert.equal(totalDue({ ...terms, batches: 2 }), 13000);
-  // The default payment link is still the OLD $6,500 link (5 consultations, different terms) and must be replaced.
-  // Its amount equals the new total, so the amount mismatch warning does not show.
+  // The default payment link is the new live Stripe link for $6,500 upfront for 10 qualified leads.
   assert.equal(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
 });
 
@@ -155,8 +154,8 @@ test("default payment link maps into the submission", () => {
   });
   const [b, f] = req.submitters;
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Payment Link"], "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003");
-  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003");
+  assert.equal(byName["Payment Link"], "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004");
+  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004");
   assert.equal(b.completed_redirect_url, undefined);
 });
 

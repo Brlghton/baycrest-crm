@@ -271,7 +271,7 @@ export const contractDrafts = pgTable(
     callWindow: integer("call_window").notNull().default(15),
     /** Blank means the firm's regular business hours in its time zone. */
     callHours: text("call_hours").notNull().default(""),
-    paymentLink: text("payment_link").notNull().default("https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003"),
+    paymentLink: text("payment_link").notNull().default("https://buy.stripe.com/28EfZh2oOcMtasUbPa48004"),
     exclusivityArea: text("exclusivity_area").notNull().default(""),
     specialTerms: text("special_terms").notNull().default(""),
     qualificationCriteria: text("qualification_criteria").notNull().default(""),

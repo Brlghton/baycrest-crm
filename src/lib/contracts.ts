@@ -26,13 +26,8 @@ export const DEFAULT_PRICE_PER_CONSULTATION = 200;
 export const DEFAULT_AD_AND_SETUP_FUND = 4500;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
-/**
- * TODO(10-lead offer): DEFAULT_PAYMENT_LINK. Put the new Stripe link for $6,500 USD upfront for 10 qualified leads here.
- * Until then this is the OLD Stripe link for $6,500 USD, which is for 5 consultations with different terms. It must still be replaced.
- * DEFAULT_PAYMENT_LINK_TOTAL is what this link charges. It is 6500, the same as the new total, so the amount mismatch warning
- * in the contract panel will not show even though this link is the wrong link.
- */
-export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/3cI14n0gG7s99oQ5qM48003";
+/** Live Stripe link (cards only) for $6,500 USD upfront for 10 qualified leads. Payment link plink_1UkOWhEtRdOHgeyqzHrMIaZG. */
+export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004";
 export const DEFAULT_PAYMENT_LINK_TOTAL = 6500;
 export const DEFAULT_CALL_WINDOW = 15;
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */

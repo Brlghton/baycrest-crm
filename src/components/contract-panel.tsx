@@ -262,7 +262,7 @@ export function ContractPanel({
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="TODO: the new Stripe link for $6,500 upfront for 10 qualified leads is not in yet. The default is the old $6,500 link for 5 consultations with different terms, so replace it before sending. The amount matches, so no warning shows." wide>
+        <Field label="Payment link" hint="Default is the live Stripe link for $6,500 USD upfront for 10 qualified leads (cards only). Use a different link if the total changes." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
         <Field label="Exclusivity area" hint="The firm's service area" wide>
