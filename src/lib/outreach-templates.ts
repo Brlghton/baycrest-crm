@@ -41,7 +41,7 @@ export const INTERVIEW_SUBJECT = "Quick question for {firm}";
 
 export const INTERVIEW_BODY = `Hi {firstName},
 
-I am talking with personal injury firm owners about how they bring in new consultations. Would you be open to a 15 minute call this week to share how {firm} does it?
+I am talking with personal injury firm owners about how they bring in new cases. Would you be open to a 15 minute call this week to share how {firm} does it?
 
 Brighton
 Baycrest Growth`;
@@ -74,7 +74,7 @@ Brighton`,
 export const INTERVIEW_FOLLOW_UPS = [
   `Hi {firstName},
 
-Would 15 minutes this week work to hear how {firm} brings in new consultations?
+Would 15 minutes this week work to hear how {firm} brings in new cases?
 
 Brighton`,
   `Hi {firstName},
@@ -84,7 +84,7 @@ I am collecting notes from a handful of PI firm owners. Your view from {firm} wo
 Brighton`,
   `Hi {firstName},
 
-Is there a better person at {firm} to ask about how new consultations come in?
+Is there a better person at {firm} to ask about how new cases come in?
 
 Brighton`,
   `Hi {firstName},
@@ -100,9 +100,9 @@ export const LINKEDIN_PITCH_NOTE = "Hi {firstName}, I help PI firms get more qua
 
 export const LINKEDIN_PITCH_MESSAGE = "Thanks for connecting, {firstName}. I recorded a short video with an idea for {firm}.";
 
-export const LINKEDIN_INTERVIEW_NOTE = "Hi {firstName}, I am talking with PI firm owners about how they bring in new consultations. Would love to hear how {firm} does it.";
+export const LINKEDIN_INTERVIEW_NOTE = "Hi {firstName}, I am talking with PI firm owners about how they bring in new cases. Would love to hear how {firm} does it.";
 
-export const LINKEDIN_INTERVIEW_MESSAGE = "Thanks for connecting, {firstName}. Would you be open to a 15 minute call this week about how {firm} brings in new consultations?";
+export const LINKEDIN_INTERVIEW_MESSAGE = "Thanks for connecting, {firstName}. Would you be open to a 15 minute call this week about how {firm} brings in new cases?";
 
 /** Every template string, for the copy rules test. */
 export const ALL_TEMPLATES: readonly string[] = [

@@ -18,15 +18,15 @@ function firmName(firm: string | null | undefined) {
   return text;
 }
 
-/** Copy rules: say consultations, no dashes, plain and short, signed as Brighton from Baycrest. */
+/** Copy rules: say qualified leads (the new offer), no dashes, plain and short, signed as Brighton from Baycrest. */
 export function firstText(who: Who, link = bookingLink()) {
   const hi = firstName(who.name) ?? "there";
-  return `Hi ${hi}, it's Brighton from Baycrest. Thanks for your interest in booked PI consultations for ${firmName(who.firm)}. Quick question: are you running ads now, and how many consultations a month do you want? Or grab a time here: ${link} Reply STOP to opt out.`;
+  return `Hi ${hi}, it's Brighton from Baycrest. Thanks for your interest in qualified PI leads for ${firmName(who.firm)}. Quick question: how many new cases a month do you want? Or grab a time here: ${link} Reply STOP to opt out.`;
 }
 
 export function followUpText(who: Who, link = bookingLink()) {
   const hi = firstName(who.name) ?? "there";
-  return `Hi ${hi}, Brighton from Baycrest following up. If more booked PI consultations for ${firmName(who.firm)} are still a priority, here is my calendar for a quick call: ${link} If now is not the right time, no worries. Reply STOP to opt out.`;
+  return `Hi ${hi}, Brighton from Baycrest following up. If more qualified PI leads for ${firmName(who.firm)} are still a priority, here is my calendar for a quick call: ${link} If now is not the right time, no worries. Reply STOP to opt out.`;
 }
 
 export function generalReply(who: Who, link = bookingLink()) {
