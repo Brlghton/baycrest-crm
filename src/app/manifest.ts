@@ -5,9 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Baycrest",
     short_name: "Baycrest",
-    description: "Baycrest inquiries and outreach.",
-    id: "/inquiries",
-    start_url: "/inquiries",
+    description: "Baycrest outreach.",
+    id: "/outreach",
+    start_url: "/outreach",
     scope: "/",
     display: "standalone",
     background_color: "#f6f7f9",

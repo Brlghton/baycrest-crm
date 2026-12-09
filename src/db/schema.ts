@@ -4,6 +4,7 @@ import type { InquiryStatus } from "../lib/inquiries";
 import type { ColdOutcome, ColdStatus } from "../lib/cold-calls";
 import type { Outcome } from "../lib/outcomes";
 import type { Channel, LinkedinStatus, ListTag, StepKey } from "../lib/cadence";
+import type { EmailFlow, LiFlow } from "../lib/flow";
 import type { SmsDirection, SmsKind, SmsState } from "../lib/intake/types";
 
 export type LoomChannel = "linkedin" | "email";
@@ -178,10 +179,30 @@ export const prospects = pgTable(
     callBookedAt: timestamp("call_booked_at", { withTimezone: true }),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     outcome: text("outcome").$type<Outcome>(),
+    /** Current LinkedIn workflow status. Null means still in the daily connect queue. */
+    liFlow: text("li_flow").$type<LiFlow>(),
+    /** True when the connection request included a note. False when it was sent without one. */
+    liConnectNote: boolean("li_connect_note"),
+    liConnectSentAt: timestamp("li_connect_sent_at", { withTimezone: true }),
+    liAcceptedAt: timestamp("li_accepted_at", { withTimezone: true }),
+    liInterviewAskedAt: timestamp("li_interview_asked_at", { withTimezone: true }),
+    liRepliedAt: timestamp("li_replied_at", { withTimezone: true }),
+    liBookedAt: timestamp("li_booked_at", { withTimezone: true }),
+    liSkippedAt: timestamp("li_skipped_at", { withTimezone: true }),
+    /** Current manual email interview status. Null or pending means still queued. */
+    emailFlow: text("email_flow").$type<EmailFlow>(),
+    emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+    emailRepliedAt: timestamp("email_replied_at", { withTimezone: true }),
+    emailBookedAt: timestamp("email_booked_at", { withTimezone: true }),
+    emailPassedAt: timestamp("email_passed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("prospects_status_idx").on(table.statusId)],
+  (table) => [
+    index("prospects_status_idx").on(table.statusId),
+    index("prospects_li_connect_sent_idx").on(table.liConnectSentAt),
+    index("prospects_email_sent_idx").on(table.emailSentAt),
+  ],
 );
 
 export const touchEvents = pgTable(

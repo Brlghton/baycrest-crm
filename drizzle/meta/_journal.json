@@ -190,6 +190,13 @@
       "when": 1796744000000,
       "tag": "0027_contract_payment_link_10_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796760000000,
+      "tag": "0028_outreach_flow",
+      "breakpoints": true
     }
   ]
 }

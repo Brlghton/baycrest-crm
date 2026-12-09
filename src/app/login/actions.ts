@@ -20,7 +20,7 @@ export async function login(formData: FormData) {
   const token = await createSessionToken(secret);
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, sessionCookieOptions());
-  redirect("/inquiries");
+  redirect("/outreach");
 }
 
 export async function logout() {

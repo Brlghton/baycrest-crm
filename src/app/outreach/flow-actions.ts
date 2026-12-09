@@ -1,0 +1,113 @@
+"use server";
+
+import { asc, eq, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { db } from "@/db";
+import { appSettings, outreachStatuses, prospects } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
+import {
+  FLOW_TEMPLATE_KEY,
+  isEmailAction,
+  isLiAction,
+  sanitizeTemplates,
+  type EmailAction,
+  type FlowTemplates,
+  type LiAction,
+} from "@/lib/flow";
+import { isUuid } from "@/lib/text";
+
+function refresh() {
+  revalidatePath("/outreach");
+  revalidatePath("/outreach/email");
+  revalidatePath("/metrics");
+}
+
+async function legacyStatusId() {
+  const rows = await db.select().from(outreachStatuses).orderBy(asc(outreachStatuses.position));
+  return rows.find((status) => status.key === "not_contacted")?.id ?? rows[0]?.id ?? null;
+}
+
+export async function saveFlowTemplates(input: FlowTemplates) {
+  await requireSession();
+  const value = sanitizeTemplates(input);
+  await db
+    .insert(appSettings)
+    .values({ key: FLOW_TEMPLATE_KEY, value, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: sql`excluded.value`, updatedAt: new Date() } });
+  refresh();
+  return value;
+}
+
+export async function addFlowPerson() {
+  await requireSession();
+  const statusId = await legacyStatusId();
+  if (!statusId) return;
+  await db.insert(prospects).values({ name: "", statusId, statusChangedAt: new Date() });
+  refresh();
+}
+
+export async function setLinkedinFlow(id: string, action: LiAction) {
+  await requireSession();
+  if (!isUuid(id) || !isLiAction(action)) return;
+  const [row] = await db
+    .select({
+      liConnectSentAt: prospects.liConnectSentAt,
+      liAcceptedAt: prospects.liAcceptedAt,
+      liInterviewAskedAt: prospects.liInterviewAskedAt,
+      liRepliedAt: prospects.liRepliedAt,
+      liBookedAt: prospects.liBookedAt,
+      liSkippedAt: prospects.liSkippedAt,
+    })
+    .from(prospects)
+    .where(eq(prospects.id, id))
+    .limit(1);
+  if (!row) return;
+  const now = new Date();
+  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now };
+  if (action === "connect_note" || action === "connect_plain") {
+    patch.liFlow = "connect_sent";
+    patch.liConnectNote = action === "connect_note";
+    if (!row.liConnectSentAt) patch.liConnectSentAt = now;
+  } else if (action === "accepted") {
+    patch.liFlow = "accepted";
+    if (!row.liAcceptedAt) patch.liAcceptedAt = now;
+  } else if (action === "interview_asked") {
+    patch.liFlow = "interview_asked";
+    if (!row.liInterviewAskedAt) patch.liInterviewAskedAt = now;
+  } else if (action === "replied") {
+    patch.liFlow = "replied";
+    if (!row.liRepliedAt) patch.liRepliedAt = now;
+  } else if (action === "booked") {
+    patch.liFlow = "booked";
+    if (!row.liBookedAt) patch.liBookedAt = now;
+  } else {
+    patch.liFlow = "skipped";
+    if (!row.liSkippedAt) patch.liSkippedAt = now;
+  }
+  await db.update(prospects).set(patch).where(eq(prospects.id, id));
+  refresh();
+}
+
+export async function setEmailFlow(id: string, action: EmailAction) {
+  await requireSession();
+  if (!isUuid(id) || !isEmailAction(action)) return;
+  const [row] = await db
+    .select({
+      emailSentAt: prospects.emailSentAt,
+      emailRepliedAt: prospects.emailRepliedAt,
+      emailBookedAt: prospects.emailBookedAt,
+      emailPassedAt: prospects.emailPassedAt,
+    })
+    .from(prospects)
+    .where(eq(prospects.id, id))
+    .limit(1);
+  if (!row) return;
+  const now = new Date();
+  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now, emailFlow: action };
+  if (action === "sent" && !row.emailSentAt) patch.emailSentAt = now;
+  if (action === "replied" && !row.emailRepliedAt) patch.emailRepliedAt = now;
+  if (action === "booked" && !row.emailBookedAt) patch.emailBookedAt = now;
+  if (action === "not_interested" && !row.emailPassedAt) patch.emailPassedAt = now;
+  await db.update(prospects).set(patch).where(eq(prospects.id, id));
+  refresh();
+}

@@ -43,6 +43,8 @@ import { clip, isUuid } from "@/lib/text";
 
 function refresh() {
   revalidatePath("/outreach");
+  revalidatePath("/outreach/email");
+  revalidatePath("/metrics");
 }
 
 const TEXT_FIELDS = {

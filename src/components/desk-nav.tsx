@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/inquiries", label: "Inquiries" },
-  { href: "/outreach", label: "Outreach" },
-  { href: "/metrics", label: "Metrics" },
-  // Contracts is hidden from nav; the page still works at /contracts.
+  { href: "/outreach", label: "LinkedIn", exact: true },
+  { href: "/outreach/email", label: "Email", exact: false },
+  { href: "/metrics", label: "Metrics", exact: false },
+  { href: "/contracts", label: "Contracts", exact: false },
 ];
 
 export function DeskNav() {
@@ -21,7 +21,7 @@ export function DeskNav() {
     <header className="sticky top-0 z-30 border-b border-ink/10 bg-canvas/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link
-          href="/inquiries"
+          href="/outreach"
           className="flex items-center gap-2.5 font-brand text-[15px] font-semibold tracking-[0.08em] text-ink uppercase"
         >
           <Image
@@ -40,9 +40,9 @@ export function DeskNav() {
           </Button>
         </form>
       </div>
-      <nav className="grid w-full max-w-xl grid-cols-3 gap-2 px-4 pb-3 sm:px-6" aria-label="Desk">
+      <nav className="grid w-full max-w-2xl grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-4 sm:px-6" aria-label="Desk">
         {links.map((link) => {
-          const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+          const active = link.exact ? pathname === link.href : pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (
             <Link
               key={link.href}

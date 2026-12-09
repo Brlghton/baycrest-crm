@@ -19,7 +19,7 @@ const outfit = Outfit({
 
 export const metadata: Metadata = {
   title: "Baycrest",
-  description: "Private inquiries and Loom outreach for Baycrest Systems.",
+  description: "LinkedIn and email outreach for Baycrest Systems.",
   robots: { index: false, follow: false },
   applicationName: "Baycrest",
   appleWebApp: { capable: true, title: "Baycrest", statusBarStyle: "default" },
