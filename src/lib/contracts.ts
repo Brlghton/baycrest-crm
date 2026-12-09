@@ -9,6 +9,7 @@
  *
  * DocuSeal template: v4, 7393700 (https://docuseal.com/templates/7393700), for $6,500 upfront for 10 qualified leads.
  * Same field names as v3 (7393642): "Leads per Batch" and "Fee per Lead", and no "Booking Calendar" field.
+ * Call Window and Call Hours are not on v4 and are not sent.
  * The old v2 draft for the $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
  */
 export const DOCUSEAL_TEMPLATE_ID = 7393700;
@@ -29,7 +30,6 @@ export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /** Live Stripe link (cards only) for $6,500 USD upfront for 10 qualified leads. Payment link plink_1UkOWhEtRdOHgeyqzHrMIaZG. */
 export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004";
 export const DEFAULT_PAYMENT_LINK_TOTAL = 6500;
-export const DEFAULT_CALL_WINDOW = 15;
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
 export const DEFAULT_QUALIFICATION_CRITERIA =
   "(1) Was injured in an accident. (2) Says they were not at fault. (3) Does not already have a lawyer for the matter. (4) Is located in [Firm's states]. (5) Has a case type within [Firm's case types]. (6) Had the incident within [timeframe].";
@@ -47,8 +47,6 @@ export type DraftTerms = {
   batches: number;
   consultationsPerBatch: number;
   pricePerConsultation: number;
-  callWindow: number;
-  callHours: string;
   paymentLink: string;
   exclusivityArea: string;
   specialTerms: string;
@@ -69,8 +67,6 @@ export const EDITABLE_KEYS = [
   "batches",
   "consultationsPerBatch",
   "pricePerConsultation",
-  "callWindow",
-  "callHours",
   "paymentLink",
   "exclusivityArea",
   "specialTerms",
@@ -189,8 +185,6 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string) {
     "Ad and Setup Fund": formatAmount(DEFAULT_AD_AND_SETUP_FUND),
     "Fee per Lead": formatAmount(terms.pricePerConsultation),
     "Delivery Window": String(DEFAULT_DELIVERY_WINDOW_DAYS),
-    "Call Window": String(terms.callWindow),
-    "Call Hours": terms.callHours,
     "Total Due": formatAmount(totalDue(terms)),
     "Payment Link": terms.paymentLink,
     "Exclusivity Area": terms.exclusivityArea,
