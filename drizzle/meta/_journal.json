@@ -197,6 +197,13 @@
       "when": 1796760000000,
       "tag": "0028_outreach_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796846400000,
+      "tag": "0029_retire_call_window",
+      "breakpoints": true
     }
   ]
 }

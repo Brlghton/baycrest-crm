@@ -35,8 +35,6 @@ const terms: DraftTerms = {
   batches: 1,
   consultationsPerBatch: 10,
   pricePerConsultation: 200,
-  callWindow: 15,
-  callHours: "",
   paymentLink: "",
   exclusivityArea: "Harris County",
   specialTerms: "",
@@ -107,9 +105,9 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(byName["Leads per Batch"].default_value, "10");
   assert.equal(byName["Number of Batches"].default_value, "1");
   assert.equal(byName["Effective Date"].default_value, "2026-11-20");
-  assert.equal(byName["Call Window"].default_value, "15");
-  assert.equal(byName["Start Date"], undefined);
+  assert.equal(byName["Call Window"], undefined);
   assert.equal(byName["Call Hours"], undefined);
+  assert.equal(byName["Start Date"], undefined);
   assert.equal(byName["Payment Link"], undefined);
   assert.equal(byName["Qualification Criteria"], undefined);
   assert.deepEqual(byName["Baycrest Date"], { name: "Baycrest Date", default_value: "{{date}}", readonly: true });
@@ -118,12 +116,10 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(f.fields.find((x) => x.name === "Firm Signer Name")?.default_value, "Pat Doe");
 });
 
-test("call hours and criteria map into the submission", () => {
+test("qualification criteria maps into the submission and call fields do not", () => {
   const req = buildSubmissionRequest({
     terms: {
       ...terms,
-      callWindow: 10,
-      callHours: "Mon to Fri 8am to 6pm Central",
       startDate: "December 1, 2026",
       qualificationCriteria: DEFAULT_QUALIFICATION_CRITERIA,
     },
@@ -133,8 +129,8 @@ test("call hours and criteria map into the submission", () => {
     baycrestName: "Brighton Christensen",
   });
   const byName = Object.fromEntries(req.submitters[0].fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Call Window"], "10");
-  assert.equal(byName["Call Hours"], "Mon to Fri 8am to 6pm Central");
+  assert.equal(byName["Call Window"], undefined);
+  assert.equal(byName["Call Hours"], undefined);
   assert.equal(byName["Start Date"], undefined);
   assert.equal(byName["Qualification Criteria"], DEFAULT_QUALIFICATION_CRITERIA);
   assert.ok(hasBracketedBlanks(DEFAULT_QUALIFICATION_CRITERIA));

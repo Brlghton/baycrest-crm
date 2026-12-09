@@ -8,7 +8,6 @@ import { requireSession } from "@/lib/auth";
 import { loadInquiryWithDraft, refreshDraftStatus } from "@/lib/contract-store";
 import {
   DEFAULT_BATCHES,
-  DEFAULT_CALL_WINDOW,
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PRICE_PER_CONSULTATION,
   buildSubmissionRequest,
@@ -45,8 +44,6 @@ function cleanTerms(input: Partial<Record<keyof DraftTerms, unknown>>): DraftTer
     batches: clampInt(input.batches, 1, 100, DEFAULT_BATCHES),
     consultationsPerBatch: clampInt(input.consultationsPerBatch, 1, 1000, DEFAULT_CONSULTATIONS_PER_BATCH),
     pricePerConsultation: clampInt(input.pricePerConsultation, 0, 1_000_000, DEFAULT_PRICE_PER_CONSULTATION),
-    callWindow: clampInt(input.callWindow, 1, 240, DEFAULT_CALL_WINDOW),
-    callHours: str(input.callHours, 500),
     paymentLink: str(input.paymentLink, 1000),
     exclusivityArea: str(input.exclusivityArea, 500),
     specialTerms: str(input.specialTerms, 5000),

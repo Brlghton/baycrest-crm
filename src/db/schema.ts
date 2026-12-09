@@ -288,10 +288,10 @@ export const contractDrafts = pgTable(
     batches: integer("batches").notNull().default(1),
     consultationsPerBatch: integer("consultations_per_batch").notNull().default(10),
     pricePerConsultation: integer("price_per_consultation").notNull().default(200),
-    /** Minutes the firm has to call before Baycrest's text follow up starts. */
-    callWindow: integer("call_window").notNull().default(15),
-    /** Blank means the firm's regular business hours in its time zone. */
-    callHours: text("call_hours").notNull().default(""),
+    /** Retired from the contract. Nullable so older drafts keep their stored values. */
+    callWindow: integer("call_window"),
+    /** Retired from the contract. Nullable so older drafts keep their stored values. */
+    callHours: text("call_hours"),
     paymentLink: text("payment_link").notNull().default("https://buy.stripe.com/28EfZh2oOcMtasUbPa48004"),
     exclusivityArea: text("exclusivity_area").notNull().default(""),
     specialTerms: text("special_terms").notNull().default(""),

@@ -47,8 +47,6 @@ function toForm(d: ContractDraft, today: string): Form {
     batches: String(d.batches),
     consultationsPerBatch: String(d.consultationsPerBatch),
     pricePerConsultation: String(d.pricePerConsultation),
-    callWindow: String(d.callWindow),
-    callHours: d.callHours,
     paymentLink: d.paymentLink,
     exclusivityArea: d.exclusivityArea,
     specialTerms: d.specialTerms,
@@ -251,13 +249,7 @@ export function ContractPanel({
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
         <Field label="Refund per lead not delivered (USD)" hint="$200 refunded for each qualified lead not delivered, for up to 10 leads within 60 days of cleared payment.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
-        <Field label="Call window (minutes)" hint="How long the firm has to call before our text follow up starts">
-          {input("callWindow", { inputMode: "numeric" })}
-        </Field>
-        <Field label="Call hours" hint="Inquiries outside these hours go straight to text follow up">
-          {input("callHours", { placeholder: "Blank means regular business hours" })}
-        </Field>
-        <Field label="Total due" hint="$6,500 USD per batch, one payment upfront, for 10 qualified leads ($650 each). $4,500 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
+        <Field label="Total due" wide hint="$6,500 USD per batch, one payment upfront, for 10 qualified leads ($650 each). $4,500 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
