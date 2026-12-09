@@ -104,6 +104,23 @@ export const LINKEDIN_INTERVIEW_NOTE = "Hi {firstName}, I am talking with PI fir
 
 export const LINKEDIN_INTERVIEW_MESSAGE = "Thanks for connecting, {firstName}. Would you be open to a 15 minute call this week about how {firm} brings in new cases?";
 
+/* ---------- Current workflow: connection note, then an interview ask. No pitch. ---------- */
+
+/** Optional LinkedIn connection note. Stay under 200 characters. No pitch. */
+export const FLOW_LI_NOTE = "Hi {firstName}, I talk with PI firm owners about intake at {firm}. Open to connecting.";
+
+/** LinkedIn message after they accept. Interview ask only. */
+export const FLOW_LI_DM = "Hi {firstName}, thanks for connecting. How does {firm} handle intake and leads? Do you have 15 minutes for a call?";
+
+export const FLOW_EMAIL_SUBJECT = "Quick question for {firm}";
+
+export const FLOW_EMAIL_BODY = `Hi {firstName},
+
+I am asking personal injury firm owners how they handle intake and leads. Would you have 15 minutes to tell me how {firm} does it?
+
+Brighton
+Baycrest Growth`;
+
 /** Every template string, for the copy rules test. */
 export const ALL_TEMPLATES: readonly string[] = [
   OPENER_META_ADS,
@@ -118,6 +135,10 @@ export const ALL_TEMPLATES: readonly string[] = [
   LINKEDIN_PITCH_MESSAGE,
   LINKEDIN_INTERVIEW_NOTE,
   LINKEDIN_INTERVIEW_MESSAGE,
+  FLOW_LI_NOTE,
+  FLOW_LI_DM,
+  FLOW_EMAIL_SUBJECT,
+  FLOW_EMAIL_BODY,
 ];
 
 /* ---------- Builders ---------- */

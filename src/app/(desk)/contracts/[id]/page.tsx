@@ -20,15 +20,15 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const zone = appTimeZone();
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <Link href="/inquiries" className="text-sm text-ink/60 underline-offset-4 hover:underline">
-        Inquiries
+      <Link href="/contracts" className="text-sm text-ink/60 underline-offset-4 hover:underline">
+        Contracts
       </Link>
       <header className="mt-2 mb-5">
         <h1 className="text-[clamp(1.75rem,6vw,2.5rem)] font-semibold leading-tight tracking-[-0.04em]">
           Contract for {draft.firmName || inquiryTitle(found.inquiry)}
         </h1>
         <p className="mt-1 text-sm text-ink/60">
-          Inquiry from {inquiryTitle(found.inquiry)} on {formatWhen(found.inquiry.createdAt, zone)}
+          {inquiryTitle(found.inquiry)} on {formatWhen(found.inquiry.createdAt, zone)}
         </p>
       </header>
       <ContractPanel

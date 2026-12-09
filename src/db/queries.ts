@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
-import { coldCallDials, coldCallLeads, inquiries, prospects, touchEvents } from "@/db/schema";
+import { appSettings, coldCallDials, coldCallLeads, contractDrafts, inquiries, prospects, touchEvents } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { contractStage } from "@/lib/contracts";
+import { FLOW_TEMPLATE_KEY, sanitizeTemplates, type DealCounts } from "@/lib/flow";
 import type { InquiryStatus } from "@/lib/inquiries";
 import { isUuid } from "@/lib/text";
 
@@ -135,6 +137,19 @@ export async function listPeople(filter: {
       callBookedAt: prospects.callBookedAt,
       closedAt: prospects.closedAt,
       outcome: prospects.outcome,
+      liFlow: prospects.liFlow,
+      liConnectNote: prospects.liConnectNote,
+      liConnectSentAt: prospects.liConnectSentAt,
+      liAcceptedAt: prospects.liAcceptedAt,
+      liInterviewAskedAt: prospects.liInterviewAskedAt,
+      liRepliedAt: prospects.liRepliedAt,
+      liBookedAt: prospects.liBookedAt,
+      liSkippedAt: prospects.liSkippedAt,
+      emailFlow: prospects.emailFlow,
+      emailSentAt: prospects.emailSentAt,
+      emailRepliedAt: prospects.emailRepliedAt,
+      emailBookedAt: prospects.emailBookedAt,
+      emailPassedAt: prospects.emailPassedAt,
     })
     .from(prospects)
     .where(clauses.length ? and(...clauses) : undefined)
@@ -168,6 +183,35 @@ export async function listColdCallLeads() {
     .from(coldCallLeads)
     .orderBy(desc(coldCallLeads.createdAt), asc(coldCallLeads.name))
     .limit(5000);
+}
+
+export async function loadFlowTemplates() {
+  await requireSession();
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, FLOW_TEMPLATE_KEY)).limit(1);
+  return sanitizeTemplates(row?.value);
+}
+
+export async function loadDealCounts(): Promise<DealCounts> {
+  await requireSession();
+  const rows = await db
+    .select({
+      docusealSubmissionId: contractDrafts.docusealSubmissionId,
+      docusealStatus: contractDrafts.docusealStatus,
+      baycrestStatus: contractDrafts.baycrestStatus,
+      firmStatus: contractDrafts.firmStatus,
+      archivedAt: contractDrafts.archivedAt,
+      completedAt: contractDrafts.completedAt,
+      declinedAt: contractDrafts.declinedAt,
+    })
+    .from(contractDrafts);
+  const counts: DealCounts = { signed: 0, inProgress: 0, drafts: 0 };
+  for (const row of rows) {
+    const stage = contractStage(row);
+    if (stage === "signed") counts.signed += 1;
+    else if (stage === "awaiting_baycrest" || stage === "sent_to_firm" || stage === "firm_opened") counts.inProgress += 1;
+    else if (stage === "draft") counts.drafts += 1;
+  }
+  return counts;
 }
 
 /** Every Cold Calls dial, for Metrics. */

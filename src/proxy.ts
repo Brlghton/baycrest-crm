@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = await verifySessionToken(token);
 
   if (pathname === "/login") {
-    if (signedIn) return NextResponse.redirect(new URL("/inquiries", request.url));
+    if (signedIn) return NextResponse.redirect(new URL("/outreach", request.url));
     return NextResponse.next();
   }
 
@@ -35,7 +35,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname === "/") {
-    return NextResponse.redirect(new URL("/inquiries", request.url));
+    return NextResponse.redirect(new URL("/outreach", request.url));
   }
 
   return NextResponse.next();
