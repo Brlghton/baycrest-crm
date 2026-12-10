@@ -103,6 +103,8 @@ export async function POST(request: Request) {
         .update(inquiries)
         .set({
           status: "booked",
+          // A new booking puts a removed person back on the Contracts tab.
+          contractsRemovedAt: null,
           notes: appendNotes(existing.notes, note),
           formAnswers,
           updatedAt: now,
