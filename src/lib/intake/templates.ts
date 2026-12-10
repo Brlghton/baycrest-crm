@@ -35,7 +35,7 @@ export function generalReply(who: Who, link = bookingLink()) {
 }
 
 export function pricingReply(_who: Who, link = bookingLink()) {
-  return `Good question. It's $6,500 USD upfront for 10 qualified leads: form submissions meeting your criteria. Doesn't fit? Replaced free if flagged within 5 business days with a reason. $200 refunded per lead not delivered. ${link} Brighton, Baycrest. Reply STOP to opt out.`;
+  return `Good question. It's $7,000 USD upfront for 10 qualified leads: form submissions meeting your criteria. Doesn't fit? Replaced free if flagged within 5 business days with a reason. $200 refunded per lead not delivered. ${link} Brighton, Baycrest. Reply STOP to opt out.`;
 }
 
 export function bookedReply(who: Who) {

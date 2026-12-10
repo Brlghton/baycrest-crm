@@ -33,7 +33,7 @@ test("templates follow the copy rules", () => {
   for (const text of all) {
     assert.match(text, /Reply STOP to opt out\.$/);
   }
-  assert.match(pricingReply(who), /\$6,500 USD upfront for 10 qualified leads/);
+  assert.match(pricingReply(who), /\$7,000 USD upfront for 10 qualified leads/);
   assert.match(pricingReply(who), /\$200 refunded per lead not delivered/);
   assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
   assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));

@@ -1,16 +1,16 @@
 /** Pure contract helpers. No server or browser imports so tests can run them directly. */
 
 /**
- * Offer (2026-12-08): $6,500 USD upfront for 10 qualified leads ($650 each).
+ * Offer (2026-12-09): $7,000 USD upfront for 10 qualified leads ($700 each).
  * A qualified lead is a person who submits the form and meets the firm's agreed criteria. It counts even if the firm never reaches or books them.
  * A lead that does not fit is replaced free if the firm flags it within 5 business days with a reason.
  * $200 is refunded per lead not delivered, for up to 10 leads within 60 days of cleared payment. Never promise that 10 will be delivered.
  * Follow up texting is not built, so it is not part of the offer.
  *
- * DocuSeal template: v4, 7393700 (https://docuseal.com/templates/7393700), for $6,500 upfront for 10 qualified leads.
+ * DocuSeal template: v4, 7393700 (https://docuseal.com/templates/7393700), for $7,000 upfront for 10 qualified leads.
  * Same field names as v3 (7393642): "Leads per Batch" and "Fee per Lead", and no "Booking Calendar" field.
  * Call Window and Call Hours are not on v4 and are not sent.
- * The old v2 draft for the $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
+ * The old v2 draft for the earlier $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
  */
 export const DOCUSEAL_TEMPLATE_ID = 7393700;
 export const BAYCREST_ROLE = "Baycrest";
@@ -21,15 +21,15 @@ export const DEFAULT_CONSULTATIONS_PER_BATCH = 10;
 /** The Fee per Consultation, now the refund per lead: $200 refunded for each qualified lead not delivered. */
 export const DEFAULT_PRICE_PER_CONSULTATION = 200;
 /**
- * Non refundable ad and setup fund per batch: $4,500. Plus the $2,000 fee (10 leads x $200),
- * one batch totals $6,500. Refunds never go past $2,000.
+ * Non refundable ad and setup fund per batch: $5,000. Plus the $2,000 fee (10 leads x $200),
+ * one batch totals $7,000. Refunds never go past $2,000.
  */
-export const DEFAULT_AD_AND_SETUP_FUND = 4500;
+export const DEFAULT_AD_AND_SETUP_FUND = 5000;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
-/** Live Stripe link (cards only) for $6,500 USD upfront for 10 qualified leads. Payment link plink_1UkOWhEtRdOHgeyqzHrMIaZG. */
-export const DEFAULT_PAYMENT_LINK = "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004";
-export const DEFAULT_PAYMENT_LINK_TOTAL = 6500;
+/** Blank until the live Stripe link for $7,000 USD exists. The old $6,500 link must not go out on a $7,000 contract. */
+export const DEFAULT_PAYMENT_LINK: string = "";
+export const DEFAULT_PAYMENT_LINK_TOTAL = 7000;
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
 export const DEFAULT_QUALIFICATION_CRITERIA =
   "(1) Was injured in an accident. (2) Says they were not at fault. (3) Does not already have a lawyer for the matter. (4) Is located in [Firm's states]. (5) Has a case type within [Firm's case types]. (6) Had the incident within [timeframe].";
@@ -135,7 +135,7 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
-/** Per batch: the non refunded base plus the per lead refund (leads per batch x refund per lead). One batch is $6,500. */
+/** Per batch: the non refunded base plus the per lead refund (leads per batch x refund per lead). One batch is $7,000. */
 export function totalDue(terms: Pick<DraftTerms, "batches" | "consultationsPerBatch" | "pricePerConsultation">) {
   return terms.batches * (DEFAULT_AD_AND_SETUP_FUND + terms.consultationsPerBatch * terms.pricePerConsultation);
 }

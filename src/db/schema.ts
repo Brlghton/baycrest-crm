@@ -292,7 +292,7 @@ export const contractDrafts = pgTable(
     callWindow: integer("call_window"),
     /** Retired from the contract. Nullable so older drafts keep their stored values. */
     callHours: text("call_hours"),
-    paymentLink: text("payment_link").notNull().default("https://buy.stripe.com/28EfZh2oOcMtasUbPa48004"),
+    paymentLink: text("payment_link").notNull().default(""),
     exclusivityArea: text("exclusivity_area").notNull().default(""),
     specialTerms: text("special_terms").notNull().default(""),
     qualificationCriteria: text("qualification_criteria").notNull().default(""),

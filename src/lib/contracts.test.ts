@@ -41,15 +41,16 @@ const terms: DraftTerms = {
   qualificationCriteria: "",
 };
 
-test("default deal totals $6,500: $4,500 ad and setup fund plus 10 x $200 fee per lead", () => {
+test("default deal totals $7,000: $5,000 ad and setup fund plus 10 x $200 fee per lead", () => {
   assert.equal(DEFAULT_CONSULTATIONS_PER_BATCH, 10);
   assert.equal(DEFAULT_PRICE_PER_CONSULTATION, 200);
-  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 4500);
+  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 5000);
   assert.equal(DEFAULT_DELIVERY_WINDOW_DAYS, 60);
-  assert.equal(totalDue(terms), 6500);
-  assert.equal(formatUsd(totalDue(terms)), "$6,500 USD");
-  assert.equal(totalDue({ ...terms, batches: 2 }), 13000);
-  // The default payment link is the new live Stripe link for $6,500 upfront for 10 qualified leads.
+  assert.equal(totalDue(terms), 7000);
+  assert.equal(formatUsd(totalDue(terms)), "$7,000 USD");
+  assert.equal(totalDue({ ...terms, batches: 2 }), 14000);
+  // No default payment link until the $7,000 Stripe link exists.
+  assert.equal(DEFAULT_PAYMENT_LINK, "");
   assert.equal(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
 });
 
@@ -94,9 +95,9 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(f.completed_redirect_url, undefined);
   assert.equal(b.completed_redirect_url, undefined);
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x]));
-  assert.equal(byName["Total Due"].default_value, "6,500");
+  assert.equal(byName["Total Due"].default_value, "7,000");
   assert.equal(byName["Fee per Lead"].default_value, "200");
-  assert.equal(byName["Ad and Setup Fund"].default_value, "4,500");
+  assert.equal(byName["Ad and Setup Fund"].default_value, "5,000");
   assert.equal(byName["Delivery Window"].default_value, "60");
   assert.equal(byName["Price per Consultation"], undefined);
   assert.equal(byName["Consultations per Batch"], undefined);
@@ -140,9 +141,9 @@ test("qualification criteria maps into the submission and call fields do not", (
   assert.ok(DEFAULT_QUALIFICATION_CRITERIA.startsWith("(1) "));
 });
 
-test("default payment link maps into the submission", () => {
+test("payment link maps into the submission", () => {
   const req = buildSubmissionRequest({
-    terms: { ...terms, paymentLink: DEFAULT_PAYMENT_LINK },
+    terms: { ...terms, paymentLink: "https://buy.stripe.com/test_example" },
     effectiveDate: "2026-11-22",
     draftId: "d3",
     baycrestEmail: "brighton@baycrestgrowth.com",
@@ -150,8 +151,8 @@ test("default payment link maps into the submission", () => {
   });
   const [b, f] = req.submitters;
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Payment Link"], "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004");
-  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/28EfZh2oOcMtasUbPa48004");
+  assert.equal(byName["Payment Link"], "https://buy.stripe.com/test_example");
+  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/test_example");
   assert.equal(b.completed_redirect_url, undefined);
 });
 

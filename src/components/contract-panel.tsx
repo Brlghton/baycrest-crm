@@ -174,7 +174,7 @@ export function ContractPanel({
   if (!form.qualificationCriteria.trim()) missing.push("qualification criteria");
   const emailOk = isEmail(form.signerEmail);
   const bracketsLeft = hasBracketedBlanks(form.qualificationCriteria);
-  const linkMismatch = form.paymentLink.trim() === DEFAULT_PAYMENT_LINK && total !== DEFAULT_PAYMENT_LINK_TOTAL;
+  const linkMismatch = DEFAULT_PAYMENT_LINK !== "" && form.paymentLink.trim() === DEFAULT_PAYMENT_LINK && total !== DEFAULT_PAYMENT_LINK_TOTAL;
 
   return (
     <div className="grid gap-5">
@@ -249,12 +249,12 @@ export function ContractPanel({
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
         <Field label="Refund per lead not delivered (USD)" hint="$200 refunded for each qualified lead not delivered, for up to 10 leads within 60 days of cleared payment.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
-        <Field label="Total due" wide hint="$6,500 USD per batch, one payment upfront, for 10 qualified leads ($650 each). $4,500 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
+        <Field label="Total due" wide hint="$7,000 USD per batch, one payment upfront, for 10 qualified leads ($700 each). $5,000 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="Default is the live Stripe link for $6,500 USD upfront for 10 qualified leads (cards only). Use a different link if the total changes." wide>
+        <Field label="Payment link" hint="Paste a Stripe link for the total due. There is no default link yet for $7,000." wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
         <Field label="Exclusivity area" hint="The firm's service area" wide>
@@ -310,7 +310,7 @@ export function ContractPanel({
               </p>
             ) : null}
             <p className="text-sm text-ink/70">
-              Contracts use DocuSeal template 7393700 (v4) for the $6,500 offer (10 qualified leads). Check its wording against the new offer before the first send.
+              Contracts use DocuSeal template 7393700 (v4) for the $7,000 offer (10 qualified leads). Check its wording against the new offer before the first send.
             </p>
             {bracketsLeft ? (
               <p className="text-sm text-ink/70">
