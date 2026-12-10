@@ -1,31 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
-import { setRemovedFromContracts } from "@/app/contracts/actions";
+import { useMemo, useState } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { Input } from "@/components/ui/input";
 import { STAGE_CHIP } from "@/components/contract-stage";
 import { STAGE_LABEL, type ContractStage } from "@/lib/contracts";
 
-type Item = { id: string; title: string; firm: string; email: string; when: string; stage: ContractStage; removed: boolean };
+type Item = { id: string; title: string; firm: string; email: string; when: string; stage: ContractStage };
 
 export function ContractsList({ items, connected, testMode }: { items: Item[]; connected: boolean; testMode: boolean }) {
   const [q, setQ] = useState("");
-  const [showRemoved, setShowRemoved] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const removedCount = items.filter((i) => i.removed).length;
-  const viewingRemoved = showRemoved && removedCount > 0;
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const shown = items.filter((i) => i.removed === viewingRemoved);
-    if (!term) return shown;
-    return shown.filter((i) => `${i.title} ${i.firm} ${i.email}`.toLowerCase().includes(term));
-  }, [items, q, viewingRemoved]);
-  const setRemoved = (id: string, removed: boolean) =>
-    startTransition(async () => {
-      await setRemovedFromContracts(id, removed);
-    });
+    if (!term) return items;
+    return items.filter((i) => `${i.title} ${i.firm} ${i.email}`.toLowerCase().includes(term));
+  }, [items, q]);
   return (
     <div className="grid gap-3">
       {!connected ? (
@@ -45,7 +35,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
         className="max-w-md"
       />
       {visible.length === 0 ? (
-        <p className="text-sm text-ink/60">{q.trim() ? "No matches." : "Nobody here."}</p>
+        <p className="text-sm text-ink/60">No inquiries yet.</p>
       ) : (
         <ul className="grid gap-2">
           {visible.map((i) => (
@@ -61,14 +51,6 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
                 </p>
               </div>
               <ChipPill label={STAGE_LABEL[i.stage]} chip={STAGE_CHIP[i.stage]} />
-              <button
-                type="button"
-                onClick={() => setRemoved(i.id, !i.removed)}
-                disabled={pending}
-                className="inline-flex h-10 items-center rounded-xl border border-ink/15 px-4 text-sm font-medium hover:bg-ink/5 disabled:opacity-50"
-              >
-                {i.removed ? "Add back" : "Remove"}
-              </button>
               <Link
                 href={`/contracts/${i.id}`}
                 className="inline-flex h-10 items-center rounded-xl bg-ink px-4 text-sm font-medium text-canvas hover:bg-ink/85"
@@ -79,11 +61,6 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
           ))}
         </ul>
       )}
-      {removedCount > 0 ? (
-        <button type="button" onClick={() => setShowRemoved(!viewingRemoved)} className="justify-self-start text-sm text-ink/60 underline">
-          {viewingRemoved ? "Back to contracts" : `Show removed (${removedCount})`}
-        </button>
-      ) : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
+  chooseContractPlan,
   refreshContract,
   saveContractDraft,
   sendContract,
@@ -15,18 +16,17 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContractDraft } from "@/db/schema";
 import {
-  DEFAULT_PAYMENT_LINK,
+  CONTRACT_PLANS,
   DEFAULT_CONSULTATIONS_PER_BATCH,
-  DEFAULT_PAYMENT_LINK_TOTAL,
   DEFAULT_PRICE_PER_CONSULTATION,
   STAGE_LABEL,
   clampInt,
   contractStage,
   formatUsd,
-  hasBracketedBlanks,
   isEmail,
   isLive,
   totalDue,
+  type ContractPlan,
   type DraftTerms,
 } from "@/lib/contracts";
 import { formatWhen } from "@/lib/dates";
@@ -54,12 +54,11 @@ function toForm(d: ContractDraft, today: string): Form {
   };
 }
 
-function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <label className={`grid content-start gap-1.5 text-sm font-semibold ${wide ? "sm:col-span-2" : ""}`}>
       {label}
       {children}
-      {hint ? <span className="text-xs font-normal text-ink/55">{hint}</span> : null}
     </label>
   );
 }
@@ -82,21 +81,24 @@ export function ContractPanel({
   const [draft, setDraft] = useState(initial);
   const [form, setForm] = useState<Form>(() => toForm(initial, today));
   const [error, setError] = useState<string | null>(initial.docusealError);
-  const [saved, setSaved] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [pending, start] = useTransition();
   const dirty = useRef(false);
 
   const stage = contractStage(draft);
   const locked = isLive(stage);
+  const plan: ContractPlan = draft.plan ?? "upfront";
   const total = useMemo(
     () =>
-      totalDue({
+      totalDue(
+        {
         batches: clampInt(form.batches, 1, 100, 1),
         consultationsPerBatch: clampInt(form.consultationsPerBatch, 1, 1000, DEFAULT_CONSULTATIONS_PER_BATCH),
         pricePerConsultation: clampInt(form.pricePerConsultation, 0, 1_000_000, DEFAULT_PRICE_PER_CONSULTATION),
-      }),
-    [form.batches, form.consultationsPerBatch, form.pricePerConsultation],
+        },
+        plan,
+      ),
+    [form.batches, form.consultationsPerBatch, form.pricePerConsultation, plan],
   );
 
   function apply(result: ContractResult) {
@@ -111,7 +113,6 @@ export function ContractPanel({
 
   function set<K extends keyof Form>(key: K, value: string) {
     dirty.current = true;
-    setSaved(null);
     setForm((f) => ({ ...f, [key]: value }));
   }
 
@@ -120,8 +121,7 @@ export function ContractPanel({
     dirty.current = false;
     const values = form;
     start(async () => {
-      const result = await saveContractDraft(inquiryId, values);
-      if (apply(result)) setSaved("Saved");
+      apply(await saveContractDraft(inquiryId, values));
     });
   }
 
@@ -139,6 +139,14 @@ export function ContractPanel({
       } else {
         tab?.close();
       }
+    });
+  }
+
+  function choosePlan(next: ContractPlan) {
+    if (next === plan) return;
+    start(async () => {
+      const result = await chooseContractPlan(inquiryId, next);
+      if (apply(result) && result.ok) setForm((f) => ({ ...f, paymentLink: result.draft.paymentLink }));
     });
   }
 
@@ -169,63 +177,69 @@ export function ContractPanel({
     />
   );
 
-  const missing: string[] = [];
-  if (!form.paymentLink.trim()) missing.push("payment link");
-  if (!form.qualificationCriteria.trim()) missing.push("qualification criteria");
   const emailOk = isEmail(form.signerEmail);
-  const bracketsLeft = hasBracketedBlanks(form.qualificationCriteria);
-  const linkMismatch = DEFAULT_PAYMENT_LINK !== "" && form.paymentLink.trim() === DEFAULT_PAYMENT_LINK && total !== DEFAULT_PAYMENT_LINK_TOTAL;
 
   return (
     <div className="grid gap-5">
-      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
-        <ChipPill label={STAGE_LABEL[stage]} chip={STAGE_CHIP[stage]} />
-        {draft.sentAt ? <span className="text-xs text-ink/60">Created {formatWhen(draft.sentAt, zone)}</span> : null}
-        {draft.baycrestSignedAt ? (
-          <span className="text-xs text-ink/60">You signed {formatWhen(draft.baycrestSignedAt, zone)}</span>
-        ) : null}
-        {draft.firmViewedAt ? (
-          <span className="text-xs text-ink/60">Firm opened {formatWhen(draft.firmViewedAt, zone)}</span>
-        ) : null}
-        {draft.firmSignedAt ? (
-          <span className="text-xs text-ink/60">Firm signed {formatWhen(draft.firmSignedAt, zone)}</span>
-        ) : null}
-        <span className="ml-auto flex flex-wrap gap-2">
-          {draft.docusealSubmissionId && connected ? (
-            <Button type="button" variant="outline" onClick={refresh} disabled={pending}>
-              Refresh status
-            </Button>
+      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Contract type">
+        {(Object.keys(CONTRACT_PLANS) as ContractPlan[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === plan}
+            disabled={locked || pending}
+            onClick={() => choosePlan(key)}
+            className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${
+              key === plan ? "border-ink bg-ink text-canvas" : "border-ink/15 bg-card hover:border-ink/40 disabled:opacity-40"
+            }`}
+          >
+            {CONTRACT_PLANS[key].label}
+          </button>
+        ))}
+      </div>
+      {stage !== "draft" ? (
+        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
+          <ChipPill label={STAGE_LABEL[stage]} chip={STAGE_CHIP[stage]} />
+          {draft.sentAt ? <span className="text-xs text-ink/60">Created {formatWhen(draft.sentAt, zone)}</span> : null}
+          {draft.baycrestSignedAt ? (
+            <span className="text-xs text-ink/60">You signed {formatWhen(draft.baycrestSignedAt, zone)}</span>
           ) : null}
-          {draft.documentUrl && stage === "signed" ? (
-            <a
-              href={draft.documentUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-11 items-center rounded-xl border border-ink/15 px-4 text-sm font-medium"
-            >
-              Signed PDF
-            </a>
+          {draft.firmViewedAt ? (
+            <span className="text-xs text-ink/60">Firm opened {formatWhen(draft.firmViewedAt, zone)}</span>
           ) : null}
-        </span>
-      </section>
+          {draft.firmSignedAt ? (
+            <span className="text-xs text-ink/60">Firm signed {formatWhen(draft.firmSignedAt, zone)}</span>
+          ) : null}
+          <span className="ml-auto flex flex-wrap gap-2">
+            {draft.docusealSubmissionId && connected ? (
+              <Button type="button" variant="outline" onClick={refresh} disabled={pending}>
+                Refresh status
+              </Button>
+            ) : null}
+            {draft.documentUrl && stage === "signed" ? (
+              <a
+                href={draft.documentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 items-center rounded-xl border border-ink/15 px-4 text-sm font-medium"
+              >
+                Signed PDF
+              </a>
+            ) : null}
+          </span>
+        </section>
+      ) : null}
 
       {!connected ? (
         <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
-          DocuSeal not connected. The draft saves here, sending is off until the API key is added.
+          DocuSeal not connected.
         </p>
       ) : testMode ? (
         <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
-          DocuSeal test mode. Contracts sent now are stamped not for production use, so do not send one to a real firm until
-          the live API key is in.
+          DocuSeal test mode.
         </p>
       ) : null}
       {error ? <p className="rounded-xl bg-[#fad2cf] px-3 py-2 text-sm text-[#a50e0e]">{error}</p> : null}
-      {locked ? (
-        <p className="text-sm text-ink/60">
-          Sent to DocuSeal, so the fields are locked. Start over to change anything before the firm signs.
-        </p>
-      ) : null}
-
       <section className="grid gap-4 rounded-3xl border border-ink/10 bg-card p-5 sm:grid-cols-2">
         <h2 className="text-base font-semibold sm:col-span-2">Firm</h2>
         <Field label="Firm name">{input("firmName")}</Field>
@@ -235,10 +249,10 @@ export function ContractPanel({
         </Field>
         <Field label="Signer name">{input("signerName")}</Field>
         <Field label="Signer title">{input("signerTitle", { placeholder: "e.g. Managing Partner" })}</Field>
-        <Field label="Signer email" hint={form.signerEmail && !emailOk ? "Check this email" : "DocuSeal emails the contract here after you sign"}>
+        <Field label="Signer email">
           {input("signerEmail", { type: "email", inputMode: "email" })}
         </Field>
-        <Field label="Phone" hint="CRM only, not on the contract">
+        <Field label="Phone">
           {input("signerPhone", { type: "tel" })}
         </Field>
       </section>
@@ -248,19 +262,19 @@ export function ContractPanel({
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
-        <Field label="Refund per lead not delivered (USD)" hint="$200 refunded for each qualified lead not delivered, for up to 10 leads within 60 days of cleared payment.">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
-        <Field label="Total due" wide hint="$7,000 USD per batch, one payment upfront, for 10 qualified leads ($700 each). $5,000 non refundable ad and setup fund plus a $2,000 fee at $200 per lead. $200 back for each lead not delivered, up to 10 within 60 days, never promised.">
+        <Field label={plan === "upfront" ? "Refund per lead not delivered (USD)" : "Fee per delivered lead (USD)"}>{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        <Field label={plan === "upfront" ? "Total due" : "Due at signing"} wide>
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
-        <Field label="Payment link" hint="Paste a Stripe link for the total due. There is no default link yet for $7,000." wide>
+        <Field label="Payment link" wide>
           {input("paymentLink", { placeholder: "Paste the payment link" })}
         </Field>
-        <Field label="Exclusivity area" hint="The firm's service area" wide>
+        <Field label="Exclusivity area" wide>
           {input("exclusivityArea", { placeholder: "e.g. Harris County, Texas" })}
         </Field>
-        <Field label="Qualification criteria" hint="Schedule A. Fill in the bracketed parts for this firm." wide>
+        <Field label="Qualification criteria" wide>
           <Textarea
             value={form.qualificationCriteria}
             onChange={(e) => set("qualificationCriteria", e.target.value)}
@@ -270,7 +284,7 @@ export function ContractPanel({
             className="min-h-28 font-normal"
           />
         </Field>
-        <Field label="Special terms" hint="Optional" wide>
+        <Field label="Special terms" wide>
           <Textarea
             value={form.specialTerms}
             onChange={(e) => set("specialTerms", e.target.value)}
@@ -281,57 +295,20 @@ export function ContractPanel({
         </Field>
       </section>
 
-      <section className="grid gap-3 rounded-3xl border border-ink/10 bg-card p-5">
+      <section className="grid gap-3">
         {stage === "awaiting_baycrest" ? (
-          <>
-            <p className="text-sm">Your signature is next. The firm gets DocuSeal&apos;s email right after you sign.</p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={openSigning} disabled={!draft.baycrestSignUrl}>
-                Open my signing page
-              </Button>
-            </div>
-          </>
-        ) : stage === "sent_to_firm" || stage === "firm_opened" ? (
-          <p className="text-sm">
-            You signed. DocuSeal emailed {draft.signerEmail || "the firm"} and will update this page when they sign.
-          </p>
-        ) : stage === "signed" ? (
-          <p className="text-sm">Signed by both parties.</p>
-        ) : (
-          <>
-            {missing.length && connected ? (
-              <p className="text-sm text-ink/70">
-                Blank {missing.join(" and ")}. DocuSeal will ask you to fill {missing.length > 1 ? "them" : "it"} before you sign.
-              </p>
-            ) : null}
-            {linkMismatch ? (
-              <p className="text-sm text-ink/70">
-                The default payment link charges {formatUsd(DEFAULT_PAYMENT_LINK_TOTAL)}, but the total due is {formatUsd(total)}. Paste a link for the right amount.
-              </p>
-            ) : null}
-            <p className="text-sm text-ink/70">
-              Contracts use DocuSeal template 7393700 (v4) for the $7,000 offer (10 qualified leads). Check its wording against the new offer before the first send.
-            </p>
-            {bracketsLeft ? (
-              <p className="text-sm text-ink/70">
-                Qualification criteria still has [bracketed] parts. Fill them in for this firm before you send.
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={send} disabled={!connected || pending || !emailOk}>
-                {pending ? "Working..." : "Send for signature"}
-              </Button>
-              <span className="text-xs text-ink/60">
-                Opens your DocuSeal signing page. The firm is emailed only after you sign.
-              </span>
-              {saved ? <span className="text-xs text-ink/60">{saved}</span> : null}
-            </div>
-          </>
-        )}
+          <Button type="button" className="justify-self-start" onClick={openSigning} disabled={!draft.baycrestSignUrl}>
+            Open my signing page
+          </Button>
+        ) : !locked ? (
+          <Button type="button" className="justify-self-start" onClick={send} disabled={!connected || pending || !emailOk}>
+            {pending ? "Working..." : "Send for signature"}
+          </Button>
+        ) : null}
         {draft.docusealSubmissionId && stage !== "signed" ? (
           confirmReset ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm">Archive this DocuSeal request and unlock the draft?</span>
+              <span className="text-sm">Cancel this send?</span>
               <Button type="button" variant="outline" onClick={startOver} disabled={pending}>
                 Start over
               </Button>

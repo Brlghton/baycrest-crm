@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNull } from "drizzle-orm";
 import { ContractsList } from "@/components/contracts-list";
 import { PageHeader } from "@/components/panel";
 import { db } from "@/db";
@@ -17,6 +17,7 @@ export default async function ContractsPage() {
     .select({ inquiry: inquiries, draft: contractDrafts })
     .from(inquiries)
     .leftJoin(contractDrafts, eq(contractDrafts.inquiryId, inquiries.id))
+    .where(isNull(inquiries.contractsRemovedAt))
     .orderBy(desc(inquiries.createdAt))
     .limit(500);
   const connected = docusealConnected();
@@ -34,7 +35,6 @@ export default async function ContractsPage() {
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
       stage: current ? contractStage(current) : ("draft" as const),
-      removed: inquiry.contractsRemovedAt !== null,
     };
   });
   return (

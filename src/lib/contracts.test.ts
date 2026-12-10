@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CONTRACT_PLANS,
+  wrongPaymentLink,
   DEFAULT_AD_AND_SETUP_FUND,
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_DELIVERY_WINDOW_DAYS,
-  DEFAULT_PAYMENT_LINK,
-  DEFAULT_PAYMENT_LINK_TOTAL,
   DEFAULT_PRICE_PER_CONSULTATION,
   DEFAULT_QUALIFICATION_CRITERIA,
   buildSubmissionRequest,
@@ -49,9 +49,7 @@ test("default deal totals $7,000: $5,000 ad and setup fund plus 10 x $200 fee pe
   assert.equal(totalDue(terms), 7000);
   assert.equal(formatUsd(totalDue(terms)), "$7,000 USD");
   assert.equal(totalDue({ ...terms, batches: 2 }), 14000);
-  // No default payment link until the $7,000 Stripe link exists.
-  assert.equal(DEFAULT_PAYMENT_LINK, "");
-  assert.equal(totalDue(terms), DEFAULT_PAYMENT_LINK_TOTAL);
+  assert.equal(totalDue(terms), CONTRACT_PLANS.upfront.linkTotal);
 });
 
 test("clampInt reads money strings", () => {
@@ -206,4 +204,28 @@ test("webhook submission id", () => {
   assert.equal(webhookSubmissionId({ event_type: "form.viewed", data: { submission: { id: 12 } } }), 12);
   assert.equal(webhookSubmissionId({ event_type: "form.viewed", data: {} }), null);
   assert.equal(webhookSubmissionId(null), null);
+});
+
+test("partial plan uses its own template and charges only the fund at signing", () => {
+  assert.equal(totalDue(terms, "partial"), 5000);
+  assert.equal(totalDue(terms, "partial"), CONTRACT_PLANS.partial.linkTotal);
+  const req = buildSubmissionRequest({
+    terms,
+    effectiveDate: "2026-12-09",
+    draftId: "d4",
+    baycrestEmail: "brighton@baycrestgrowth.com",
+    baycrestName: "Brighton Christensen",
+    plan: "partial",
+  });
+  assert.equal(req.template_id, 7432349);
+  const byName = Object.fromEntries(req.submitters[0].fields.map((x) => [x.name, x.default_value]));
+  assert.equal(byName["Total Due"], "5,000");
+  assert.equal(byName["Fee per Lead"], "200");
+});
+
+test("a plan link that charges the wrong amount is caught", () => {
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 7000), false);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "upfront", 7000), true);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 14000), true);
+  assert.equal(wrongPaymentLink("https://buy.stripe.com/test_example", "partial", 5000), false);
 });

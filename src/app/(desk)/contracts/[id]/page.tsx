@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContractPanel } from "@/components/contract-panel";
+import { PlanChooser } from "@/components/plan-chooser";
+import { RemoveFromContracts } from "@/components/remove-from-contracts";
 import { requireSession } from "@/lib/auth";
 import { inquiryTitle } from "@/lib/contracts";
 import { loadInquiryWithDraft, refreshDraftStatus } from "@/lib/contract-store";
-import { appTimeZone, formatWhen, todayISO } from "@/lib/dates";
+import { appTimeZone, todayISO } from "@/lib/dates";
 import { docusealConnected, docusealTestMode } from "@/lib/docuseal";
 import { isUuid } from "@/lib/text";
 
@@ -27,19 +29,21 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         <h1 className="text-[clamp(1.75rem,6vw,2.5rem)] font-semibold leading-tight tracking-[-0.04em]">
           Contract for {draft.firmName || inquiryTitle(found.inquiry)}
         </h1>
-        <p className="mt-1 text-sm text-ink/60">
-          {inquiryTitle(found.inquiry)} on {formatWhen(found.inquiry.createdAt, zone)}
-        </p>
       </header>
-      <ContractPanel
-        key={draft.id}
-        inquiryId={found.inquiry.id}
-        draft={draft}
-        connected={connected}
-        testMode={docusealTestMode()}
-        today={todayISO(new Date(), zone)}
-        zone={zone}
-      />
+      {draft.plan ? (
+        <ContractPanel
+          key={draft.id}
+          inquiryId={found.inquiry.id}
+          draft={draft}
+          connected={connected}
+          testMode={docusealTestMode()}
+          today={todayISO(new Date(), zone)}
+          zone={zone}
+        />
+      ) : (
+        <PlanChooser inquiryId={found.inquiry.id} />
+      )}
+      <RemoveFromContracts inquiryId={found.inquiry.id} />
     </div>
   );
 }

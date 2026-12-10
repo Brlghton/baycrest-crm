@@ -7,14 +7,19 @@ import { contractDrafts, inquiries, type ContractDraft } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { loadInquiryWithDraft, refreshDraftStatus } from "@/lib/contract-store";
 import {
+  CONTRACT_PLANS,
   DEFAULT_BATCHES,
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PRICE_PER_CONSULTATION,
   buildSubmissionRequest,
   clampInt,
   contractStage,
+  hasBracketedBlanks,
+  isContractPlan,
   isEmail,
   isLive,
+  totalDue,
+  wrongPaymentLink,
   type DraftTerms,
 } from "@/lib/contracts";
 import { appTimeZone, isIsoDate, todayISO } from "@/lib/dates";
@@ -94,7 +99,15 @@ export async function sendContract(
   if (!docusealConnected()) return { ok: false, error: "DocuSeal is not connected yet.", draft: found.draft };
 
   const terms = cleanTerms(input);
+  const { plan } = found.draft;
+  if (!isContractPlan(plan)) return { ok: false, error: "Choose upfront or partial first.", draft: found.draft };
   if (!isEmail(terms.signerEmail)) return { ok: false, error: "Add the signer email first.", draft: found.draft };
+  if (hasBracketedBlanks(terms.qualificationCriteria)) {
+    return { ok: false, error: "Fill in the [bracketed] parts of the criteria.", draft: found.draft };
+  }
+  if (wrongPaymentLink(terms.paymentLink, plan, totalDue(terms, plan))) {
+    return { ok: false, error: "The payment link does not match the amount due.", draft: found.draft };
+  }
 
   const [saved] = await db
     .update(contractDrafts)
@@ -112,6 +125,7 @@ export async function sendContract(
         draftId: saved.id,
         baycrestEmail: signer.email,
         baycrestName: signer.name,
+        plan,
       }),
     );
     const baycrest = submitters.find((s) => s.role === "Baycrest");
@@ -210,14 +224,30 @@ export async function startOverContract(inquiryId: string): Promise<ContractResu
   return { ok: true, draft: updated };
 }
 
-/** Hides a person from the Contracts tab, or brings them back. Nothing is deleted and DocuSeal is not touched. */
-export async function setRemovedFromContracts(inquiryId: string, removed: boolean): Promise<{ ok: boolean }> {
-  await requireSession();
-  if (!isUuid(inquiryId)) return { ok: false };
-  await db
-    .update(inquiries)
-    .set({ contractsRemovedAt: removed ? new Date() : null })
-    .where(eq(inquiries.id, inquiryId));
+/** Sets which contract this person gets and loads that plan's payment link. Puts them back on the Contracts tab. */
+export async function chooseContractPlan(inquiryId: string, plan: string): Promise<ContractResult> {
+  const found = await load(inquiryId);
+  if (!found) return { ok: false, error: "Inquiry not found." };
+  if (!isContractPlan(plan)) return { ok: false, error: "Unknown contract type.", draft: found.draft };
+  if (locked(found.draft)) return { ok: false, error: "Already sent. Start over to change it.", draft: found.draft };
+  const [draft] = await db
+    .update(contractDrafts)
+    .set({ plan, paymentLink: CONTRACT_PLANS[plan].paymentLink, updatedAt: new Date() })
+    .where(eq(contractDrafts.id, found.draft.id))
+    .returning();
+  await db.update(inquiries).set({ contractsRemovedAt: null }).where(eq(inquiries.id, inquiryId));
+  revalidatePath("/contracts");
+  return { ok: true, draft };
+}
+
+/** Takes a person off the Contracts tab. The inquiry stays, and DocuSeal is not touched. */
+export async function removeFromContracts(inquiryId: string): Promise<{ ok: boolean }> {
+  const found = await load(inquiryId);
+  if (!found) return { ok: false };
+  if (!locked(found.draft)) {
+    await db.update(contractDrafts).set({ plan: null }).where(eq(contractDrafts.id, found.draft.id));
+  }
+  await db.update(inquiries).set({ contractsRemovedAt: new Date() }).where(eq(inquiries.id, inquiryId));
   revalidatePath("/contracts");
   return { ok: true };
 }

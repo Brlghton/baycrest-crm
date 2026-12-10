@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { contractDrafts, inquiries, type ContractDraft, type Inquiry } from "@/db/schema";
 import {
-  DEFAULT_PAYMENT_LINK,
   DEFAULT_PRICE_PER_CONSULTATION,
   DEFAULT_QUALIFICATION_CRITERIA,
   needsStatusRefresh,
@@ -22,7 +21,6 @@ export async function ensureDraft(inquiry: Inquiry): Promise<ContractDraft> {
       inquiryId: inquiry.id,
       ...prefill,
       pricePerConsultation: DEFAULT_PRICE_PER_CONSULTATION,
-      paymentLink: DEFAULT_PAYMENT_LINK,
       qualificationCriteria: DEFAULT_QUALIFICATION_CRITERIA,
     })
     .onConflictDoNothing({ target: contractDrafts.inquiryId });
