@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { contractDrafts, type ContractDraft } from "@/db/schema";
+import { contractDrafts, inquiries, type ContractDraft } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { loadInquiryWithDraft, refreshDraftStatus } from "@/lib/contract-store";
 import {
@@ -208,4 +208,16 @@ export async function startOverContract(inquiryId: string): Promise<ContractResu
     .returning();
   revalidatePath("/contracts");
   return { ok: true, draft: updated };
+}
+
+/** Hides a person from the Contracts tab, or brings them back. Nothing is deleted and DocuSeal is not touched. */
+export async function setRemovedFromContracts(inquiryId: string, removed: boolean): Promise<{ ok: boolean }> {
+  await requireSession();
+  if (!isUuid(inquiryId)) return { ok: false };
+  await db
+    .update(inquiries)
+    .set({ contractsRemovedAt: removed ? new Date() : null })
+    .where(eq(inquiries.id, inquiryId));
+  revalidatePath("/contracts");
+  return { ok: true };
 }

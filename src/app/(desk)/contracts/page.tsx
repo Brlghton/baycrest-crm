@@ -34,6 +34,7 @@ export default async function ContractsPage() {
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
       stage: current ? contractStage(current) : ("draft" as const),
+      removed: inquiry.contractsRemovedAt !== null,
     };
   });
   return (

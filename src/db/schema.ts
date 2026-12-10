@@ -43,6 +43,8 @@ export const inquiries = pgTable(
     smsFollowUpAt: timestamp("sms_follow_up_at", { withTimezone: true }),
     smsLastInboundAt: timestamp("sms_last_inbound_at", { withTimezone: true }),
     smsNeedsBrighton: boolean("sms_needs_brighton").notNull().default(false),
+    /** Set when removed from the Contracts tab. The inquiry and its contract draft are kept. */
+    contractsRemovedAt: timestamp("contracts_removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

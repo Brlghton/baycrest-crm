@@ -211,6 +211,13 @@
       "when": 1796850000000,
       "tag": "0030_contract_7000_blank_payment_link",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796853600000,
+      "tag": "0031_contracts_removed_at",
+      "breakpoints": true
     }
   ]
 }
