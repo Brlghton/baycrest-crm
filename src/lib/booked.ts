@@ -111,7 +111,7 @@ export function formatStartEastern(value: string | null, timeZone = "America/Tor
 }
 
 export function bookingNote(payload: BookingPayload, startEastern: string | null) {
-  const lines = ["Booked consultation"];
+  const lines = ["Booked intro call"];
   if (startEastern) lines.push(`Start: ${startEastern}`);
   if (payload.eventName) lines.push(`Event: ${payload.eventName}`);
   if (payload.inviteeUri) lines.push(`Calendly: ${payload.inviteeUri}`);
@@ -136,4 +136,29 @@ export function mergeBookingAnswers(
   if (payload.eventName) answers.booked_event = payload.eventName;
   if (payload.inviteeUri) answers.calendly_invitee_uri = payload.inviteeUri;
   return answers;
+}
+
+function answerText(answers: Record<string, unknown> | null | undefined, key: string) {
+  const value = answers?.[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Phone, start, and event the Contracts list shows for a booked call. */
+export function bookingFacts(row: {
+  phone?: string | null;
+  status?: string | null;
+  formAnswers?: Record<string, unknown> | null;
+}) {
+  const answers = row.formAnswers ?? null;
+  const bookedStart = answerText(answers, "booked_start");
+  const bookedEvent = answerText(answers, "booked_event");
+  const phone = (row.phone ?? "").trim();
+  const booked =
+    row.status === "booked" || answers?.booked === true || Boolean(bookedStart || bookedEvent);
+  return {
+    phone: booked ? phone : "",
+    bookedStart,
+    bookedEvent,
+    booked,
+  };
 }

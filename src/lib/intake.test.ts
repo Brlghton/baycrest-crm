@@ -6,6 +6,7 @@ import { toUsE164 } from "./intake/phone";
 import { twilioSignature } from "./intake/twilio-signature";
 import {
   bookedReply,
+  bookingLink,
   firstText,
   followUpText,
   generalReply,
@@ -15,28 +16,42 @@ import {
 } from "./intake/templates";
 
 const who = { name: "jane doe", firm: "Doe Injury Law", phone: "(212) 555 0100" };
-const LINK = "https://calendly.com/brighton-baycrestgrowth/strategy-call";
+const LINK = "https://calendly.com/brighton-baycrestgrowth/intro-call-15";
 
 test("templates follow the copy rules", () => {
-  const all = [firstText(who), followUpText(who), generalReply(who), pricingReply(who), bookedReply(who)];
-  for (const text of all) {
-    const withoutLink = text.replace(LINK, "");
-    assert.ok(!/[-\u2013\u2014]/.test(withoutLink), `dash in: ${text}`);
-    assert.ok(!/guarantee|setup fee|attend|10 (delivered|guaranteed)/i.test(text), `forbidden promise: ${text}`);
-    assert.ok(text.length <= 320, `too long (${text.length}): ${text}`);
+  const previous = process.env.INTAKE_BOOKING_URL;
+  try {
+    delete process.env.INTAKE_BOOKING_URL;
+    assert.equal(bookingLink(), LINK);
+    process.env.INTAKE_BOOKING_URL = "https://calendly.com/example/custom";
+    assert.equal(bookingLink(), "https://calendly.com/example/custom");
+    process.env.INTAKE_BOOKING_URL = "";
+    assert.equal(bookingLink(), LINK);
+    delete process.env.INTAKE_BOOKING_URL;
+
+    const all = [firstText(who), followUpText(who), generalReply(who), pricingReply(who), bookedReply(who)];
+    for (const text of all) {
+      const withoutLink = text.replace(LINK, "");
+      assert.ok(!/[-\u2013\u2014]/.test(withoutLink), `dash in: ${text}`);
+      assert.ok(!/guarantee|setup fee|attend|10 (delivered|guaranteed)/i.test(text), `forbidden promise: ${text}`);
+      assert.ok(text.length <= 320, `too long (${text.length}): ${text}`);
+    }
+    assert.match(firstText(who), /^Hi Jane, it's Brighton from Baycrest\./);
+    assert.match(firstText(who), /Doe Injury Law/);
+    assert.match(firstText(who), /Reply STOP to opt out\.$/);
+    assert.ok(firstText(who).includes(LINK));
+    assert.match(firstText({ name: null, firm: null }), /^Hi there, .* for your firm\./);
+    for (const text of all) {
+      assert.match(text, /Reply STOP to opt out\.$/);
+    }
+    assert.match(pricingReply(who), /\$7,000 USD upfront for 10 qualified leads/);
+    assert.match(pricingReply(who), /\$200 refunded per lead not delivered/);
+    assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
+    assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));
+  } finally {
+    if (previous === undefined) delete process.env.INTAKE_BOOKING_URL;
+    else process.env.INTAKE_BOOKING_URL = previous;
   }
-  assert.match(firstText(who), /^Hi Jane, it's Brighton from Baycrest\./);
-  assert.match(firstText(who), /Doe Injury Law/);
-  assert.match(firstText(who), /Reply STOP to opt out\.$/);
-  assert.ok(firstText(who).includes(LINK));
-  assert.match(firstText({ name: null, firm: null }), /^Hi there, .* for your firm\./);
-  for (const text of all) {
-    assert.match(text, /Reply STOP to opt out\.$/);
-  }
-  assert.match(pricingReply(who), /\$7,000 USD upfront for 10 qualified leads/);
-  assert.match(pricingReply(who), /\$200 refunded per lead not delivered/);
-  assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
-  assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));
 });
 
 test("reply classifier", () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   appendNotes,
+  bookingFacts,
   bookingNote,
   formatStartEastern,
   mergeBookingAnswers,
@@ -72,11 +73,12 @@ test("builds and appends a booking note", () => {
   });
   assert.ok(payload);
   const note = bookingNote(payload, formatStartEastern(payload.startRaw));
-  assert.match(note, /Booked consultation/);
+  assert.match(note, /^Booked intro call/);
+  assert.doesNotMatch(note, /consultation/i);
   assert.match(note, /11:00 AM Eastern/);
   assert.match(note, /Event: Strategy Call/);
   assert.match(note, /Calendly: https:\/\/calendly.com\/invitee\/xyz/);
-  assert.equal(appendNotes("Called her", note).startsWith("Called her\n\nBooked consultation"), true);
+  assert.equal(appendNotes("Called her", note).startsWith("Called her\n\nBooked intro call"), true);
   assert.equal(appendNotes("", note), note);
 });
 
@@ -94,4 +96,36 @@ test("merges booking fields into form answers without dropping existing ones", (
   assert.equal(merged.booked_event, "Strategy Call");
   assert.equal(merged.booked_start_iso, "2026-11-21T16:00:00.000Z");
   assert.equal(merged.calendly_invitee_uri, "https://calendly.com/invitee/xyz");
+});
+
+test("booking facts for the contracts list come from the row and form answers", () => {
+  const facts = bookingFacts({
+    phone: " 514-555-0100 ",
+    status: "booked",
+    formAnswers: {
+      booked: true,
+      booked_start: "Sat, Nov 21, 2026, 11:00 AM Eastern",
+      booked_start_iso: "2026-11-21T16:00:00.000Z",
+      booked_event: "Intro Call",
+    },
+  });
+  assert.equal(facts.booked, true);
+  assert.equal(facts.phone, "514-555-0100");
+  assert.equal(facts.bookedStart, "Sat, Nov 21, 2026, 11:00 AM Eastern");
+  assert.equal(facts.bookedEvent, "Intro Call");
+
+  assert.deepEqual(bookingFacts({ phone: "514-555-0100", status: "new", formAnswers: {} }), {
+    phone: "",
+    bookedStart: "",
+    bookedEvent: "",
+    booked: false,
+  });
+  assert.equal(
+    bookingFacts({
+      phone: "514-555-0100",
+      status: "contacted",
+      formAnswers: { booked_event: "Intro Call" },
+    }).phone,
+    "514-555-0100",
+  );
 });
