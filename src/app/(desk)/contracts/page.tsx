@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/panel";
 import { db } from "@/db";
 import { contractDrafts, inquiries } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { bookingFacts } from "@/lib/booked";
 import { refreshLiveDrafts } from "@/lib/contract-store";
 import { contractStage, inquiryTitle } from "@/lib/contracts";
 import { appTimeZone, formatWhen } from "@/lib/dates";
@@ -28,6 +29,7 @@ export default async function ContractsPage() {
   const zone = appTimeZone();
   const items = rows.map(({ inquiry, draft }) => {
     const current = draft ? (byDraftId.get(draft.id) ?? draft) : draft;
+    const booking = bookingFacts(inquiry);
     return {
       id: inquiry.id,
       title: inquiryTitle(inquiry),
@@ -35,6 +37,9 @@ export default async function ContractsPage() {
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
       stage: current ? contractStage(current) : ("draft" as const),
+      phone: booking.phone,
+      bookedStart: booking.bookedStart,
+      bookedEvent: booking.bookedEvent,
     };
   });
   return (

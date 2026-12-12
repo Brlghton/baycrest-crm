@@ -1,4 +1,4 @@
-export const DEFAULT_BOOKING_LINK = "https://calendly.com/brighton-baycrestgrowth/strategy-call";
+export const DEFAULT_BOOKING_LINK = "https://calendly.com/brighton-baycrestgrowth/intro-call-15";
 
 export function bookingLink() {
   return process.env.INTAKE_BOOKING_URL || DEFAULT_BOOKING_LINK;
