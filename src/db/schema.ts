@@ -337,3 +337,10 @@ export const appSecrets = pgTable("app_secrets", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const inboundCalls = pgTable("inbound_calls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  inquiryId: uuid("inquiry_id").notNull().references(() => inquiries.id, { onDelete: "cascade" }),
+  result: text("result").$type<import("../lib/triage").Result>().notNull(),
+  loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [index("inbound_calls_by_lead").on(t.inquiryId, t.loggedAt)]);

@@ -102,9 +102,7 @@ export async function POST(request: Request) {
       await db
         .update(inquiries)
         .set({
-          status: "booked",
-          // A new booking puts a removed person back on the Contracts tab.
-          contractsRemovedAt: null,
+          // Calendly handles discovery only. Keep closing calls separate.
           notes: appendNotes(existing.notes, note),
           formAnswers,
           updatedAt: now,
@@ -126,7 +124,7 @@ export async function POST(request: Request) {
         firm: payload.firm,
         formAnswers: mergeBookingAnswers({}, payload, startEastern),
         source: "calendly",
-        status: "booked",
+        status: "new",
         notes: note,
         rawPayload: body,
         createdAt: now,

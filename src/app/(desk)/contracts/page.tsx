@@ -1,4 +1,4 @@
-import { desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { ContractsList } from "@/components/contracts-list";
 
 import { db } from "@/db";
@@ -18,7 +18,7 @@ export default async function ContractsPage() {
     .select({ inquiry: inquiries, draft: contractDrafts })
     .from(inquiries)
     .leftJoin(contractDrafts, eq(contractDrafts.inquiryId, inquiries.id))
-    .where(isNull(inquiries.contractsRemovedAt))
+    .where(and(isNull(inquiries.contractsRemovedAt), or(eq(inquiries.status, "booked"), isNotNull(contractDrafts.id))))
     .orderBy(desc(inquiries.createdAt))
     .limit(500);
   const connected = docusealConnected();
@@ -39,7 +39,7 @@ export default async function ContractsPage() {
       stage: current ? contractStage(current) : ("draft" as const),
       phone: inquiry.phone ?? "",
       bookedStart: booking.bookedStart,
-      bookedEvent: booking.bookedEvent,
+      bookedEvent: booking.bookedStart ? "Intro call" : booking.bookedEvent,
     };
   });
   return (
