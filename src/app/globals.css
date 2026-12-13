@@ -11,9 +11,9 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-brand: var(--font-outfit), system-ui, sans-serif;
   --font-heading: var(--font-geist-sans), system-ui, sans-serif;
-  --color-ink: #26292b;
-  --color-canvas: #f6f7f9;
-  --color-deep: #e8eaee;
+  --color-ink: #1b1b1b;
+  --color-canvas: #f8f8f5;
+  --color-deep: #efefe9;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,24 +53,24 @@
 }
 
 :root {
-  --background: #f6f7f9;
-  --foreground: #26292b;
+  --background: #f8f8f5;
+  --foreground: #1b1b1b;
   --card: #ffffff;
-  --card-foreground: #26292b;
+  --card-foreground: #1b1b1b;
   --popover: #ffffff;
-  --popover-foreground: #26292b;
-  --primary: #26292b;
-  --primary-foreground: #f6f7f9;
-  --secondary: #e8eaee;
-  --secondary-foreground: #26292b;
-  --muted: #e8eaee;
+  --popover-foreground: #1b1b1b;
+  --primary: #1b1b1b;
+  --primary-foreground: #f8f8f5;
+  --secondary: #efefe9;
+  --secondary-foreground: #1b1b1b;
+  --muted: #efefe9;
   --muted-foreground: #5e6368;
-  --accent: #e8eaee;
-  --accent-foreground: #26292b;
+  --accent: #efefe9;
+  --accent-foreground: #1b1b1b;
   --destructive: #9f2f2f;
-  --border: #26292b1a;
-  --input: #26292b26;
-  --ring: #26292b;
+  --border: #1b1b1b1a;
+  --input: #1b1b1b26;
+  --ring: #1b1b1b;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);

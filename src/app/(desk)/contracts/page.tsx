@@ -1,6 +1,6 @@
 import { desc, eq, isNull } from "drizzle-orm";
 import { ContractsList } from "@/components/contracts-list";
-import { PageHeader } from "@/components/panel";
+
 import { db } from "@/db";
 import { contractDrafts, inquiries } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
@@ -37,14 +37,13 @@ export default async function ContractsPage() {
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
       stage: current ? contractStage(current) : ("draft" as const),
-      phone: booking.phone,
+      phone: inquiry.phone ?? "",
       bookedStart: booking.bookedStart,
       bookedEvent: booking.bookedEvent,
     };
   });
   return (
-    <div>
-      <PageHeader title="Contracts" />
+    <div className="mx-auto max-w-[1030px]">
       <ContractsList items={items} connected={connected} testMode={docusealTestMode()} />
     </div>
   );

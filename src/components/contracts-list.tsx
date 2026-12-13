@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChipPill } from "@/components/grid/chip";
-import { Input } from "@/components/ui/input";
+import { DeskOverview } from "@/components/desk-overview";
 import { STAGE_CHIP } from "@/components/contract-stage";
 import { STAGE_LABEL, type ContractStage } from "@/lib/contracts";
 import { telHref } from "@/lib/links";
@@ -53,39 +53,37 @@ function BookingDetails({ item }: { item: Item }) {
 
 export function ContractsList({ items, connected, testMode }: { items: Item[]; connected: boolean; testMode: boolean }) {
   const [q, setQ] = useState("");
-  const visible = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter((i) =>
-      `${i.title} ${i.firm} ${i.email} ${i.phone} ${i.bookedStart} ${i.bookedEvent}`.toLowerCase().includes(term),
-    );
-  }, [items, q]);
+  const [active, setActive] = useState(0);
+  const groups = [
+    { label: "All contracts", matches: () => true },
+    { label: "Drafts", matches: (i: Item) => i.stage === "draft" },
+    { label: "Awaiting signature", matches: (i: Item) => ["awaiting_baycrest", "sent_to_firm", "firm_opened"].includes(i.stage) },
+    { label: "Signed", matches: (i: Item) => i.stage === "signed" },
+  ];
+  const filters = groups.map(({ label, matches }) => ({ label, count: items.filter(matches).length }));
+  const visible = items.filter(groups[active].matches).filter(i =>
+    [i.title, i.firm, i.email, i.phone, i.bookedStart, i.bookedEvent].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
+  );
   return (
-    <div className="grid gap-3">
+    <div>
       {!connected ? (
-        <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
+        <p className="mb-4 rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
           DocuSeal not connected. Drafts save, sending is off.
         </p>
       ) : testMode ? (
-        <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
+        <p className="mb-4 rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
           DocuSeal test mode. Contracts sent now are stamped not for production use.
         </p>
       ) : null}
-      <Input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search name, firm, email, or phone"
-        aria-label="Search contracts"
-        className="max-w-md"
-      />
+      <DeskOverview title="Contracts" filters={filters} active={active} onFilter={setActive} query={q} onSearch={setQ} />
       {visible.length === 0 ? (
-        <p className="text-sm text-ink/60">No inquiries yet.</p>
+        <p className="text-sm text-ink/60">{items.length ? "No matching contracts." : "No contracts yet."}</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="divide-y divide-ink/10 rounded-[25px] bg-white">
           {visible.map((i) => (
             <li
               key={i.id}
-              className="flex flex-col gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3 sm:flex-row sm:items-center sm:gap-x-3 sm:gap-y-1"
+              className="flex flex-col gap-2 px-4 py-5 sm:px-6 sm:flex-row sm:items-center sm:gap-x-3 sm:gap-y-1"
             >
               <div className="min-w-0 sm:flex-1">
                 <p className="truncate font-semibold">{i.firm || i.title}</p>
@@ -99,7 +97,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
                 <ChipPill label={STAGE_LABEL[i.stage]} chip={STAGE_CHIP[i.stage]} />
                 <Link
                   href={`/contracts/${i.id}`}
-                  className="inline-flex h-10 items-center rounded-xl bg-ink px-4 text-sm font-medium text-canvas hover:bg-ink/85"
+                  className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-canvas hover:bg-ink/85"
                 >
                   Contract
                 </Link>

@@ -19,14 +19,14 @@ const outfit = Outfit({
 
 export const metadata: Metadata = {
   title: "Baycrest",
-  description: "LinkedIn and email outreach for Baycrest Systems.",
+  description: "Baycrest inbound leads and contracts.",
   robots: { index: false, follow: false },
   applicationName: "Baycrest",
   appleWebApp: { capable: true, title: "Baycrest", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f6f7f9",
+  themeColor: "#f8f8f5",
   width: "device-width",
   initialScale: 1,
 };
