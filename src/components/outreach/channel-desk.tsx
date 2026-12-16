@@ -30,6 +30,7 @@ import {
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { useCopy, usePatchedPeople, useTemplates } from "./flow-bits";
+import { ComposeDialog, type Compose } from "./compose-dialog";
 import { SendPanel, type SendState } from "./send-panel";
 import type { Person } from "./types";
 
@@ -85,6 +86,7 @@ export function ChannelDesk({
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Person | "new" | null>(null);
+  const [composing, setComposing] = useState<Compose | null>(null);
 
   const flowOf = (p: Person) => (li ? p.liFlow : p.emailFlow === "pending" ? null : p.emailFlow) ?? null;
   const sentAt = (p: Person) => (li ? p.liConnectSentAt : p.emailSentAt);
@@ -184,9 +186,15 @@ export function ChannelDesk({
     return (
       <>
         <button type="button" className={quiet} onClick={() => setStatus(person, "skipped")}>Skip</button>
-        <button type="button" className={secondary} onClick={() => setStatus(person, "sent")}>Mark sent</button>
         {gmail ? (
-          <a href={gmail} target="_blank" rel="noreferrer" aria-label={`Write email to ${who}`} className={primary}>Write email</a>
+          <button
+            type="button"
+            aria-label={`Send email to ${who}`}
+            className={primary}
+            onClick={() => setComposing({ id: person.id, name: person.name, to: email, subject: mergeTemplate(templates.emailSubject, person), body: mergeTemplate(templates.emailBody, person) })}
+          >
+            Send email
+          </button>
         ) : null}
       </>
     );
@@ -308,6 +316,8 @@ export function ChannelDesk({
       {rows.length > limit ? (
         <Button type="button" variant="outline" className="mt-3" onClick={() => setLimit((n) => n + PAGE)}>More</Button>
       ) : null}
+
+      <ComposeDialog draft={composing} onClose={() => setComposing(null)} />
 
       <PersonDialog
         channel={channel}

@@ -1,13 +1,17 @@
 "use server";
 
 import { send } from "@vercel/queue";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { db } from "@/db";
 import { loadFlowTemplates, loadOutreach } from "@/db/queries";
+import { prospects } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { mergeTemplate, todayBatch } from "@/lib/flow";
-import { gmailStatus } from "@/lib/gmail";
+import { accessToken, gmailStatus, sendMessage } from "@/lib/gmail";
 import { mailtoHref } from "@/lib/links";
+import { isUuid } from "@/lib/text";
 import { canStartSending, delaySeconds, planTimes, SEND_TOPIC, summarize, type SendItem } from "@/lib/send-queue";
 import { changeSendQueue } from "@/lib/send-runner";
 
@@ -64,4 +68,44 @@ export async function stopSend() {
     result: null,
   }));
   revalidatePath("/outreach/email");
+}
+
+/** The pop-up's Send button: one email, sent now from the connected Gmail account. */
+export async function sendOne(id: string, mail: { to: string; cc: string; subject: string; body: string }) {
+  await requireSession();
+  const fail = (error: string) => ({ ok: false as const, error });
+  const to = mail.to.trim();
+  const cc = mail.cc.split(",").map((address) => address.trim()).filter(Boolean);
+  const subject = mail.subject.trim();
+  const body = mail.body.trim();
+  if (!isUuid(id) || !mailtoHref(to)) return fail("Check the To address.");
+  if (cc.some((address) => !mailtoHref(address))) return fail("Check the CC address.");
+  if (!subject || !body) return fail("The subject and message can't be empty.");
+
+  let token: string;
+  try {
+    token = await accessToken();
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Gmail is not connected.");
+  }
+
+  // Claim the person first, so a double click or a running batch cannot send a second copy.
+  const now = new Date();
+  const claimed = await db
+    .update(prospects)
+    .set({ emailFlow: "sent", emailSentAt: now, email: to, outreachType: "interview", lastTouchedAt: now, updatedAt: now })
+    .where(and(eq(prospects.id, id), or(isNull(prospects.emailFlow), eq(prospects.emailFlow, "pending"))))
+    .returning({ id: prospects.id });
+  if (!claimed.length) return fail("This person was already marked as sent.");
+
+  try {
+    const sent = await sendMessage({ to, cc: cc.join(", "), subject, body }, token);
+    await db.update(prospects).set({ gmailThreadId: sent.threadId || null, gmailMessageId: sent.messageId || null }).where(eq(prospects.id, id));
+  } catch (error) {
+    await db.update(prospects).set({ emailFlow: null, emailSentAt: null }).where(eq(prospects.id, id));
+    return fail(error instanceof Error ? error.message : "Gmail did not send it.");
+  }
+  revalidatePath("/outreach/email");
+  revalidatePath("/metrics");
+  return { ok: true as const };
 }

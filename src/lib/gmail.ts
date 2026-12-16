@@ -115,6 +115,7 @@ function encodedSubject(subject: string) {
 
 export type DraftMessage = {
   to: string;
+  cc?: string;
   subject: string;
   body: string;
   /** Set for a follow up: the RFC Message-ID being replied to, and the thread's References chain. */
@@ -122,9 +123,10 @@ export type DraftMessage = {
   references?: string;
 };
 
-export function buildRawMessage({ to, subject, body, inReplyTo, references }: DraftMessage) {
+export function buildRawMessage({ to, cc, subject, body, inReplyTo, references }: DraftMessage) {
   const lines = [
     `To: ${header(to)}`,
+    ...(cc ? [`Cc: ${header(cc)}`] : []),
     `Subject: ${encodedSubject(subject)}`,
     ...(inReplyTo ? [`In-Reply-To: ${header(inReplyTo)}`, `References: ${header(references || inReplyTo)}`] : []),
     "MIME-Version: 1.0",
@@ -152,7 +154,7 @@ export async function createDraft(message: DraftMessage & { threadId?: string },
   return { draftId: json.id ?? "", messageId: json.message?.id ?? "", threadId: json.message?.threadId ?? "" };
 }
 
-/** Sends from the connected account. Only the queued send calls this. */
+/** Sends from the connected account. Only the Email tab's Send buttons call this. */
 export async function sendMessage(message: DraftMessage, token: string) {
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
