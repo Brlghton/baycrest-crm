@@ -17,18 +17,17 @@ import {
   compareOutreachRows,
   countByDay,
   gmailComposeHref,
-  isPositive,
+  METRICS,
+  inMetric,
   isWeekend,
   isoInZone,
   matchesQuery,
   mergeTemplate,
-  positiveRate,
   todayBatch,
-  wasMessaged,
-  weekMonday,
   type EmailAction,
   type FlowTemplates,
   type LiAction,
+  type MetricKey,
 } from "@/lib/flow";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
@@ -38,7 +37,7 @@ import { SendPanel, type SendState } from "./send-panel";
 import type { Person } from "./types";
 
 type Channel = "linkedin" | "email";
-type View = "today" | "week" | "messaged" | "answer" | "positive" | "booked" | "all";
+type View = "today" | "all" | `${"week" | "total"}:${MetricKey}`;
 
 const LI_STATUS: ChipOption[] = [
   { value: "connect_sent", label: "Request sent", chip: CHIP.blue },
@@ -94,37 +93,22 @@ export function ChannelDesk({
 
   const flowOf = (p: Person) => (li ? p.liFlow : p.emailFlow === "pending" ? null : p.emailFlow) ?? null;
   const sentAt = (p: Person) => (li ? p.liConnectSentAt : p.emailSentAt);
-  const inWeek = (p: Person) => {
-    const day = isoInZone(sentAt(p), zone);
-    return !!day && day >= weekMonday(today);
-  };
-  const isBooked = (p: Person) => flowOf(p) === "booked";
-
   const progress = countByDay(people.map(sentAt), today, zone);
-  const rate = positiveRate(people, channel);
-  const dmsThisWeek = countByDay(people.map((p) => p.liInterviewAskedAt), today, zone).weekCount;
-  const tiles: { id: View; label: string; value: string | number; of?: string; color: string }[] = [
-    { id: "week", label: "Sent this week", value: progress.weekCount, of: `/ ${goal * 5}`, color: "bg-[#eff1e0]" },
-    ...(li ? [{ id: "messaged" as const, label: "Direct messages this week", value: dmsThisWeek, color: "bg-white" }] : []),
-    ...(li ? [] : [{ id: "answer" as const, label: "Replies to answer", value: people.filter((p) => p.emailFlow === "replied").length, color: "bg-white" }]),
-    { id: "positive", label: "Positive reply rate", value: `${rate.percent}%`, of: `${rate.positive} of ${rate.of}`, color: "bg-[#ebe9fc]" },
-    { id: "booked", label: "Calls booked", value: people.filter(isBooked).length, color: "bg-[#fbeae6]" },
-  ];
+  const metrics = METRICS[channel];
+  const value = (key: MetricKey, scope: "week" | "total") => people.filter((p) => inMetric(p, channel, key, scope, today, zone)).length;
+  const columns = li ? "sm:grid-cols-4" : "sm:grid-cols-3";
+  const colors: Record<MetricKey, string> = { sent: "bg-[#eff1e0]", messaged: "bg-white", positive: "bg-[#ebe9fc]", booked: "bg-[#fbeae6]" };
 
   const rows = useMemo(() => {
     const found = (p: Person) => matchesQuery(p, query);
     if (view === "today") return todayBatch(people, channel, today, zone).filter(found);
     const keep = (p: Person) => {
       if (view === "all") return true;
-      if (view === "booked") return (li ? p.liFlow : p.emailFlow) === "booked";
-      if (view === "messaged") return wasMessaged(p);
-      if (view === "answer") return p.emailFlow === "replied";
-      if (view === "positive") return isPositive(p, channel);
-      const day = isoInZone(li ? p.liConnectSentAt : p.emailSentAt, zone);
-      return !!day && day >= weekMonday(today);
+      const [scope, key] = view.split(":") as ["week" | "total", MetricKey];
+      return inMetric(p, channel, key, scope, today, zone);
     };
     return people.filter((p) => keep(p) && found(p)).sort((a, b) => compareOutreachRows(a, b, channel));
-  }, [people, view, query, channel, li, today, zone]);
+  }, [people, view, query, channel, today, zone]);
 
   function show(next: View) {
     setView(next);
@@ -143,12 +127,15 @@ export function ChannelDesk({
       const action = (value === "connect_sent" ? "connect_plain" : value) as LiAction;
       const stamp: Partial<Person> = { liFlow: value as Person["liFlow"] };
       if (value === "connect_sent") stamp.liConnectSentAt = person.liConnectSentAt ?? now;
+      if (value === "replied") stamp.liRepliedAt = person.liRepliedAt ?? now;
       if (value === "interview_asked") stamp.liInterviewAskedAt = person.liInterviewAskedAt ?? now;
       if (value === "booked") stamp.liBookedAt = person.liBookedAt ?? now;
       patch(person.id, stamp);
       start(() => setLinkedinFlow(person.id, action));
     } else {
-      patch(person.id, { emailFlow: value as Person["emailFlow"], ...(value === "sent" ? { emailSentAt: person.emailSentAt ?? now } : {}) });
+      patch(person.id, { emailFlow: value as Person["emailFlow"], ...(value === "sent" ? { emailSentAt: person.emailSentAt ?? now } : {}),
+        ...(value === "replied" ? { emailRepliedAt: person.emailRepliedAt ?? now } : {}),
+        ...(value === "booked" ? { emailBookedAt: person.emailBookedAt ?? now } : {}) });
       start(() => setEmailFlow(person.id, value as EmailAction));
     }
   }
@@ -216,21 +203,31 @@ export function ChannelDesk({
         </div>
       </div>
 
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3.5">
-        {tiles.map((tile) => (
-          <button
-            key={tile.id}
-            type="button"
-            aria-pressed={view === tile.id}
-            onClick={() => show(view === tile.id ? "today" : tile.id)}
-            className={cn("flex cursor-pointer flex-col justify-between gap-3 rounded-[22px] p-4 text-left tracking-tight transition hover:brightness-95 aria-pressed:!bg-ink aria-pressed:text-white sm:gap-6 sm:rounded-[25px] sm:p-6", tile.color)}
-          >
-            <span className="text-sm font-medium sm:text-base">{tile.label}</span>
-            <span className="text-[36px] leading-none font-[450] tracking-[-0.065em] sm:text-[54px]">
-              {tile.value}
-              {tile.of ? <span className="text-xl tracking-tight opacity-45 sm:text-2xl"> {tile.of}</span> : null}
-            </span>
-          </button>
+      <div className={cn("mb-3 grid grid-cols-2 gap-2 sm:gap-3.5", columns)}>
+        {metrics.map(({ key, label }) => (
+          <div key={key} className="grid gap-2">
+            <button
+              type="button"
+              aria-pressed={view === `week:${key}`}
+              onClick={() => show(view === `week:${key}` ? "today" : `week:${key}`)}
+              className={cn("flex cursor-pointer flex-col justify-between gap-3 rounded-[22px] p-4 text-left tracking-tight transition hover:brightness-95 aria-pressed:!bg-ink aria-pressed:text-white sm:gap-6 sm:rounded-[25px] sm:p-6", colors[key])}
+            >
+              <span className="text-sm font-medium sm:text-base">{label} this week</span>
+              <span className="text-[36px] leading-none font-[450] tracking-[-0.065em] sm:text-[54px]">
+                {value(key, "week")}
+                {key === "sent" ? <span className="text-xl tracking-tight opacity-45 sm:text-2xl"> / {goal * 5}</span> : null}
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === `total:${key}`}
+              onClick={() => show(view === `total:${key}` ? "today" : `total:${key}`)}
+              className="flex cursor-pointer items-baseline justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-left transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
+            >
+              <span className="text-sm opacity-60">Total</span>
+              <span className="text-xl font-semibold tabular-nums">{value(key, "total")}</span>
+            </button>
+          </div>
         ))}
       </div>
 

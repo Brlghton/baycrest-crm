@@ -364,26 +364,57 @@ export function todayBatch<T extends BatchPerson>(people: T[], channel: "linkedi
 
 type MetricPerson = {
   liFlow: string | null;
+  liConnectSentAt: Date | string | null;
   liInterviewAskedAt: Date | string | null;
   liRepliedAt: Date | string | null;
+  liBookedAt: Date | string | null;
   emailFlow: string | null;
   emailSentAt: Date | string | null;
+  emailRepliedAt: Date | string | null;
+  emailBookedAt: Date | string | null;
 };
 
-/** A direct message went out: marked Asked, or they later answered it. */
-export function wasMessaged(p: MetricPerson) {
-  return Boolean(p.liInterviewAskedAt || p.liRepliedAt) || ["interview_asked", "replied", "booked"].includes(p.liFlow ?? "");
+export type MetricKey = "sent" | "messaged" | "positive" | "booked";
+
+export const METRICS = {
+  linkedin: [
+    { key: "sent", label: "Invites sent" },
+    { key: "messaged", label: "Messages sent" },
+    { key: "positive", label: "Positive replies" },
+    { key: "booked", label: "Calls booked" },
+  ],
+  email: [
+    { key: "sent", label: "Sent" },
+    { key: "positive", label: "Positive replies" },
+    { key: "booked", label: "Calls booked" },
+  ],
+} as const satisfies Record<"linkedin" | "email", readonly { key: MetricKey; label: string }[]>;
+
+/**
+ * Whether a person counts toward a metric, and when it happened. Positive means replied or
+ * booked, so changing a reply to Not interested takes it out.
+ */
+export function metricEvent(p: MetricPerson, channel: "linkedin" | "email", key: MetricKey) {
+  const li = channel === "linkedin";
+  const flow = li ? p.liFlow : p.emailFlow;
+  const repliedAt = li ? p.liRepliedAt : p.emailRepliedAt;
+  const bookedAt = li ? p.liBookedAt : p.emailBookedAt;
+  if (key === "sent") {
+    const at = li ? p.liConnectSentAt : p.emailSentAt;
+    return { counts: Boolean(at), at };
+  }
+  if (key === "messaged") {
+    const counts = Boolean(p.liInterviewAskedAt || p.liRepliedAt) || ["interview_asked", "replied", "booked"].includes(p.liFlow ?? "");
+    return { counts, at: p.liInterviewAskedAt ?? p.liRepliedAt ?? p.liBookedAt };
+  }
+  if (key === "positive") return { counts: flow === "replied" || flow === "booked", at: repliedAt ?? bookedAt };
+  return { counts: flow === "booked", at: bookedAt };
 }
 
-/** Replied or booked. Changing a reply to Not interested takes it out. */
-export function isPositive(p: MetricPerson, channel: "linkedin" | "email") {
-  const flow = channel === "linkedin" ? p.liFlow : p.emailFlow;
-  return flow === "replied" || flow === "booked";
-}
-
-/** Positive replies as a share of everyone who was actually messaged on that channel. */
-export function positiveRate(people: MetricPerson[], channel: "linkedin" | "email") {
-  const asked = people.filter((p) => (channel === "linkedin" ? wasMessaged(p) : Boolean(p.emailSentAt)));
-  const positive = asked.filter((p) => isPositive(p, channel)).length;
-  return { positive, of: asked.length, percent: asked.length ? Math.round((positive / asked.length) * 100) : 0 };
+export function inMetric(p: MetricPerson, channel: "linkedin" | "email", key: MetricKey, scope: "week" | "total", today: string, zone: string) {
+  const { counts, at } = metricEvent(p, channel, key);
+  if (!counts || scope === "total") return counts;
+  const day = isoInZone(at, zone);
+  const monday = weekMonday(today);
+  return !!day && day >= monday && day <= addDays(monday, 6);
 }
