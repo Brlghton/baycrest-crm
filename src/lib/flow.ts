@@ -19,7 +19,7 @@ export const LI_WEEK_GOAL = LI_DAILY_GOAL * 5;
 export const EMAIL_DAILY_GOAL = 20;
 export const NOTE_LIMIT = 200;
 export const GMAIL_FROM = "brighton@baycrestgrowth.com";
-export const FLOW_TEMPLATE_KEY = "flow_templates_v3";
+export const FLOW_TEMPLATE_KEY = "flow_templates_v4";
 
 export const LI_FLOWS = ["connect_sent", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
 export type LiFlow = (typeof LI_FLOWS)[number];
@@ -53,6 +53,13 @@ export const DEFAULT_FLOW_TEMPLATES: FlowTemplates = {
   emailBody: FLOW_EMAIL_BODY,
 };
 
+/** Earlier default wording. A saved copy of one of these (an old open tab can save it back) shows the current default. */
+const RETIRED_TEMPLATES = new Set<string>([
+  "Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.\n\nIt is a 15 minute call, and I will send you a short summary of what other owners told me. Would you be open to it?",
+  "15 minutes on how {firm} gets cases",
+  "Hi {firstName},\n\nI run Baycrest Systems. I am interviewing personal injury firm owners about how they get cases, how they handle intake and follow up, and where AI is useful or not.\n\nIt is a 15 minute call about how {firm} does it. In return I will send you a short summary of what other owners told me. If you are happy to be featured, I can post a short clip with your name and firm on LinkedIn, Instagram and Facebook. You approve it first, and keeping it private is completely fine too.\n\nWould you be open to it? Just reply with a time that works.\n\nBrighton\nBaycrest Systems",
+]);
+
 const TEMPLATE_LIMIT: Record<keyof FlowTemplates, number> = {
   liNote: NOTE_LIMIT,
   liDm: 1000,
@@ -75,7 +82,7 @@ export function sanitizeTemplates(value: unknown): FlowTemplates {
     const item = raw[key];
     if (typeof item !== "string") continue;
     const trimmed = item.trim();
-    if (!trimmed) continue;
+    if (!trimmed || RETIRED_TEMPLATES.has(trimmed.replace(/\r\n/g, "\n"))) continue;
     next[key] = trimmed.slice(0, TEMPLATE_LIMIT[key]);
   }
   return next;

@@ -154,3 +154,8 @@ test("today's batch is 20 untouched people plus anyone sent today, and nobody ge
   assert.ok(linkedin.some((p) => p.name === "Sent"));
   assert.ok(!todayBatch([invited], "email", thursday, "America/Toronto").length);
 });
+
+test("saved copies of retired wording show the current default", () => {
+  const saved = sanitizeTemplates({ emailSubject: "15 minutes on how {firm} gets cases" });
+  assert.equal(saved.emailSubject, DEFAULT_FLOW_TEMPLATES.emailSubject);
+});
