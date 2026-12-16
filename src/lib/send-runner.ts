@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, prospects } from "@/db/schema";
 import { accessToken, sendMessage } from "@/lib/gmail";
-import { nextDue, readQueueValue, SEND_QUEUE_KEY, type SendItem, type SendQueue } from "@/lib/send-queue";
+import { dueItem, readQueueValue, SEND_QUEUE_KEY, type SendItem, type SendMessageBody, type SendQueue } from "@/lib/send-queue";
 
 export async function readSendQueue() {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, SEND_QUEUE_KEY)).limit(1);
@@ -30,11 +30,12 @@ function mark(id: string, patch: Partial<SendItem>) {
 }
 
 /**
- * Sends at most one due email. The item is claimed before Gmail is called, so a crash or an
- * overlapping tick leaves it as "sending" for Brighton to check. It is never sent twice.
+ * Sends the one email a queue message points at. The item is claimed before Gmail is called, so a
+ * crash or a repeat delivery leaves it as "sending" for Brighton to check. It is never sent twice.
+ * Throws only before the claim, so the queue retries what was certainly not sent.
  */
-export async function sendNextDue(now = new Date()) {
-  if (!nextDue(await readSendQueue(), now)) return { sent: 0 };
+export async function sendQueued(message: SendMessageBody, now = new Date()) {
+  if (!dueItem(await readSendQueue(), message, now)) return { sent: 0 };
 
   let token: string;
   try {
@@ -42,11 +43,11 @@ export async function sendNextDue(now = new Date()) {
   } catch (error) {
     const note = error instanceof Error ? error.message : "Gmail is not connected.";
     await changeSendQueue((queue) => ({ queue: { ...queue, note }, result: null }));
-    return { sent: 0 };
+    throw error;
   }
 
   const item = await changeSendQueue((queue) => {
-    const due = nextDue(queue, now);
+    const due = dueItem(queue, message, now);
     if (!due) return { queue, result: null };
     const items = queue.items.map((i) => (i === due ? { ...i, status: "sending" as const } : i));
     return { queue: { ...queue, note: "", items }, result: due };

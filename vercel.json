@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/queues/email-send/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "email-send" }]
+    }
+  },
   "schedules": {
     "intake-sms": {
       "schedule": "*/15 * * * *",
@@ -9,11 +14,6 @@
     "contract-status": {
       "schedule": "0 15,19,23,3 * * *",
       "path": "/api/contracts/cron",
-      "requestMethod": "GET"
-    },
-    "email-send": {
-      "schedule": "* 12-23 * * 1-5",
-      "path": "/api/outreach/send/cron",
       "requestMethod": "GET"
     },
     "reply-check": {

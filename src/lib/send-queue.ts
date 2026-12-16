@@ -1,5 +1,7 @@
 /** "Send today's emails": the queue's rules. No database or Gmail here, so they can be tested. */
 export const SEND_QUEUE_KEY = "email_send_queue";
+/** Vercel Queues topic. One delayed message per email. */
+export const SEND_TOPIC = "email-send";
 export const MIN_GAP_MS = 2 * 60_000;
 export const MAX_GAP_MS = 5 * 60_000;
 /** A queue older than this is never sent: the list and wording are stale. */
@@ -44,10 +46,17 @@ export function isExpired(queue: SendQueue, now: Date) {
   return now.getTime() - new Date(queue.createdAt).getTime() > EXPIRY_MS;
 }
 
-/** The one email to send on this tick, if any is due. */
-export function nextDue(queue: SendQueue, now: Date) {
-  if (isExpired(queue, now)) return null;
-  return queue.items.find((item) => item.status === "waiting" && new Date(item.sendAt).getTime() <= now.getTime()) ?? null;
+export type SendMessageBody = { batch: string; id: string };
+
+/** The email a queue message points at, if it should still go out. */
+export function dueItem(queue: SendQueue, { batch, id }: SendMessageBody, now: Date) {
+  if (queue.createdAt !== batch || isExpired(queue, now)) return null;
+  return queue.items.find((item) => item.id === id && item.status === "waiting") ?? null;
+}
+
+/** Seconds the queue should hold a message before handing it over. */
+export function delaySeconds(item: SendItem, now: Date) {
+  return Math.max(0, Math.round((new Date(item.sendAt).getTime() - now.getTime()) / 1000));
 }
 
 export function summarize(queue: SendQueue, now: Date) {

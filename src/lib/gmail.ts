@@ -152,7 +152,7 @@ export async function createDraft(message: DraftMessage & { threadId?: string },
   return { draftId: json.id ?? "", messageId: json.message?.id ?? "", threadId: json.message?.threadId ?? "" };
 }
 
-/** Sends from the connected account. Only the send queue calls this. */
+/** Sends from the connected account. Only the queued send calls this. */
 export async function sendMessage(message: DraftMessage, token: string) {
   const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",

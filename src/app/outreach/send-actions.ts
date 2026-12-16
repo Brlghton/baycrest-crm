@@ -1,5 +1,6 @@
 "use server";
 
+import { send } from "@vercel/queue";
 import { revalidatePath } from "next/cache";
 import { loadFlowTemplates, loadOutreach } from "@/db/queries";
 import { requireSession } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { appTimeZone, todayISO } from "@/lib/dates";
 import { mergeTemplate, todayBatch } from "@/lib/flow";
 import { gmailStatus } from "@/lib/gmail";
 import { mailtoHref } from "@/lib/links";
-import { canStartSending, planTimes, summarize, type SendItem } from "@/lib/send-queue";
+import { canStartSending, delaySeconds, planTimes, SEND_TOPIC, summarize, type SendItem } from "@/lib/send-queue";
 import { changeSendQueue } from "@/lib/send-runner";
 
 /** Today's unsent people with a usable email, with the exact wording each would get. */
@@ -28,7 +29,7 @@ export async function previewSend() {
   return todaysEmails();
 }
 
-/** Queues only the people shown on the confirm screen. The cron sends them. */
+/** Queues only the people ticked on the confirm screen. Vercel Queues delivers each at its time. */
 export async function startSend(ids: string[]) {
   await requireSession();
   const now = new Date();
@@ -42,8 +43,18 @@ export async function startSend(ids: string[]) {
   const started = await changeSendQueue((queue) =>
     summarize(queue, now).running ? { queue, result: false } : { queue: { createdAt: now.toISOString(), items }, result: true },
   );
+  if (!started) return { ok: false as const, error: "A send is already running." };
+  const batch = now.toISOString();
+  try {
+    for (const item of items) await send(SEND_TOPIC, { batch, id: item.id }, { delaySeconds: delaySeconds(item, new Date()) });
+  } catch (error) {
+    console.error("queueing failed", error instanceof Error ? error.message : "unknown");
+    // Stop the whole batch, so a half queued list never looks like it is still running.
+    await stopSend();
+    return { ok: false as const, error: "Vercel could not schedule the emails, so the rest were stopped." };
+  }
   revalidatePath("/outreach/email");
-  return started ? { ok: true as const } : { ok: false as const, error: "A send is already running." };
+  return { ok: true as const };
 }
 
 export async function stopSend() {

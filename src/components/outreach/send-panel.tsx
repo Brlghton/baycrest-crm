@@ -14,6 +14,7 @@ export function SendPanel({ state }: { state: SendState }) {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
+  const [left, setLeft] = useState<Set<string>>(new Set());
   const [busy, start] = useTransition();
 
   useEffect(() => {
@@ -24,6 +25,15 @@ export function SendPanel({ state }: { state: SendState }) {
 
   const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const first = preview?.[0];
+  const picked = preview?.filter((email) => !left.has(email.id)) ?? [];
+
+  function toggle(id: string) {
+    setLeft((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
 
   return (
     <section className="mb-6 rounded-[25px] bg-white p-4 sm:p-6">
@@ -40,7 +50,7 @@ export function SendPanel({ state }: { state: SendState }) {
         ) : state.running ? (
           <Button type="button" variant="outline" disabled={busy} onClick={() => start(async () => { await stopSend(); router.refresh(); })}>Stop sending</Button>
         ) : (
-          <Button type="button" disabled={busy} onClick={() => { setError(""); start(async () => setPreview(await previewSend())); }}>
+          <Button type="button" disabled={busy} onClick={() => { setError(""); setLeft(new Set()); start(async () => setPreview(await previewSend())); }}>
             {busy ? "Loading" : "Send today's emails"}
           </Button>
         )}
@@ -52,16 +62,21 @@ export function SendPanel({ state }: { state: SendState }) {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">
-              {preview?.length ? `Send ${preview.length} ${preview.length === 1 ? "email" : "emails"}?` : "Nobody left to send to today"}
+              {preview?.length ? `Send ${picked.length} ${picked.length === 1 ? "email" : "emails"}?` : "Nobody left to send to today"}
             </DialogTitle>
           </DialogHeader>
           {first ? (
             <>
               <ul className="divide-y divide-ink/10 text-sm">
                 {preview.map((email) => (
-                  <li key={email.id} className="py-2">
-                    <span className="font-semibold">{email.name || "No name"}</span> <span className="text-ink/55">{email.firm}</span>
-                    <span className="block break-all text-ink/55">{email.to}</span>
+                  <li key={email.id}>
+                    <label className="flex cursor-pointer items-start gap-3 py-2">
+                      <input type="checkbox" className="mt-1 size-4 accent-ink" checked={!left.has(email.id)} onChange={() => toggle(email.id)} />
+                      <span className="min-w-0">
+                        <span className="font-semibold">{email.name || "No name"}</span> <span className="text-ink/55">{email.firm}</span>
+                        <span className="block break-all text-ink/55">{email.to}</span>
+                      </span>
+                    </label>
                   </li>
                 ))}
               </ul>
@@ -73,10 +88,10 @@ export function SendPanel({ state }: { state: SendState }) {
               {error ? <p className="text-sm text-amber-700">{error}</p> : null}
               <Button
                 type="button"
-                disabled={busy}
+                disabled={busy || picked.length === 0}
                 onClick={() =>
                   start(async () => {
-                    const result = await startSend(preview.map((email) => email.id));
+                    const result = await startSend(picked.map((email) => email.id));
                     if (!result.ok) return setError(result.error);
                     setPreview(null);
                     router.refresh();

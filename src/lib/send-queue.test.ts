@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canStartSending, nextDue, planTimes, summarize, type SendQueue } from "./send-queue";
+import { canStartSending, delaySeconds, dueItem, planTimes, summarize, type SendQueue } from "./send-queue";
 
 const now = new Date("2026-12-16T15:00:00Z"); // Wednesday 10 AM Eastern
 
@@ -19,14 +19,15 @@ test("sending only starts on weekdays during business hours", () => {
   assert.equal(canStartSending(new Date("2026-12-19T15:00:00Z"), "America/Toronto"), false);
 });
 
-test("one due email at a time, never one already claimed, never a stale queue", () => {
+test("a message only sends its own waiting email from the current batch", () => {
   const item = (id: string, status: "waiting" | "sending", sendAt: string) => ({ id, name: id, to: `${id}@x.co`, subject: "s", body: "b", status, sendAt });
-  const queue: SendQueue = {
-    createdAt: now.toISOString(),
-    items: [item("a", "sending", now.toISOString()), item("b", "waiting", now.toISOString()), item("c", "waiting", "2026-12-16T16:00:00Z")],
-  };
-  assert.equal(nextDue(queue, now)?.id, "b");
-  assert.equal(nextDue(queue, new Date("2026-12-17T15:00:00Z")), null);
-  assert.equal(summarize(queue, now).waiting, 2);
+  const batch = now.toISOString();
+  const queue: SendQueue = { createdAt: batch, items: [item("a", "sending", batch), item("b", "waiting", "2026-12-16T15:03:00Z")] };
+  assert.equal(dueItem(queue, { batch, id: "b" }, now)?.id, "b");
+  assert.equal(dueItem(queue, { batch, id: "a" }, now), null);
+  assert.equal(dueItem(queue, { batch: "older", id: "b" }, now), null);
+  assert.equal(dueItem(queue, { batch, id: "b" }, new Date("2026-12-17T15:00:00Z")), null);
+  assert.equal(delaySeconds(queue.items[1], now), 180);
+  assert.equal(summarize(queue, now).waiting, 1);
   assert.equal(summarize(queue, new Date("2026-12-17T15:00:00Z")).running, false);
 });
