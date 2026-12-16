@@ -114,7 +114,7 @@ export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I am interview
 
 Open to a 15 minute call? I will also send you a few simple ways to use AI at your firm.`;
 
-export const FLOW_EMAIL_SUBJECT = "how {firm} handles intake";
+export const FLOW_EMAIL_SUBJECT = "Something for {firm}";
 
 export const FLOW_EMAIL_BODY = `Hi {firstName},
 

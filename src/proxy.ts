@@ -13,6 +13,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/contracts/cron" ||
     pathname === "/api/intake/cron" ||
     pathname === "/api/outreach/replies/cron" ||
+    pathname === "/api/outreach/send/cron" ||
     pathname === "/api/intake/twilio" ||
     pathname === "/api/outreach/loom-stats"
   ) {

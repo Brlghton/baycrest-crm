@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { appSecrets } from "@/db/schema";
 
 /**
- * gmail.compose creates drafts (the CRM never calls a send endpoint). gmail.readonly lets the
+ * gmail.compose creates drafts and sends the queued first emails ("Send today's emails"). gmail.readonly lets the
  * reply check read tracked threads and search by sender; gmail.metadata cannot search.
  */
 export const GMAIL_COMPOSE_SCOPE = "https://www.googleapis.com/auth/gmail.compose";
@@ -150,6 +150,18 @@ export async function createDraft(message: DraftMessage & { threadId?: string },
   if (!response.ok) throw new Error(`Gmail would not save the draft (status ${response.status}).`);
   const json = (await response.json()) as { id?: string; message?: { id?: string; threadId?: string } };
   return { draftId: json.id ?? "", messageId: json.message?.id ?? "", threadId: json.message?.threadId ?? "" };
+}
+
+/** Sends from the connected account. Only the send queue calls this. */
+export async function sendMessage(message: DraftMessage, token: string) {
+  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw: buildRawMessage(message) }),
+  });
+  if (!response.ok) throw new Error(`Gmail did not send it (status ${response.status}).`);
+  const json = (await response.json()) as { id?: string; threadId?: string };
+  return { messageId: json.id ?? "", threadId: json.threadId ?? "" };
 }
 
 export type GmailMessageMeta = {

@@ -55,6 +55,7 @@ export const DEFAULT_FLOW_TEMPLATES: FlowTemplates = {
 
 /** Earlier default wording. A saved copy of one of these (an old open tab can save it back) shows the current default. */
 const RETIRED_TEMPLATES = new Set<string>([
+  "how {firm} handles intake",
   "Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.\n\nIt is a 15 minute call, and I will send you a short summary of what other owners told me. Would you be open to it?",
   "15 minutes on how {firm} gets cases",
   "Hi {firstName},\n\nI run Baycrest Systems. I am interviewing personal injury firm owners about how they get cases, how they handle intake and follow up, and where AI is useful or not.\n\nIt is a 15 minute call about how {firm} does it. In return I will send you a short summary of what other owners told me. If you are happy to be featured, I can post a short clip with your name and firm on LinkedIn, Instagram and Facebook. You approve it first, and keeping it private is completely fine too.\n\nWould you be open to it? Just reply with a time that works.\n\nBrighton\nBaycrest Systems",

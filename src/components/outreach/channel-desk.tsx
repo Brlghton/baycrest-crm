@@ -30,6 +30,7 @@ import {
 import { mailtoHref, safeWebUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { useCopy, usePatchedPeople, useTemplates } from "./flow-bits";
+import { SendPanel, type SendState } from "./send-panel";
 import type { Person } from "./types";
 
 type Channel = "linkedin" | "email";
@@ -64,12 +65,14 @@ export function ChannelDesk({
   templates: initialTemplates,
   today,
   zone,
+  send,
 }: {
   channel: Channel;
   people: Person[];
   templates: FlowTemplates;
   today: string;
   zone: string;
+  send?: SendState;
 }) {
   const li = channel === "linkedin";
   const goal = li ? LI_DAILY_GOAL : EMAIL_DAILY_GOAL;
@@ -253,6 +256,8 @@ export function ChannelDesk({
           </div>
         )}
       </section>
+
+      {send ? <SendPanel state={send} /> : null}
 
       <div className="mb-4 flex items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-ink/10 bg-white px-4 focus-within:border-ink/50">

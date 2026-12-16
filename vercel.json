@@ -11,6 +11,11 @@
       "path": "/api/contracts/cron",
       "requestMethod": "GET"
     },
+    "email-send": {
+      "schedule": "* 12-23 * * 1-5",
+      "path": "/api/outreach/send/cron",
+      "requestMethod": "GET"
+    },
     "reply-check": {
       "schedule": "0 0-4,15-23 * * *",
       "path": "/api/outreach/replies/cron",
