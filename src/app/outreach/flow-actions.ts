@@ -88,6 +88,9 @@ export async function setLinkedinFlow(id: string, action: LiAction) {
   } else if (action === "booked") {
     patch.liFlow = "booked";
     if (!row.liBookedAt) patch.liBookedAt = now;
+  } else if (action === "not_interested") {
+    patch.liFlow = "not_interested";
+    if (!row.liRepliedAt) patch.liRepliedAt = now;
   } else if (action === "skipped") {
     patch.liFlow = "skipped";
     if (!row.liSkippedAt) patch.liSkippedAt = now;

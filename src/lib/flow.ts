@@ -21,13 +21,13 @@ export const NOTE_LIMIT = 200;
 export const GMAIL_FROM = "brighton@baycrestgrowth.com";
 export const FLOW_TEMPLATE_KEY = "flow_templates_v4";
 
-export const LI_FLOWS = ["connect_sent", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
+export const LI_FLOWS = ["connect_sent", "accepted", "interview_asked", "replied", "booked", "not_interested", "skipped"] as const;
 export type LiFlow = (typeof LI_FLOWS)[number];
 
 export const EMAIL_FLOWS = ["pending", "sent", "replied", "booked", "not_interested", "skipped"] as const;
 export type EmailFlow = (typeof EMAIL_FLOWS)[number];
 
-export const LI_ACTIONS = ["connect_note", "connect_plain", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
+export const LI_ACTIONS = ["connect_note", "connect_plain", "accepted", "interview_asked", "replied", "booked", "not_interested", "skipped"] as const;
 export type LiAction = (typeof LI_ACTIONS)[number];
 
 export const EMAIL_ACTIONS = ["sent", "replied", "booked", "not_interested", "skipped"] as const;
@@ -360,4 +360,30 @@ export function todayBatch<T extends BatchPerson>(people: T[], channel: "linkedi
         .sort((a, b) => Number(b.listTag === listName) - Number(a.listTag === listName) || compareOutreachRows(a, b, channel))
         .slice(0, Math.max(0, goal - sent.length));
   return [...waiting, ...sent];
+}
+
+type MetricPerson = {
+  liFlow: string | null;
+  liInterviewAskedAt: Date | string | null;
+  liRepliedAt: Date | string | null;
+  emailFlow: string | null;
+  emailSentAt: Date | string | null;
+};
+
+/** A direct message went out: marked Asked, or they later answered it. */
+export function wasMessaged(p: MetricPerson) {
+  return Boolean(p.liInterviewAskedAt || p.liRepliedAt) || ["interview_asked", "replied", "booked"].includes(p.liFlow ?? "");
+}
+
+/** Replied or booked. Changing a reply to Not interested takes it out. */
+export function isPositive(p: MetricPerson, channel: "linkedin" | "email") {
+  const flow = channel === "linkedin" ? p.liFlow : p.emailFlow;
+  return flow === "replied" || flow === "booked";
+}
+
+/** Positive replies as a share of everyone who was actually messaged on that channel. */
+export function positiveRate(people: MetricPerson[], channel: "linkedin" | "email") {
+  const asked = people.filter((p) => (channel === "linkedin" ? wasMessaged(p) : Boolean(p.emailSentAt)));
+  const positive = asked.filter((p) => isPositive(p, channel)).length;
+  return { positive, of: asked.length, percent: asked.length ? Math.round((positive / asked.length) * 100) : 0 };
 }

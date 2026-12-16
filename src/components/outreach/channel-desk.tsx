@@ -17,11 +17,14 @@ import {
   compareOutreachRows,
   countByDay,
   gmailComposeHref,
+  isPositive,
   isWeekend,
   isoInZone,
   matchesQuery,
   mergeTemplate,
+  positiveRate,
   todayBatch,
+  wasMessaged,
   weekMonday,
   type EmailAction,
   type FlowTemplates,
@@ -35,7 +38,7 @@ import { SendPanel, type SendState } from "./send-panel";
 import type { Person } from "./types";
 
 type Channel = "linkedin" | "email";
-type View = "today" | "week" | "waiting" | "booked" | "all";
+type View = "today" | "week" | "messaged" | "answer" | "positive" | "booked" | "all";
 
 const LI_STATUS: ChipOption[] = [
   { value: "connect_sent", label: "Request sent", chip: CHIP.blue },
@@ -43,6 +46,7 @@ const LI_STATUS: ChipOption[] = [
   { value: "interview_asked", label: "Asked", chip: CHIP.amber },
   { value: "replied", label: "Replied", chip: CHIP.teal },
   { value: "booked", label: "Booked", chip: CHIP.green },
+  { value: "not_interested", label: "Not interested", chip: CHIP.red },
   { value: "skipped", label: "Skipped", chip: CHIP.gray },
 ];
 
@@ -94,17 +98,16 @@ export function ChannelDesk({
     const day = isoInZone(sentAt(p), zone);
     return !!day && day >= weekMonday(today);
   };
-  const isWaiting = (p: Person) => ["connect_sent", "accepted", "interview_asked", "replied"].includes(p.liFlow ?? "");
-  const isReplied = (p: Person) => p.emailFlow === "replied";
   const isBooked = (p: Person) => flowOf(p) === "booked";
 
   const progress = countByDay(people.map(sentAt), today, zone);
-  const tiles: { id: View; label: string; value: number; of?: number; color: string }[] = [
-    { id: "today", label: "Sent today", value: progress.todayCount, of: goal, color: "bg-white" },
-    { id: "week", label: "Sent this week", value: progress.weekCount, of: goal * 5, color: "bg-[#eff1e0]" },
-    li
-      ? { id: "waiting", label: "In progress", value: people.filter(isWaiting).length, color: "bg-[#ebe9fc]" }
-      : { id: "waiting", label: "Replied", value: people.filter(isReplied).length, color: "bg-[#ebe9fc]" },
+  const rate = positiveRate(people, channel);
+  const dmsThisWeek = countByDay(people.map((p) => p.liInterviewAskedAt), today, zone).weekCount;
+  const tiles: { id: View; label: string; value: string | number; of?: string; color: string }[] = [
+    { id: "week", label: "Sent this week", value: progress.weekCount, of: `/ ${goal * 5}`, color: "bg-[#eff1e0]" },
+    ...(li ? [{ id: "messaged" as const, label: "Direct messages this week", value: dmsThisWeek, color: "bg-white" }] : []),
+    ...(li ? [] : [{ id: "answer" as const, label: "Replies to answer", value: people.filter((p) => p.emailFlow === "replied").length, color: "bg-white" }]),
+    { id: "positive", label: "Positive reply rate", value: `${rate.percent}%`, of: `${rate.positive} of ${rate.of}`, color: "bg-[#ebe9fc]" },
     { id: "booked", label: "Calls booked", value: people.filter(isBooked).length, color: "bg-[#fbeae6]" },
   ];
 
@@ -114,7 +117,9 @@ export function ChannelDesk({
     const keep = (p: Person) => {
       if (view === "all") return true;
       if (view === "booked") return (li ? p.liFlow : p.emailFlow) === "booked";
-      if (view === "waiting") return li ? ["connect_sent", "accepted", "interview_asked", "replied"].includes(p.liFlow ?? "") : p.emailFlow === "replied";
+      if (view === "messaged") return wasMessaged(p);
+      if (view === "answer") return p.emailFlow === "replied";
+      if (view === "positive") return isPositive(p, channel);
       const day = isoInZone(li ? p.liConnectSentAt : p.emailSentAt, zone);
       return !!day && day >= weekMonday(today);
     };
@@ -138,6 +143,7 @@ export function ChannelDesk({
       const action = (value === "connect_sent" ? "connect_plain" : value) as LiAction;
       const stamp: Partial<Person> = { liFlow: value as Person["liFlow"] };
       if (value === "connect_sent") stamp.liConnectSentAt = person.liConnectSentAt ?? now;
+      if (value === "interview_asked") stamp.liInterviewAskedAt = person.liInterviewAskedAt ?? now;
       if (value === "booked") stamp.liBookedAt = person.liBookedAt ?? now;
       patch(person.id, stamp);
       start(() => setLinkedinFlow(person.id, action));
@@ -216,13 +222,13 @@ export function ChannelDesk({
             key={tile.id}
             type="button"
             aria-pressed={view === tile.id}
-            onClick={() => show(tile.id)}
+            onClick={() => show(view === tile.id ? "today" : tile.id)}
             className={cn("flex cursor-pointer flex-col justify-between gap-3 rounded-[22px] p-4 text-left tracking-tight transition hover:brightness-95 aria-pressed:!bg-ink aria-pressed:text-white sm:gap-6 sm:rounded-[25px] sm:p-6", tile.color)}
           >
             <span className="text-sm font-medium sm:text-base">{tile.label}</span>
             <span className="text-[36px] leading-none font-[450] tracking-[-0.065em] sm:text-[54px]">
               {tile.value}
-              {tile.of ? <span className="text-xl tracking-tight opacity-45 sm:text-2xl"> / {tile.of}</span> : null}
+              {tile.of ? <span className="text-xl tracking-tight opacity-45 sm:text-2xl"> {tile.of}</span> : null}
             </span>
           </button>
         ))}
