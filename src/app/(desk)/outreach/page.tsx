@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { LinkedinDesk } from "@/components/outreach/linkedin-desk";
+import { ChannelDesk } from "@/components/outreach/channel-desk";
 import { loadFlowTemplates, loadOutreach } from "@/db/queries";
 import { appTimeZone, todayISO } from "@/lib/dates";
 import { firstParam } from "@/lib/text";
@@ -15,5 +15,5 @@ export default async function OutreachPage({
   if (tab === "metrics") redirect("/metrics");
   const [{ people }, templates] = await Promise.all([loadOutreach(), loadFlowTemplates()]);
   const zone = appTimeZone();
-  return <LinkedinDesk people={people} templates={templates} today={todayISO(new Date(), zone)} zone={zone} />;
+  return <ChannelDesk channel="linkedin" people={people} templates={templates} today={todayISO(new Date(), zone)} zone={zone} />;
 }

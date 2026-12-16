@@ -38,11 +38,19 @@ export async function saveFlowTemplates(input: FlowTemplates) {
   return value;
 }
 
-export async function addFlowPerson() {
+export async function addFlowPerson(input: Record<string, string> = {}) {
   await requireSession();
   const statusId = await legacyStatusId();
   if (!statusId) return;
-  await db.insert(prospects).values({ name: "", statusId, statusChangedAt: new Date() });
+  const clean = (value: unknown) => (typeof value === "string" ? value.trim().slice(0, 500) : "");
+  await db.insert(prospects).values({
+    name: clean(input.name),
+    firm: clean(input.firm) || null,
+    linkedinUrl: clean(input.linkedinUrl) || null,
+    email: clean(input.email) || null,
+    statusId,
+    statusChangedAt: new Date(),
+  });
   refresh();
 }
 
