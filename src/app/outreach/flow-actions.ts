@@ -80,7 +80,7 @@ export async function setLinkedinFlow(id: string, action: LiAction) {
   } else if (action === "booked") {
     patch.liFlow = "booked";
     if (!row.liBookedAt) patch.liBookedAt = now;
-  } else {
+  } else if (action === "skipped") {
     patch.liFlow = "skipped";
     if (!row.liSkippedAt) patch.liSkippedAt = now;
   }
@@ -107,7 +107,19 @@ export async function setEmailFlow(id: string, action: EmailAction) {
   if (action === "sent" && !row.emailSentAt) patch.emailSentAt = now;
   if (action === "replied" && !row.emailRepliedAt) patch.emailRepliedAt = now;
   if (action === "booked" && !row.emailBookedAt) patch.emailBookedAt = now;
-  if (action === "not_interested" && !row.emailPassedAt) patch.emailPassedAt = now;
+  if ((action === "not_interested" || action === "skipped") && !row.emailPassedAt) patch.emailPassedAt = now;
   await db.update(prospects).set(patch).where(eq(prospects.id, id));
+  refresh();
+}
+
+/** Takes back a mistaken Connect, Mark sent or Skip, so the person returns to the queue. */
+export async function undoFlow(id: string, channel: "linkedin" | "email") {
+  await requireSession();
+  if (!isUuid(id)) return;
+  const patch: Partial<typeof prospects.$inferInsert> =
+    channel === "linkedin"
+      ? { liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null }
+      : { emailFlow: null, emailSentAt: null, emailPassedAt: null };
+  await db.update(prospects).set({ ...patch, updatedAt: new Date() }).where(eq(prospects.id, id));
   refresh();
 }

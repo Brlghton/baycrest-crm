@@ -3,11 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileSignature, Inbox, LogOut } from "lucide-react";
+import { FileSignature, Inbox, LogOut, Mail, UserPlus } from "lucide-react";
 import { logout } from "@/app/login/actions";
 
 const links = [
   { href: "/inquiries", label: "Inbound", icon: Inbox },
+  { href: "/outreach", label: "LinkedIn", icon: UserPlus },
+  { href: "/outreach/email", label: "Email", icon: Mail },
   { href: "/contracts", label: "Contracts", icon: FileSignature },
 ];
 
@@ -22,9 +24,9 @@ export function DeskNav() {
         </Link>
         <nav aria-label="Desk" className="flex gap-[3px] rounded-full bg-[#191919] p-[5px] text-[13px] font-medium text-white">
           {links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}
-              className="flex h-10 items-center gap-1.5 rounded-full px-3 hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-ink sm:px-5">
-              <Icon size={16} />{label}
+            <Link key={href} href={href} aria-current={path === href || (href !== "/outreach" && path.startsWith(href + "/")) ? "page" : undefined}
+              className="flex h-10 items-center gap-1.5 rounded-full px-2.5 hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-ink sm:px-5">
+              <Icon size={16} className="hidden sm:block" />{label}
             </Link>
           ))}
         </nav>

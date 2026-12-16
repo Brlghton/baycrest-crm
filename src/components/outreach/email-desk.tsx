@@ -2,11 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { updateProspectField } from "@/app/outreach/actions";
-import { addFlowPerson, setEmailFlow } from "@/app/outreach/flow-actions";
+import { addFlowPerson, setEmailFlow, undoFlow } from "@/app/outreach/flow-actions";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import {
   EMAIL_ACTIONS,
+  EMAIL_DAILY_GOAL,
+  isWeekend,
+  todayBatch,
   compareOutreachRows,
   countByDay,
   emailPressed,
@@ -24,6 +27,7 @@ import { ActionBtn, FilterChips, InlineField, TemplateBox, useCopy, usePatchedPe
 import type { Person } from "./types";
 
 const FILTERS: { id: EmailFilter; label: string }[] = [
+  { id: "today", label: "Today" },
   { id: "queue", label: "Queue" },
   { id: "needs_email", label: "Needs email" },
   { id: "sent", label: "Sent" },
@@ -38,6 +42,7 @@ const ACTION_LABEL: Record<EmailAction, string> = {
   replied: "Replied",
   booked: "Booked",
   not_interested: "Not interested",
+  skipped: "Skip",
 };
 
 const PAGE = 40;
@@ -57,7 +62,7 @@ export function EmailDesk({
   const { templates, edit, save } = useTemplates(initialTemplates);
   const { copied, copy } = useCopy();
   const [, start] = useTransition();
-  const [filter, setFilter] = useState<EmailFilter>("queue");
+  const [filter, setFilter] = useState<EmailFilter>("today");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const filterKey = `${filter}|${query}`;
@@ -69,10 +74,11 @@ export function EmailDesk({
 
   const progress = useMemo(() => countByDay(people.map((person) => person.emailSentAt), today, zone), [people, today, zone]);
   const rows = useMemo(() => {
+    if (filter === "today") return todayBatch(people, "email", today, zone).filter((person) => matchesQuery(person, query));
     return people
       .filter((person) => matchesEmailFilter(person, filter) && matchesQuery(person, query))
       .sort((a, b) => compareOutreachRows(a, b, "email"));
-  }, [people, filter, query]);
+  }, [people, filter, query, today, zone]);
   const visible = rows.slice(0, limit);
 
   function saveField(id: string, field: "name" | "firm" | "email", value: string) {
@@ -85,8 +91,13 @@ export function EmailDesk({
     if (action === "sent") patch(person.id, { emailFlow: "sent", emailSentAt: person.emailSentAt ?? now });
     else if (action === "replied") patch(person.id, { emailFlow: "replied", emailRepliedAt: person.emailRepliedAt ?? now });
     else if (action === "booked") patch(person.id, { emailFlow: "booked", emailBookedAt: person.emailBookedAt ?? now });
-    else patch(person.id, { emailFlow: "not_interested", emailPassedAt: person.emailPassedAt ?? now });
+    else patch(person.id, { emailFlow: action, emailPassedAt: person.emailPassedAt ?? now });
     start(() => setEmailFlow(person.id, action));
+  }
+
+  function undo(person: Person) {
+    patch(person.id, { emailFlow: null, emailSentAt: null, emailPassedAt: null });
+    start(() => undoFlow(person.id, "email"));
   }
 
   return (
@@ -95,7 +106,7 @@ export function EmailDesk({
         <div className="grid gap-1">
           <h1 className="text-xl font-semibold tracking-tight">Email</h1>
           <p className="text-sm">
-            <span className="font-semibold">{progress.todayCount} sent today</span>
+            <span className="font-semibold">{progress.todayCount}/{EMAIL_DAILY_GOAL} today</span>
             <span className="text-ink/70"> · {progress.weekCount} this week</span>
           </p>
         </div>
@@ -123,7 +134,7 @@ export function EmailDesk({
         <TemplateBox
           label="Body"
           value={templates.emailBody}
-          rows={6}
+          rows={11}
           onChange={(value) => edit("emailBody", value)}
           onBlur={() => save()}
         />
@@ -141,7 +152,9 @@ export function EmailDesk({
         <span className="text-xs text-ink/50">{rows.length}</span>
       </div>
 
-      {visible.length === 0 ? <p className="text-sm text-ink/60">Nothing in this list.</p> : null}
+      {visible.length === 0 ? (
+        <p className="text-sm text-ink/60">{filter === "today" && isWeekend(today) ? "Weekend. The next 20 show up Monday." : "Nothing in this list."}</p>
+      ) : null}
       <ul className="grid gap-2">
         {visible.map((person) => {
           const subject = mergeTemplate(templates.emailSubject, person);
@@ -175,6 +188,40 @@ export function EmailDesk({
                   placeholder="Email"
                   onSave={(value) => saveField(person.id, "email", value)}
                 />
+                {filter === "today" ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {person.emailFlow && person.emailFlow !== "pending" ? (
+                      <>
+                        <span className="px-1 text-xs font-medium text-ink/70">{person.emailFlow === "sent" ? "Sent" : "Done"}</span>
+                        {person.emailFlow === "sent" ? (
+                          <ActionBtn ariaLabel={`Undo for ${person.name || "new person"}`} onClick={() => undo(person)}>
+                            Undo
+                          </ActionBtn>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        {gmail ? (
+                          <a
+                            href={gmail}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Write email to ${person.name || "new person"}`}
+                            className="inline-flex h-9 items-center rounded-lg bg-ink px-4 text-sm font-medium text-canvas"
+                          >
+                            Write email
+                          </a>
+                        ) : null}
+                        <ActionBtn ariaLabel={`Mark sent for ${person.name || "new person"}`} onClick={() => mark(person, "sent")}>
+                          Mark sent
+                        </ActionBtn>
+                        <ActionBtn ariaLabel={`Skip ${person.name || "new person"}`} onClick={() => mark(person, "skipped")}>
+                          Skip
+                        </ActionBtn>
+                      </>
+                    )}
+                  </div>
+                ) : (
                 <div className="flex flex-wrap gap-1">
                   <ActionBtn href={gmail} disabled={!gmail} ariaLabel={`Open Gmail for ${person.name || "new person"}`}>
                     Open in Gmail
@@ -200,6 +247,7 @@ export function EmailDesk({
                     </ActionBtn>
                   ))}
                 </div>
+                )}
               </div>
             </li>
           );

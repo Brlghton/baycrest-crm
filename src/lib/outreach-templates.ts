@@ -107,19 +107,25 @@ export const LINKEDIN_INTERVIEW_MESSAGE = "Thanks for connecting, {firstName}. W
 /* ---------- Current workflow: connection note, then an interview ask. No pitch. ---------- */
 
 /** Optional LinkedIn connection note. Stay under 200 characters. No pitch. */
-export const FLOW_LI_NOTE = "Hi {firstName}, I talk with PI firm owners about intake at {firm}. Open to connecting.";
+export const FLOW_LI_NOTE = "Hi {firstName}, I am interviewing PI firm owners about how they get cases and handle intake. Open to connecting?";
 
 /** LinkedIn message after they accept. Interview ask only. */
-export const FLOW_LI_DM = "Hi {firstName}, thanks for connecting. How does {firm} handle intake and leads? Do you have 15 minutes for a call?";
+export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.
 
-export const FLOW_EMAIL_SUBJECT = "Quick question for {firm}";
+It is a 15 minute call, and I will send you a short summary of what other owners told me. Would you be open to it?`;
+
+export const FLOW_EMAIL_SUBJECT = "15 minutes on how {firm} gets cases";
 
 export const FLOW_EMAIL_BODY = `Hi {firstName},
 
-I am asking personal injury firm owners how they handle intake and leads. Would you have 15 minutes to tell me how {firm} does it?
+I run Baycrest Systems. I am interviewing personal injury firm owners about how they get cases, how they handle intake and follow up, and where AI is useful or not.
+
+It is a 15 minute call about how {firm} does it. In return I will send you a short summary of what other owners told me. If you are happy to be featured, I can post a short clip with your name and firm on LinkedIn, Instagram and Facebook. You approve it first, and keeping it private is completely fine too.
+
+Would you be open to it? Just reply with a time that works.
 
 Brighton
-Baycrest Growth`;
+Baycrest Systems`;
 
 /** Every template string, for the copy rules test. */
 export const ALL_TEMPLATES: readonly string[] = [

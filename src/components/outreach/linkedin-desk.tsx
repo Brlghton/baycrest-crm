@@ -2,11 +2,13 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { updateProspectField } from "@/app/outreach/actions";
-import { addFlowPerson, setLinkedinFlow } from "@/app/outreach/flow-actions";
+import { addFlowPerson, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import {
   LI_ACTIONS,
+  isWeekend,
+  todayBatch,
   compareOutreachRows,
   countByDay,
   liPressed,
@@ -23,6 +25,7 @@ import { ActionBtn, FilterChips, GoalLine, InlineField, NOTE_LIMIT, TemplateBox,
 import type { Person } from "./types";
 
 const FILTERS: { id: LiFilter; label: string }[] = [
+  { id: "today", label: "Today" },
   { id: "queue", label: "Queue" },
   { id: "follow", label: "Waiting" },
   { id: "done", label: "Done" },
@@ -56,7 +59,7 @@ export function LinkedinDesk({
   const { templates, edit, save } = useTemplates(initialTemplates);
   const { copied, copy } = useCopy();
   const [, start] = useTransition();
-  const [filter, setFilter] = useState<LiFilter>("queue");
+  const [filter, setFilter] = useState<LiFilter>("today");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const filterKey = `${filter}|${query}`;
@@ -68,10 +71,11 @@ export function LinkedinDesk({
 
   const progress = useMemo(() => countByDay(people.map((person) => person.liConnectSentAt), today, zone), [people, today, zone]);
   const rows = useMemo(() => {
+    if (filter === "today") return todayBatch(people, "linkedin", today, zone).filter((person) => matchesQuery(person, query));
     return people
       .filter((person) => matchesLiFilter(person.liFlow, filter) && matchesQuery(person, query))
       .sort((a, b) => compareOutreachRows(a, b, "linkedin"));
-  }, [people, filter, query]);
+  }, [people, filter, query, today, zone]);
   const visible = rows.slice(0, limit);
 
   function saveField(id: string, field: "name" | "firm" | "linkedinUrl", value: string) {
@@ -101,6 +105,11 @@ export function LinkedinDesk({
     start(() => setLinkedinFlow(person.id, action));
   }
 
+  function undo(person: Person) {
+    patch(person.id, { liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null });
+    start(() => undoFlow(person.id, "linkedin"));
+  }
+
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -118,7 +127,7 @@ export function LinkedinDesk({
 
       <div className="grid gap-2 lg:grid-cols-2">
         <TemplateBox
-          label="Connection note"
+          label="Connection note (optional)"
           value={templates.liNote}
           rows={2}
           count={{ current: templates.liNote.length, max: NOTE_LIMIT }}
@@ -126,9 +135,9 @@ export function LinkedinDesk({
           onBlur={() => save()}
         />
         <TemplateBox
-          label="Interview ask"
+          label="Interview ask (after they accept)"
           value={templates.liDm}
-          rows={2}
+          rows={5}
           onChange={(value) => edit("liDm", value)}
           onBlur={() => save()}
         />
@@ -146,7 +155,9 @@ export function LinkedinDesk({
         <span className="text-xs text-ink/50">{rows.length}</span>
       </div>
 
-      {visible.length === 0 ? <p className="text-sm text-ink/60">Nothing in this list.</p> : null}
+      {visible.length === 0 ? (
+        <p className="text-sm text-ink/60">{filter === "today" && isWeekend(today) ? "Weekend. The next 20 show up Monday." : "Nothing in this list."}</p>
+      ) : null}
       <ul className="grid gap-2">
         {visible.map((person) => {
           const note = mergeTemplate(templates.liNote, person);
@@ -185,6 +196,38 @@ export function LinkedinDesk({
                     </a>
                   ) : null}
                 </div>
+                {filter === "today" ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {person.liFlow ? (
+                      <>
+                        <span className="px-1 text-xs font-medium text-ink/70">{person.liFlow === "connect_sent" ? "Sent" : "Done"}</span>
+                        {person.liFlow === "connect_sent" ? (
+                          <ActionBtn ariaLabel={`Undo for ${person.name || "new person"}`} onClick={() => undo(person)}>
+                            Undo
+                          </ActionBtn>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        {href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => mark(person, "connect_plain")}
+                            aria-label={`Connect with ${person.name || "new person"}`}
+                            className="inline-flex h-9 items-center rounded-lg bg-ink px-4 text-sm font-medium text-canvas"
+                          >
+                            Connect
+                          </a>
+                        ) : null}
+                        <ActionBtn ariaLabel={`Skip ${person.name || "new person"}`} onClick={() => mark(person, "skipped")}>
+                          Skip
+                        </ActionBtn>
+                      </>
+                    )}
+                  </div>
+                ) : (
                 <div className="flex flex-wrap gap-1">
                   <ActionBtn
                     ariaLabel={`Copy connection note for ${person.name || "new person"}`}
@@ -210,6 +253,7 @@ export function LinkedinDesk({
                     </ActionBtn>
                   ))}
                 </div>
+                )}
               </div>
             </li>
           );

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_FLOW_TEMPLATES,
+  todayBatch,
   NOTE_LIMIT,
   compareOutreachRows,
   countByDay,
@@ -135,4 +136,21 @@ test("queue puts blank names first, then people who can be contacted, then owner
   assert.deepEqual(linkedin, ["", "Ada", "Bea", "Cara"]);
   const email = [...rows].sort((a, b) => compareOutreachRows(a, b, "email")).map((row) => row.name);
   assert.deepEqual(email, ["", "Ada", "Bea", "Cara"]);
+});
+
+test("today's batch is 20 untouched people plus anyone sent today, and nobody gets both channels", () => {
+  const base = {
+    role: null, email: "a@firm.example", linkedinUrl: "https://www.linkedin.com/in/a", listTag: null, notes: "", linkedinStatus: "not_connected",
+    step: null, outcome: null, loomSentAt: null, loomDraftAt: null, liFlow: null, liConnectSentAt: null, emailFlow: null, emailSentAt: null,
+  };
+  const people = Array.from({ length: 30 }, (_, i) => ({ ...base, name: `P${String(i).padStart(2, "0")}` }));
+  const thursday = "2026-12-17";
+  assert.equal(todayBatch(people, "linkedin", thursday, "America/Toronto").length, 20);
+  assert.equal(todayBatch(people, "email", thursday, "America/Toronto").length, 20);
+  assert.equal(todayBatch(people, "linkedin", "2026-12-19", "America/Toronto").length, 0);
+  const invited = { ...base, name: "Sent", liFlow: "connect_sent", liConnectSentAt: "2026-12-17T15:00:00Z" };
+  const linkedin = todayBatch([...people, invited], "linkedin", thursday, "America/Toronto");
+  assert.equal(linkedin.length, 20);
+  assert.ok(linkedin.some((p) => p.name === "Sent"));
+  assert.ok(!todayBatch([invited], "email", thursday, "America/Toronto").length);
 });

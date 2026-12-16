@@ -1,4 +1,8 @@
 import { addDays, formatWhen, todayISO } from "./dates";
+import { safeWebUrl } from "./links";
+import { hasReplied } from "./outcomes";
+import { isEmailQueue } from "./queues";
+import { isRejected } from "./verify-flags";
 import {
   FLOW_EMAIL_BODY,
   FLOW_EMAIL_SUBJECT,
@@ -12,26 +16,27 @@ import {
 export const LI_DAILY_GOAL = 20;
 /** Five weekdays at the daily goal. */
 export const LI_WEEK_GOAL = LI_DAILY_GOAL * 5;
+export const EMAIL_DAILY_GOAL = 20;
 export const NOTE_LIMIT = 200;
 export const GMAIL_FROM = "brighton@baycrestgrowth.com";
-export const FLOW_TEMPLATE_KEY = "flow_templates";
+export const FLOW_TEMPLATE_KEY = "flow_templates_v2";
 
 export const LI_FLOWS = ["connect_sent", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
 export type LiFlow = (typeof LI_FLOWS)[number];
 
-export const EMAIL_FLOWS = ["pending", "sent", "replied", "booked", "not_interested"] as const;
+export const EMAIL_FLOWS = ["pending", "sent", "replied", "booked", "not_interested", "skipped"] as const;
 export type EmailFlow = (typeof EMAIL_FLOWS)[number];
 
 export const LI_ACTIONS = ["connect_note", "connect_plain", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
 export type LiAction = (typeof LI_ACTIONS)[number];
 
-export const EMAIL_ACTIONS = ["sent", "replied", "booked", "not_interested"] as const;
+export const EMAIL_ACTIONS = ["sent", "replied", "booked", "not_interested", "skipped"] as const;
 export type EmailAction = (typeof EMAIL_ACTIONS)[number];
 
-export const LI_FILTERS = ["queue", "follow", "done", "all"] as const;
+export const LI_FILTERS = ["today", "queue", "follow", "done", "all"] as const;
 export type LiFilter = (typeof LI_FILTERS)[number];
 
-export const EMAIL_FILTERS = ["queue", "needs_email", "sent", "replied", "booked", "passed", "all"] as const;
+export const EMAIL_FILTERS = ["today", "queue", "needs_email", "sent", "replied", "booked", "passed", "all"] as const;
 export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 
 export type FlowTemplates = {
@@ -225,6 +230,7 @@ export function matchesQuery(
 
 export function matchesLiFilter(flow: string | null | undefined, filter: LiFilter) {
   if (filter === "all") return true;
+  if (filter === "today") return false;
   if (filter === "queue") return !flow;
   if (filter === "follow") return flow === "connect_sent" || flow === "accepted" || flow === "interview_asked" || flow === "replied";
   return flow === "booked" || flow === "skipped";
@@ -242,7 +248,8 @@ export function matchesEmailFilter(
   if (filter === "sent") return flow === "sent";
   if (filter === "replied") return flow === "replied";
   if (filter === "booked") return flow === "booked";
-  return flow === "not_interested";
+  if (filter === "today") return false;
+  return flow === "not_interested" || flow === "skipped";
 }
 
 type LiStampPerson = {
@@ -278,6 +285,7 @@ type EmailStampPerson = {
 };
 
 export function emailStamp(person: EmailStampPerson, zone: string) {
+  if (person.emailFlow === "skipped" && person.emailPassedAt) return `Skipped ${formatWhen(person.emailPassedAt, zone)}`;
   if (person.emailFlow === "not_interested" && person.emailPassedAt) return `Not interested ${formatWhen(person.emailPassedAt, zone)}`;
   if (person.emailFlow === "booked" && person.emailBookedAt) return `Booked ${formatWhen(person.emailBookedAt, zone)}`;
   if (person.emailFlow === "replied" && person.emailRepliedAt) return `Replied ${formatWhen(person.emailRepliedAt, zone)}`;
@@ -298,4 +306,50 @@ export function liPressed(flow: string | null, note: boolean | null, action: LiA
 export function emailPressed(flow: string | null, action: EmailAction) {
   if (action === "not_interested") return flow === "not_interested";
   return flow === action;
+}
+
+export function isWeekend(iso: string) {
+  const day = weekdayIndex(iso);
+  return day === 0 || day === 6;
+}
+
+type BatchPerson = Sortable & {
+  listTag: string | null;
+  notes: string | null;
+  linkedinStatus: string | null;
+  step: string | null;
+  outcome: string | null;
+  loomSentAt: Date | string | null;
+  loomDraftAt: Date | string | null;
+  liFlow: string | null;
+  liConnectSentAt: Date | string | null;
+  emailFlow: string | null;
+  emailSentAt: Date | string | null;
+};
+
+/** Never contacted on either channel, so nobody gets both a connect request and an email. */
+function untouched(p: BatchPerson) {
+  return !p.liFlow && (!p.emailFlow || p.emailFlow === "pending") && !p.step && !p.loomSentAt && !p.loomDraftAt && !hasReplied(p.outcome) && !isRejected(p);
+}
+
+/**
+ * Today's list for one channel: everyone already sent today, then the next people in line up to the daily goal.
+ * Weekends add nobody new.
+ */
+export function todayBatch<T extends BatchPerson>(people: T[], channel: "linkedin" | "email", today: string, zone: string) {
+  const goal = channel === "linkedin" ? LI_DAILY_GOAL : EMAIL_DAILY_GOAL;
+  const sentAt = (p: T) => (channel === "linkedin" ? p.liConnectSentAt : p.emailSentAt);
+  const sent = people.filter((p) => isoInZone(sentAt(p), zone) === today);
+  const listName = channel === "linkedin" ? "LinkedIn list" : "Email list";
+  const waiting = isWeekend(today)
+    ? []
+    : people
+        .filter((p) => {
+          if (!untouched(p)) return false;
+          if (channel === "email") return isEmailQueue(p);
+          return !!safeWebUrl(p.linkedinUrl) && (!p.linkedinStatus || p.linkedinStatus === "not_connected");
+        })
+        .sort((a, b) => Number(b.listTag === listName) - Number(a.listTag === listName) || compareOutreachRows(a, b, channel))
+        .slice(0, Math.max(0, goal - sent.length));
+  return [...waiting, ...sent];
 }
