@@ -3,29 +3,12 @@ import "server-only";
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, prospects, touchEvents } from "@/db/schema";
-import { GMAIL_ACCOUNT, accessToken, gmailStatus, messageMeta, searchMessageIds, threadMessages, type GmailMessageMeta } from "./gmail";
+import { accessToken, gmailStatus, messageMeta, searchMessageIds, threadMessages, type GmailMessageMeta } from "./gmail";
 import { mailtoHref } from "./links";
+import { isAutomatic, isReplyFromThem, summarizeThread } from "./reply-thread";
 
 const LAST_RUN_KEY = "reply_check_at";
 
-/** Out of office and other automatic answers do not count as a reply. */
-export function isAutomatic(m: Pick<GmailMessageMeta, "headers">) {
-  const auto = (m.headers["auto-submitted"] ?? "").trim().toLowerCase();
-  if (auto && auto !== "no") return true;
-  return /out of (the )?office|automatic reply|auto.?reply|away from (the )?office|undeliverable|delivery status/i.test(m.headers.subject ?? "");
-}
-
-function senderAddress(from: string) {
-  const match = from.match(/<([^>]+)>/);
-  return (match ? match[1] : from).trim().toLowerCase();
-}
-
-/** A message in a tracked thread that came from someone else (not a draft or a sent message). */
-export function isReplyFromThem(m: GmailMessageMeta, after: number) {
-  if (m.labelIds.includes("SENT") || m.labelIds.includes("DRAFT")) return false;
-  if (senderAddress(m.headers.from ?? "") === GMAIL_ACCOUNT) return false;
-  return m.internalDate >= after && !isAutomatic(m);
-}
 
 async function lastRun() {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, LAST_RUN_KEY)).limit(1);
@@ -40,6 +23,68 @@ async function markRun(now: number) {
 }
 
 export type ReplyCheckResult = { status: "done" | "skipped" | "not_connected"; checked: number; replied: number; errors: number };
+
+/**
+ * Checks everyone emailed from the Email tab: the threads that were sent out, plus new threads from
+ * the same address. A new reply moves Sent to Replied, and the latest message on each side decides
+ * whether it still needs an answer. Least recently checked go first, so a long list is covered over runs.
+ */
+async function checkEmailTab(token: string, deadline: number, result: ReplyCheckResult) {
+  const queue = await db
+    .select({
+      id: prospects.id,
+      email: prospects.email,
+      gmailThreadId: prospects.gmailThreadId,
+      emailSentAt: prospects.emailSentAt,
+      emailTheirLastAt: prospects.emailTheirLastAt,
+    })
+    .from(prospects)
+    .where(and(isNotNull(prospects.emailSentAt), inArray(prospects.emailFlow, ["sent", "replied", "booked"])))
+    .orderBy(sql`${prospects.emailCheckedAt} asc nulls first`);
+
+  async function worker() {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      if (Date.now() > deadline) return;
+      result.checked++;
+      try {
+        // A day of slack for people marked Sent by hand some time after the email went out.
+        const since = p.emailSentAt!.getTime() - 86_400_000;
+        const threads = new Set<string>(p.gmailThreadId ? [p.gmailThreadId] : []);
+        const email = (p.email ?? "").trim();
+        if (mailtoHref(email) && !/[\s"()]/.test(email)) {
+          for (const id of await searchMessageIds(`from:${email} after:${Math.floor(since / 1000)}`, token, 3)) {
+            threads.add((await messageMeta(id, token)).threadId);
+          }
+        }
+        const messages: GmailMessageMeta[] = [];
+        for (const threadId of threads) messages.push(...((await threadMessages(threadId, token)) ?? []));
+        const { theirs, mine } = summarizeThread(messages, since);
+        const checkedAt = new Date();
+        await db
+          .update(prospects)
+          .set({
+            emailCheckedAt: checkedAt,
+            emailMyLastAt: mine ? new Date(mine.internalDate) : null,
+            ...(theirs ? { emailTheirLastAt: new Date(theirs.internalDate), emailReplyThreadId: theirs.threadId } : {}),
+          })
+          .where(eq(prospects.id, p.id));
+        // Only a reply not seen before flips the status, so changing it back by hand sticks.
+        if (theirs && theirs.internalDate > (p.emailTheirLastAt?.getTime() ?? 0)) {
+          const at = new Date(theirs.internalDate);
+          const flipped = await db
+            .update(prospects)
+            .set({ emailFlow: "replied", emailRepliedAt: at, lastTouchedAt: at, updatedAt: checkedAt })
+            .where(and(eq(prospects.id, p.id), eq(prospects.emailFlow, "sent")))
+            .returning({ id: prospects.id });
+          if (flipped.length > 0) result.replied++;
+        }
+      } catch {
+        result.errors++;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
 
 /**
  * Looks in Gmail for replies from people in a follow-up sequence: their tracked thread first,
@@ -67,6 +112,7 @@ export async function checkReplies(options: { minIntervalMs?: number; budgetMs?:
 
   const budget = options.budgetMs ?? 45_000;
   const result = { status: "done" as const, ...empty };
+  await checkEmailTab(token, started + budget, result);
   const queue = [...people];
   async function worker() {
     for (let p = queue.shift(); p; p = queue.shift()) {

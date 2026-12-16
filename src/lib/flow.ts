@@ -398,25 +398,27 @@ type MetricPerson = {
   emailBookedAt: Date | string | null;
 };
 
-export type MetricKey = "sent" | "messaged" | "positive" | "booked";
+export type MetricKey = "sent" | "messaged" | "replies" | "positive" | "booked";
 
 export const METRICS = {
   linkedin: [
     { key: "sent", label: "Invites sent" },
     { key: "messaged", label: "Messages sent" },
+    { key: "replies", label: "Total replies" },
     { key: "positive", label: "Positive replies" },
     { key: "booked", label: "Calls booked" },
   ],
   email: [
     { key: "sent", label: "Sent" },
+    { key: "replies", label: "Total replies" },
     { key: "positive", label: "Positive replies" },
     { key: "booked", label: "Calls booked" },
   ],
 } as const satisfies Record<"linkedin" | "email", readonly { key: MetricKey; label: string }[]>;
 
 /**
- * Whether a person counts toward a metric, and when it happened. Positive means replied or
- * booked, so changing a reply to Not interested takes it out.
+ * Whether a person counts toward a metric, and when it happened. Total replies is every answer.
+ * Positive means replied or booked, so changing a reply to Not interested takes it out of Positive only.
  */
 export function metricEvent(p: MetricPerson, channel: "linkedin" | "email", key: MetricKey) {
   const li = channel === "linkedin";
@@ -431,6 +433,7 @@ export function metricEvent(p: MetricPerson, channel: "linkedin" | "email", key:
     const counts = Boolean(p.liInterviewAskedAt || p.liRepliedAt) || ["interview_asked", "replied", "booked"].includes(p.liFlow ?? "");
     return { counts, at: p.liInterviewAskedAt ?? p.liRepliedAt ?? p.liBookedAt };
   }
+  if (key === "replies") return { counts: flow === "replied" || flow === "booked" || flow === "not_interested", at: repliedAt ?? bookedAt };
   if (key === "positive") return { counts: flow === "replied" || flow === "booked", at: repliedAt ?? bookedAt };
   return { counts: flow === "booked", at: bookedAt };
 }

@@ -199,6 +199,11 @@ export const prospects = pgTable(
     emailRepliedAt: timestamp("email_replied_at", { withTimezone: true }),
     emailBookedAt: timestamp("email_booked_at", { withTimezone: true }),
     emailPassedAt: timestamp("email_passed_at", { withTimezone: true }),
+    /** Latest message from them and from Brighton in their email threads, set by the Gmail reply check. */
+    emailTheirLastAt: timestamp("email_their_last_at", { withTimezone: true }),
+    emailMyLastAt: timestamp("email_my_last_at", { withTimezone: true }),
+    emailReplyThreadId: text("email_reply_thread_id"),
+    emailCheckedAt: timestamp("email_checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

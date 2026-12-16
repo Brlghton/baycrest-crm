@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { checkRepliesNow } from "@/app/outreach/actions";
 import { Search } from "lucide-react";
 import { updateProspectField } from "@/app/outreach/actions";
 import { addFlowPerson, markFollowedUp, setEmailFlow, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
-import { ChipPill, ChipSelect, type ChipOption } from "@/components/grid/chip";
+import { ChipSelect, type ChipOption } from "@/components/grid/chip";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { CHIP } from "@/lib/colors";
 import {
   EMAIL_DAILY_GOAL,
+  GMAIL_FROM,
   LI_DAILY_GOAL,
   NOTE_LIMIT,
   compareOutreachRows,
@@ -31,6 +34,7 @@ import {
   type MetricKey,
 } from "@/lib/flow";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
+import { replyState } from "@/lib/reply-thread";
 import { cn } from "@/lib/utils";
 import { useCopy, usePatchedPeople, useTemplates } from "./flow-bits";
 import { ComposeDialog, type Compose } from "./compose-dialog";
@@ -59,10 +63,11 @@ const EMAIL_STATUS: ChipOption[] = [
 ];
 
 const TOTAL_LABEL: Record<Channel, Partial<Record<MetricKey, string>>> = {
-  linkedin: { sent: "Total invites sent", messaged: "Total messages sent", positive: "Total replies", booked: "Total calls booked" },
-  email: { sent: "Total emails sent", positive: "Total replies", booked: "Total calls booked" },
+  linkedin: { sent: "Total invites sent", messaged: "Total messages sent", replies: "Total replies", positive: "Total positive replies", booked: "Total calls booked" },
+  email: { sent: "Total emails sent", replies: "Total replies", positive: "Total positive replies", booked: "Total calls booked" },
 };
 const bigChip = "h-7 px-3 text-[15px] !text-ink";
+const gmailThreadHref = (threadId: string) => `https://mail.google.com/mail/?authuser=${GMAIL_FROM}#all/${threadId}`;
 
 const PAGE = 40;
 const primary = "inline-flex h-10 cursor-pointer items-center rounded-full bg-ink px-4 text-[15px] font-medium whitespace-nowrap text-canvas hover:bg-ink/85";
@@ -97,14 +102,23 @@ export function ChannelDesk({
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [composing, setComposing] = useState<Compose | null>(null);
+  const router = useRouter();
+
+  // Opening the Email tab checks Gmail right away instead of waiting for the hourly run.
+  useEffect(() => {
+    if (li) return;
+    void checkRepliesNow().then((result) => {
+      if (result.replied > 0) router.refresh();
+    });
+  }, [li, router]);
 
   const flowOf = (p: Person) => (li ? p.liFlow : p.emailFlow === "pending" ? null : p.emailFlow) ?? null;
   const sentAt = (p: Person) => (li ? p.liConnectSentAt : p.emailSentAt);
   const progress = countByDay(people.map(sentAt), today, zone);
   const metrics = METRICS[channel];
   const value = (key: MetricKey, scope: "week" | "total") => people.filter((p) => inMetric(p, channel, key, scope, today, zone)).length;
-  const columns = li ? "sm:grid-cols-4" : "sm:grid-cols-3";
-  const colors: Record<MetricKey, string> = { sent: "bg-[#eff1e0]", messaged: "bg-white", positive: "bg-[#ebe9fc]", booked: "bg-[#fbeae6]" };
+  const columns = li ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4";
+  const colors: Record<MetricKey, string> = { sent: "bg-[#eff1e0]", messaged: "bg-white", replies: "bg-[#e3eef6]", positive: "bg-[#ebe9fc]", booked: "bg-[#fbeae6]" };
 
   const rows = useMemo(() => {
     const found = (p: Person) => matchesQuery(p, query);
@@ -118,6 +132,15 @@ export function ChannelDesk({
   }, [people, view, query, channel, today, zone]);
 
   const due = li ? liFollowUpsDue(people, today, zone) : [];
+  const theirTime = (p: Person) => new Date(p.emailTheirLastAt ?? 0).getTime();
+  const withReply = (state: "new" | "responded") => (li ? [] : people.filter((p) => replyState(p) === state).sort((a, b) => theirTime(b) - theirTime(a)));
+  const newReplies = withReply("new");
+  const responded = withReply("responded");
+
+  function replyActions(person: Person) {
+    const threadId = person.emailReplyThreadId;
+    return threadId ? <a href={gmailThreadHref(threadId)} target="_blank" rel="noreferrer" className={primary}>Open email</a> : null;
+  }
 
   function followedUp(person: Person) {
     patch(person.id, { liFollowedUpAt: new Date() });
@@ -159,11 +182,7 @@ export function ChannelDesk({
                 {li ? null : <p className="truncate text-[15px]">{person.email}</p>}
               </div>
               <div className="mx-auto w-fit">
-                {flowOf(person) ? (
-                  <ChipSelect ariaLabel={`Status for ${person.name}`} value={flowOf(person)} options={statuses} allowBlank chipClassName={bigChip} onChange={(value) => setStatus(person, value)} />
-                ) : (
-                  <ChipPill label="Not sent" chip={CHIP.gray} className={bigChip} />
-                )}
+                <ChipSelect ariaLabel={`Status for ${person.name}`} value={flowOf(person)} options={statuses} allowBlank button blankLabel="Not sent" chipClassName={bigChip} onChange={(value) => setStatus(person, value)} />
               </div>
               <div className="flex items-center justify-center gap-1.5">{cell(person)}</div>
             </li>
@@ -197,7 +216,7 @@ export function ChannelDesk({
       start(() => setLinkedinFlow(person.id, action));
     } else {
       patch(person.id, { emailFlow: value as Person["emailFlow"], ...(value === "sent" ? { emailSentAt: person.emailSentAt ?? now } : {}),
-        ...(value === "replied" ? { emailRepliedAt: person.emailRepliedAt ?? now } : {}),
+        ...(value === "replied" || value === "not_interested" ? { emailRepliedAt: person.emailRepliedAt ?? now } : {}),
         ...(value === "booked" ? { emailBookedAt: person.emailBookedAt ?? now } : {}) });
       start(() => setEmailFlow(person.id, value as EmailAction));
     }
@@ -338,6 +357,20 @@ export function ChannelDesk({
       </section>
 
       {send ? <SendPanel state={send} sentToday={progress.todayCount} goal={goal} today={today} zone={zone} /> : null}
+
+      {newReplies.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">New replies: {newReplies.length}</h2>
+          {table(newReplies, replyActions)}
+        </section>
+      ) : null}
+
+      {responded.length ? (
+        <details className="mb-6">
+          <summary className="mb-3 cursor-pointer text-lg font-semibold tracking-tight text-ink">Responded: {responded.length}</summary>
+          {table(responded, replyActions)}
+        </details>
+      ) : null}
 
       {due.length ? (
         <section className="mb-6">

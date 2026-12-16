@@ -116,7 +116,7 @@ export async function setEmailFlow(id: string, action: EmailAction) {
   const now = new Date();
   const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now, emailFlow: action };
   if (action === "sent" && !row.emailSentAt) patch.emailSentAt = now;
-  if (action === "replied" && !row.emailRepliedAt) patch.emailRepliedAt = now;
+  if ((action === "replied" || action === "not_interested") && !row.emailRepliedAt) patch.emailRepliedAt = now;
   if (action === "booked" && !row.emailBookedAt) patch.emailBookedAt = now;
   if ((action === "not_interested" || action === "skipped") && !row.emailPassedAt) patch.emailPassedAt = now;
   await db.update(prospects).set(patch).where(eq(prospects.id, id));
@@ -139,7 +139,16 @@ export async function undoFlow(id: string, channel: "linkedin" | "email") {
   const patch: Partial<typeof prospects.$inferInsert> =
     channel === "linkedin"
       ? { liFollowedUpAt: null, liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null }
-      : { emailFlow: null, emailSentAt: null, emailPassedAt: null };
+      : {
+          emailFlow: null,
+          emailSentAt: null,
+          emailPassedAt: null,
+          emailRepliedAt: null,
+          emailBookedAt: null,
+          emailTheirLastAt: null,
+          emailMyLastAt: null,
+          emailReplyThreadId: null,
+        };
   await db.update(prospects).set({ ...patch, updatedAt: new Date() }).where(eq(prospects.id, id));
   refresh();
 }

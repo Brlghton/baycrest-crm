@@ -151,6 +151,9 @@ export async function listPeople(filter: {
       emailRepliedAt: prospects.emailRepliedAt,
       emailBookedAt: prospects.emailBookedAt,
       emailPassedAt: prospects.emailPassedAt,
+      emailTheirLastAt: prospects.emailTheirLastAt,
+      emailMyLastAt: prospects.emailMyLastAt,
+      emailReplyThreadId: prospects.emailReplyThreadId,
     })
     .from(prospects)
     .where(clauses.length ? and(...clauses) : undefined)

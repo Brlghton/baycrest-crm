@@ -31,8 +31,13 @@ export function ChipSelect({
   repeatable = false,
   ariaLabel,
   chipClassName,
+  button = false,
+  blankLabel = "",
 }: {
   chipClassName?: string;
+  /** Draw it as a clear bordered button instead of a bare sheet cell. */
+  button?: boolean;
+  blankLabel?: string;
   value: string | null;
   options: ChipOption[];
   onChange: (value: string) => void;
@@ -57,10 +62,15 @@ export function ChipSelect({
           const target = event.currentTarget;
           setAnchor((current) => (current ? null : target));
         }}
-        className="group flex h-8 w-full items-center gap-1 px-1.5 text-left outline-none focus-visible:bg-canvas"
+        className={cn(
+          "group flex items-center gap-1 text-left outline-none",
+          button
+            ? "h-10 w-44 cursor-pointer rounded-full border border-ink/25 bg-white pr-3 pl-1.5 shadow-sm hover:border-ink"
+            : "h-8 w-full px-1.5 focus-visible:bg-canvas",
+        )}
       >
-        {current ? <ChipPill label={current.label} chip={current.chip} className={chipClassName} /> : <ChipPill label="" />}
-        <ChevronDown className="ml-auto size-3.5 shrink-0 text-ink/30 group-hover:text-ink/70" />
+        {current ? <ChipPill label={current.label} chip={current.chip} className={chipClassName} /> : <ChipPill label={blankLabel} className={chipClassName} />}
+        <ChevronDown className={cn("ml-auto shrink-0", button ? "size-4 text-ink" : "size-3.5 text-ink/30 group-hover:text-ink/70")} />
       </button>
       {anchor ? (
         <Popover anchor={anchor} onClose={close} width={200}>
