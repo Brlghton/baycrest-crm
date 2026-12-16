@@ -226,6 +226,7 @@
       "tag": "0032_contract_plan",
       "breakpoints": true
     },
-    {"idx":32,"version":"7","when":1797160000000,"tag":"0033_inbound_calls","breakpoints":true}
+    {"idx":32,"version":"7","when":1797160000000,"tag":"0033_inbound_calls","breakpoints":true},
+    {"idx":33,"version":"7","when":1797420000000,"tag":"0034_li_follow_up","breakpoints":true}
   ]
 }

@@ -7,6 +7,7 @@ import {
   FLOW_EMAIL_BODY,
   FLOW_EMAIL_SUBJECT,
   FLOW_LI_DM,
+  FLOW_LI_FOLLOW_UP,
   FLOW_LI_NOTE,
   fill,
   firstNameOf,
@@ -18,6 +19,8 @@ export const LI_DAILY_GOAL = 20;
 export const LI_WEEK_GOAL = LI_DAILY_GOAL * 5;
 export const EMAIL_DAILY_GOAL = 20;
 export const NOTE_LIMIT = 200;
+/** Days after the first LinkedIn message before the one follow up is due. */
+export const LI_FOLLOW_UP_DAYS = 2;
 export const GMAIL_FROM = "brighton@baycrestgrowth.com";
 export const FLOW_TEMPLATE_KEY = "flow_templates_v4";
 
@@ -42,6 +45,7 @@ export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 export type FlowTemplates = {
   liNote: string;
   liDm: string;
+  liFollowUp: string;
   emailSubject: string;
   emailBody: string;
 };
@@ -49,6 +53,7 @@ export type FlowTemplates = {
 export const DEFAULT_FLOW_TEMPLATES: FlowTemplates = {
   liNote: FLOW_LI_NOTE,
   liDm: FLOW_LI_DM,
+  liFollowUp: FLOW_LI_FOLLOW_UP,
   emailSubject: FLOW_EMAIL_SUBJECT,
   emailBody: FLOW_EMAIL_BODY,
 };
@@ -64,6 +69,7 @@ const RETIRED_TEMPLATES = new Set<string>([
 const TEMPLATE_LIMIT: Record<keyof FlowTemplates, number> = {
   liNote: NOTE_LIMIT,
   liDm: 1000,
+  liFollowUp: 1000,
   emailSubject: 200,
   emailBody: 4000,
 };
@@ -135,6 +141,24 @@ export function isoInZone(value: Date | string | null | undefined, timeZone: str
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return todayISO(date, timeZone);
+}
+
+type FollowUpPerson = {
+  liFlow: string | null;
+  liInterviewAskedAt: Date | string | null;
+  liFollowedUpAt: Date | string | null;
+};
+
+/** Messaged two or more days ago, no reply yet, not followed up yet. Longest wait first. */
+export function liFollowUpsDue<T extends FollowUpPerson>(people: T[], today: string, zone: string) {
+  const cutoff = addDays(today, -LI_FOLLOW_UP_DAYS);
+  const asked = (p: T) => new Date(p.liInterviewAskedAt ?? 0).getTime();
+  return people
+    .filter((p) => {
+      const on = isoInZone(p.liInterviewAskedAt, zone);
+      return p.liFlow === "interview_asked" && !p.liFollowedUpAt && on !== null && on <= cutoff;
+    })
+    .sort((a, b) => asked(a) - asked(b));
 }
 
 export type DayCount = { iso: string; label: string; count: number };

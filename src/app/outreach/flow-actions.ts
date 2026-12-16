@@ -123,13 +123,22 @@ export async function setEmailFlow(id: string, action: EmailAction) {
   refresh();
 }
 
+/** The one LinkedIn follow up went out, so they leave today's follow up list. */
+export async function markFollowedUp(id: string) {
+  await requireSession();
+  if (!isUuid(id)) return;
+  const now = new Date();
+  await db.update(prospects).set({ liFollowedUpAt: now, lastTouchedAt: now, updatedAt: now }).where(eq(prospects.id, id));
+  refresh();
+}
+
 /** Takes back a mistaken Connect, Mark sent or Skip, so the person returns to the queue. */
 export async function undoFlow(id: string, channel: "linkedin" | "email") {
   await requireSession();
   if (!isUuid(id)) return;
   const patch: Partial<typeof prospects.$inferInsert> =
     channel === "linkedin"
-      ? { liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null }
+      ? { liFollowedUpAt: null, liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null }
       : { emailFlow: null, emailSentAt: null, emailPassedAt: null };
   await db.update(prospects).set({ ...patch, updatedAt: new Date() }).where(eq(prospects.id, id));
   refresh();

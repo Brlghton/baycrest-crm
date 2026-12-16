@@ -183,6 +183,8 @@ export const prospects = pgTable(
     outcome: text("outcome").$type<Outcome>(),
     /** Current LinkedIn workflow status. Null means still in the daily connect queue. */
     liFlow: text("li_flow").$type<LiFlow>(),
+    /** When the one LinkedIn follow up went out. */
+    liFollowedUpAt: timestamp("li_followed_up_at", { withTimezone: true }),
     /** True when the connection request included a note. False when it was sent without one. */
     liConnectNote: boolean("li_connect_note"),
     liConnectSentAt: timestamp("li_connect_sent_at", { withTimezone: true }),

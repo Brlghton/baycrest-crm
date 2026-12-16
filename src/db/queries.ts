@@ -138,6 +138,7 @@ export async function listPeople(filter: {
       closedAt: prospects.closedAt,
       outcome: prospects.outcome,
       liFlow: prospects.liFlow,
+      liFollowedUpAt: prospects.liFollowedUpAt,
       liConnectNote: prospects.liConnectNote,
       liConnectSentAt: prospects.liConnectSentAt,
       liAcceptedAt: prospects.liAcceptedAt,

@@ -114,6 +114,9 @@ export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I am interview
 
 Open to a 15 minute call? I will also send you a few simple ways to use AI at your firm.`;
 
+/** The one LinkedIn follow up, two days after the message above. */
+export const FLOW_LI_FOLLOW_UP = `Hi {firstName}, did you see my last message? Would 15 minutes this week work for a short call?`;
+
 export const FLOW_EMAIL_SUBJECT = "Something for {firm}";
 
 export const FLOW_EMAIL_BODY = `Hi {firstName},
@@ -141,6 +144,7 @@ export const ALL_TEMPLATES: readonly string[] = [
   LINKEDIN_INTERVIEW_MESSAGE,
   FLOW_LI_NOTE,
   FLOW_LI_DM,
+  FLOW_LI_FOLLOW_UP,
   FLOW_EMAIL_SUBJECT,
   FLOW_EMAIL_BODY,
 ];

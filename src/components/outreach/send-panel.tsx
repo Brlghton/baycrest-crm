@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { previewSend, startSend, stopSend } from "@/app/outreach/send-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isoInZone } from "@/lib/flow";
 import type { SendSummary } from "@/lib/send-queue";
+import { cn } from "@/lib/utils";
 
 type Preview = Awaited<ReturnType<typeof previewSend>>;
 export type SendState = SendSummary & { gmailConnected: boolean };
 
-export function SendPanel({ state }: { state: SendState }) {
+export function SendPanel({ state, sentToday, goal, today, zone }: { state: SendState; sentToday: number; goal: number; today: string; zone: string }) {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
@@ -19,11 +21,13 @@ export function SendPanel({ state }: { state: SendState }) {
 
   useEffect(() => {
     if (!state.running) return;
-    const timer = window.setInterval(() => router.refresh(), 60_000);
+    const timer = window.setInterval(() => router.refresh(), 10_000);
     return () => window.clearInterval(timer);
   }, [state.running, router]);
 
-  const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  /** Today's batch finished with nothing left over. Tomorrow the button is back to normal. */
+  const allSent = !state.running && state.sent > 0 && state.sent === state.total && isoInZone(state.createdAt, zone) === today;
+  const pill = "inline-flex h-10 items-center rounded-full border-2 bg-white px-5 text-[15px] font-semibold text-ink";
   const first = preview?.[0];
   const picked = preview?.filter((email) => !left.has(email.id)) ?? [];
 
@@ -36,24 +40,23 @@ export function SendPanel({ state }: { state: SendState }) {
   }
 
   return (
-    <section className="mb-6 rounded-[25px] bg-white p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm" suppressHydrationWarning>
-          {state.running
-            ? `Sending: ${state.sent} of ${state.total} sent, done around ${time(state.lastAt ?? "")}. You can close this tab.`
-            : state.total
-              ? `Last send: ${state.sent} of ${state.total} sent.`
-              : "Sends one email every 2 to 5 minutes. You can close the tab."}
-        </p>
+    <section className="mx-auto mb-6 w-fit max-w-full rounded-[25px] bg-white px-6 py-4 text-center text-ink">
+      <div className="flex flex-wrap items-center justify-center gap-4">
         {!state.gmailConnected ? (
           <a href="/api/gmail/connect" className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-canvas">Connect Gmail</a>
         ) : state.running ? (
-          <Button type="button" variant="outline" disabled={busy} onClick={() => start(async () => { await stopSend(); router.refresh(); })}>Stop sending</Button>
+          <span className={cn(pill, "border-yellow-400")}>Sending</span>
+        ) : allSent ? (
+          <span className={cn(pill, "border-green-600")}>All sent</span>
         ) : (
-          <Button type="button" disabled={busy} onClick={() => { setError(""); setLeft(new Set()); start(async () => setPreview(await previewSend())); }}>
+          <Button type="button" className="h-10 rounded-full px-5 text-[15px]" disabled={busy} onClick={() => { setError(""); setLeft(new Set()); start(async () => setPreview(await previewSend())); }}>
             {busy ? "Loading" : "Send today's emails"}
           </Button>
         )}
+        <p className="text-base font-semibold tabular-nums">Sent today: {sentToday} out of {goal}</p>
+        {state.running ? (
+          <button type="button" disabled={busy} className="cursor-pointer text-sm underline" onClick={() => start(async () => { await stopSend(); router.refresh(); })}>Stop</button>
+        ) : null}
       </div>
       {state.note ? <p className="mt-2 text-sm text-amber-700">{state.note}</p> : null}
       {state.problems.map((problem) => <p key={problem} className="mt-2 text-sm text-amber-700">{problem}</p>)}

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { updateProspectField } from "@/app/outreach/actions";
-import { addFlowPerson, setEmailFlow, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
+import { addFlowPerson, markFollowedUp, setEmailFlow, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
 import { ChipPill, ChipSelect, type ChipOption } from "@/components/grid/chip";
 import { ImportDialog } from "@/components/import-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
   inMetric,
   isWeekend,
   isoInZone,
+  liFollowUpsDue,
   matchesQuery,
   mergeTemplate,
   todayBatch,
@@ -42,7 +43,7 @@ type View = "today" | "all" | `${"week" | "total"}:${MetricKey}`;
 const LI_STATUS: ChipOption[] = [
   { value: "connect_sent", label: "Request sent", chip: CHIP.blue },
   { value: "accepted", label: "Accepted", chip: CHIP.purple },
-  { value: "interview_asked", label: "Asked", chip: CHIP.amber },
+  { value: "interview_asked", label: "Messaged", chip: CHIP.amber },
   { value: "replied", label: "Replied", chip: CHIP.teal },
   { value: "booked", label: "Booked", chip: CHIP.green },
   { value: "not_interested", label: "Not interested", chip: CHIP.red },
@@ -57,11 +58,17 @@ const EMAIL_STATUS: ChipOption[] = [
   { value: "skipped", label: "Skipped", chip: CHIP.gray },
 ];
 
+const TOTAL_LABEL: Record<Channel, Partial<Record<MetricKey, string>>> = {
+  linkedin: { sent: "Total invites sent", messaged: "Total messages sent", positive: "Total replies", booked: "Total calls booked" },
+  email: { sent: "Total emails sent", positive: "Total replies", booked: "Total calls booked" },
+};
+const bigChip = "h-7 px-3 text-[15px] !text-ink";
+
 const PAGE = 40;
-const primary = "inline-flex h-10 cursor-pointer items-center rounded-full bg-ink px-4 text-sm font-medium whitespace-nowrap text-canvas hover:bg-ink/85";
-const secondary = "inline-flex h-10 cursor-pointer items-center rounded-full bg-deep px-4 text-sm font-medium whitespace-nowrap text-ink hover:brightness-95";
-const quiet = "inline-flex h-10 cursor-pointer items-center px-2 text-sm text-ink/55 hover:text-ink";
-const COLUMNS = "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_150px_250px]";
+const primary = "inline-flex h-10 cursor-pointer items-center rounded-full bg-ink px-4 text-[15px] font-medium whitespace-nowrap text-canvas hover:bg-ink/85";
+const secondary = "inline-flex h-10 cursor-pointer items-center rounded-full bg-deep px-4 text-[15px] font-medium whitespace-nowrap text-ink hover:brightness-95";
+const quiet = "inline-flex h-10 cursor-pointer items-center px-2 text-[15px] font-medium text-ink hover:underline";
+const COLUMNS = "md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_170px_270px]";
 
 export function ChannelDesk({
   channel,
@@ -109,6 +116,62 @@ export function ChannelDesk({
     };
     return people.filter((p) => keep(p) && found(p)).sort((a, b) => compareOutreachRows(a, b, channel));
   }, [people, view, query, channel, today, zone]);
+
+  const due = li ? liFollowUpsDue(people, today, zone) : [];
+
+  function followedUp(person: Person) {
+    patch(person.id, { liFollowedUpAt: new Date() });
+    start(() => markFollowedUp(person.id));
+  }
+
+  function followUpActions(person: Person) {
+    const href = safeWebUrl(person.linkedinUrl);
+    const key = `${person.id}:followUp`;
+    return (
+      <>
+        <button type="button" className={secondary} onClick={() => void copy(key, mergeTemplate(templates.liFollowUp, person))}>
+          {copied === key ? "Copied" : "Copy follow up"}
+        </button>
+        {href ? <a href={href} target="_blank" rel="noreferrer" className={quiet}>Profile</a> : null}
+        <button type="button" aria-label={`Followed up with ${person.name}`} className={primary} onClick={() => followedUp(person)}>Sent</button>
+      </>
+    );
+  }
+
+  function table(list: Person[], cell: (person: Person) => React.ReactNode) {
+    return (
+      <div className="rounded-[25px] bg-white">
+        <div className={cn("hidden gap-4 border-b border-ink/10 px-6 py-3 text-center text-sm font-semibold text-ink md:grid", COLUMNS)}>
+          <span>Name</span>
+          <span>{li ? "Firm" : "Firm and email"}</span>
+          <span>Status</span>
+          <span />
+        </div>
+        <ul className="divide-y divide-ink/10">
+          {list.map((person) => (
+            <li key={person.id} className={cn("grid items-center gap-2 px-4 py-4 text-center text-ink sm:px-6 md:gap-4", COLUMNS)}>
+              <button type="button" onClick={() => setEditing(person)} title="Edit" className="min-w-0 cursor-pointer text-center">
+                <p className="truncate text-[17px] font-semibold tracking-tight hover:underline">{person.name || "No name"}</p>
+                <p className="truncate text-[15px]">{person.role}</p>
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-base">{person.firm}</p>
+                {li ? null : <p className="truncate text-[15px]">{person.email}</p>}
+              </div>
+              <div className="mx-auto w-fit">
+                {flowOf(person) ? (
+                  <ChipSelect ariaLabel={`Status for ${person.name}`} value={flowOf(person)} options={statuses} allowBlank chipClassName={bigChip} onChange={(value) => setStatus(person, value)} />
+                ) : (
+                  <ChipPill label="Not sent" chip={CHIP.gray} className={bigChip} />
+                )}
+              </div>
+              <div className="flex items-center justify-center gap-1.5">{cell(person)}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   function show(next: View) {
     setView(next);
@@ -166,9 +229,12 @@ export function ChannelDesk({
         <>
           {href ? <a href={href} target="_blank" rel="noreferrer" className={quiet}>Profile</a> : null}
           {flow === "accepted" ? (
-            <button type="button" className={primary} onClick={() => void copy(`${person.id}:message`, message)}>
-              {copied === `${person.id}:message` ? "Copied" : "Copy message"}
-            </button>
+            <>
+              <button type="button" className={secondary} onClick={() => void copy(`${person.id}:message`, message)}>
+                {copied === `${person.id}:message` ? "Copied" : "Copy message"}
+              </button>
+              <button type="button" aria-label={`Messaged ${who}`} className={primary} onClick={() => setStatus(person, "interview_asked")}>Sent</button>
+            </>
           ) : null}
         </>
       );
@@ -215,17 +281,17 @@ export function ChannelDesk({
               <span className="text-sm font-medium sm:text-base">{label} this week</span>
               <span className="text-[36px] leading-none font-[450] tracking-[-0.065em] sm:text-[54px]">
                 {value(key, "week")}
-                {key === "sent" ? <span className="text-xl tracking-tight opacity-45 sm:text-2xl"> / {goal * 5}</span> : null}
+                {key === "sent" ? <span className="text-xl tracking-tight sm:text-2xl"> / {goal * 5}</span> : null}
               </span>
             </button>
             <button
               type="button"
               aria-pressed={view === `total:${key}`}
               onClick={() => show(view === `total:${key}` ? "today" : `total:${key}`)}
-              className="flex cursor-pointer items-baseline justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-left transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
+              className="flex cursor-pointer flex-col gap-2 rounded-2xl bg-white px-4 py-4 text-left text-ink transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
             >
-              <span className="text-sm opacity-60">Total</span>
-              <span className="text-xl font-semibold tabular-nums">{value(key, "total")}</span>
+              <span className="text-[15px] font-medium whitespace-nowrap">{TOTAL_LABEL[channel][key]}</span>
+              <span className="text-3xl font-semibold tabular-nums">{value(key, "total")}</span>
             </button>
           </div>
         ))}
@@ -248,27 +314,37 @@ export function ChannelDesk({
       <section className="mb-6 rounded-[25px] bg-white p-4 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold tracking-tight">{li ? "LinkedIn messages" : "Email message"}</h2>
         {li ? (
-          <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
-            <Field label="Note" hint={`${templates.liNote.length}/${NOTE_LIMIT}`}>
-              <textarea rows={6} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label="Note">
+              <textarea rows={8} spellCheck={false} maxLength={NOTE_LIMIT} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
             <Field label="Message">
-              <textarea rows={6} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
+              <textarea rows={8} spellCheck={false} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
+            </Field>
+            <Field label="Follow up (2 days later)">
+              <textarea rows={8} spellCheck={false} value={templates.liFollowUp} onChange={(e) => edit("liFollowUp", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
           </div>
         ) : (
           <div className="grid gap-4">
             <Field label="Subject">
-              <input value={templates.emailSubject} onChange={(e) => edit("emailSubject", e.target.value)} onBlur={() => save()} className={box} />
+              <input spellCheck={false} value={templates.emailSubject} onChange={(e) => edit("emailSubject", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
             <Field label="Message">
-              <textarea rows={12} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
+              <textarea rows={12} spellCheck={false} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
           </div>
         )}
       </section>
 
-      {send ? <SendPanel state={send} /> : null}
+      {send ? <SendPanel state={send} sentToday={progress.todayCount} goal={goal} today={today} zone={zone} /> : null}
+
+      {due.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Follow up today: {due.length}</h2>
+          {table(due, followUpActions)}
+        </section>
+      ) : null}
 
       <div className="mb-4 flex items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-ink/10 bg-white px-4 focus-within:border-ink/50">
@@ -285,36 +361,7 @@ export function ChannelDesk({
           {view === "today" && isWeekend(today) ? "Weekend. The next 20 show up Monday." : "Nobody here yet."}
         </p>
       ) : (
-        <div className="rounded-[25px] bg-white">
-          <div className={cn("hidden gap-4 border-b border-ink/10 px-6 py-3 text-xs font-medium text-ink/50 md:grid", COLUMNS)}>
-            <span>Name</span>
-            <span>{li ? "Firm" : "Firm and email"}</span>
-            <span>Status</span>
-            <span />
-          </div>
-          <ul className="divide-y divide-ink/10">
-            {rows.slice(0, limit).map((person) => (
-              <li key={person.id} className={cn("grid items-center gap-2 px-4 py-4 sm:px-6 md:gap-4", COLUMNS)}>
-                <button type="button" onClick={() => setEditing(person)} title="Edit" className="min-w-0 cursor-pointer text-left">
-                  <p className="truncate font-semibold tracking-tight hover:underline">{person.name || "No name"}</p>
-                  <p className="truncate text-sm text-ink/55">{person.role}</p>
-                </button>
-                <div className="min-w-0">
-                  <p className="truncate text-sm">{person.firm}</p>
-                  {li ? null : <p className="truncate text-sm text-ink/55">{person.email}</p>}
-                </div>
-                <div className="w-[150px]">
-                  {flowOf(person) ? (
-                    <ChipSelect ariaLabel={`Status for ${person.name}`} value={flowOf(person)} options={statuses} allowBlank onChange={(value) => setStatus(person, value)} />
-                  ) : (
-                    <ChipPill label="Not sent" chip={CHIP.gray} />
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 md:justify-end">{actions(person)}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
+        table(rows.slice(0, limit), actions)
       )}
       {rows.length > limit ? (
         <Button type="button" variant="outline" className="mt-3" onClick={() => setLimit((n) => n + PAGE)}>More</Button>

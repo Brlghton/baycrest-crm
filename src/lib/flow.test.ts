@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
+import { liFollowUpsDue,
   DEFAULT_FLOW_TEMPLATES,
   todayBatch,
   NOTE_LIMIT,
@@ -158,4 +158,13 @@ test("today's batch is 20 untouched people plus anyone sent today, and nobody ge
 test("saved copies of retired wording show the current default", () => {
   const saved = sanitizeTemplates({ emailSubject: "15 minutes on how {firm} gets cases" });
   assert.equal(saved.emailSubject, DEFAULT_FLOW_TEMPLATES.emailSubject);
+});
+
+test("LinkedIn follow up is due two days after the message, once, with no reply", () => {
+  const base = { liFlow: "interview_asked", liInterviewAskedAt: "2026-12-14T20:00:00Z", liFollowedUpAt: null };
+  const due = (change: object) => liFollowUpsDue([{ ...base, ...change }], "2026-12-16", "America/Toronto").length;
+  assert.equal(due({}), 1);
+  assert.equal(due({ liInterviewAskedAt: "2026-12-15T14:00:00Z" }), 0);
+  assert.equal(due({ liFlow: "replied" }), 0);
+  assert.equal(due({ liFollowedUpAt: "2026-12-16T14:00:00Z" }), 0);
 });

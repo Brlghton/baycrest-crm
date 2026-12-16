@@ -30,7 +30,9 @@ export function ChipSelect({
   allowBlank = false,
   repeatable = false,
   ariaLabel,
+  chipClassName,
 }: {
+  chipClassName?: string;
   value: string | null;
   options: ChipOption[];
   onChange: (value: string) => void;
@@ -57,7 +59,7 @@ export function ChipSelect({
         }}
         className="group flex h-8 w-full items-center gap-1 px-1.5 text-left outline-none focus-visible:bg-canvas"
       >
-        {current ? <ChipPill label={current.label} chip={current.chip} /> : <ChipPill label="" />}
+        {current ? <ChipPill label={current.label} chip={current.chip} className={chipClassName} /> : <ChipPill label="" />}
         <ChevronDown className="ml-auto size-3.5 shrink-0 text-ink/30 group-hover:text-ink/70" />
       </button>
       {anchor ? (
