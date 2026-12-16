@@ -19,7 +19,7 @@ export const LI_WEEK_GOAL = LI_DAILY_GOAL * 5;
 export const EMAIL_DAILY_GOAL = 20;
 export const NOTE_LIMIT = 200;
 export const GMAIL_FROM = "brighton@baycrestgrowth.com";
-export const FLOW_TEMPLATE_KEY = "flow_templates_v2";
+export const FLOW_TEMPLATE_KEY = "flow_templates_v3";
 
 export const LI_FLOWS = ["connect_sent", "accepted", "interview_asked", "replied", "booked", "skipped"] as const;
 export type LiFlow = (typeof LI_FLOWS)[number];

@@ -112,17 +112,15 @@ export const FLOW_LI_NOTE = "Hi {firstName}, I am interviewing PI firm owners ab
 /** LinkedIn message after they accept. Interview ask only. */
 export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.
 
-It is a 15 minute call, and I will send you a short summary of what other owners told me. Would you be open to it?`;
+Open to a 15 minute call? I will also send you a few simple ways to use AI at your firm.`;
 
-export const FLOW_EMAIL_SUBJECT = "15 minutes on how {firm} gets cases";
+export const FLOW_EMAIL_SUBJECT = "how {firm} handles intake";
 
 export const FLOW_EMAIL_BODY = `Hi {firstName},
 
-I run Baycrest Systems. I am interviewing personal injury firm owners about how they get cases, how they handle intake and follow up, and where AI is useful or not.
+I am interviewing PI firm owners about how they get cases, handle intake and use AI.
 
-It is a 15 minute call about how {firm} does it. In return I will send you a short summary of what other owners told me. If you are happy to be featured, I can post a short clip with your name and firm on LinkedIn, Instagram and Facebook. You approve it first, and keeping it private is completely fine too.
-
-Would you be open to it? Just reply with a time that works.
+Could I get 15 minutes on how {firm} does it? I will also send you a few simple ways to use AI at your firm.
 
 Brighton
 Baycrest Systems`;
