@@ -48,17 +48,17 @@ const LI_STATUS: ChipOption[] = [
   { value: "connect_sent", label: "Request sent", chip: CHIP.blue },
   { value: "accepted", label: "Accepted", chip: CHIP.purple },
   { value: "interview_asked", label: "Messaged", chip: CHIP.amber },
-  { value: "replied", label: "Replied", chip: CHIP.teal },
+  { value: "replied", label: "Positive reply", chip: CHIP.teal },
   { value: "booked", label: "Booked", chip: CHIP.green },
-  { value: "not_interested", label: "Not interested", chip: CHIP.red },
+  { value: "not_interested", label: "Negative reply", chip: CHIP.red },
   { value: "skipped", label: "Skipped", chip: CHIP.gray },
 ];
 
 const EMAIL_STATUS: ChipOption[] = [
-  { value: "sent", label: "Sent", chip: CHIP.blue },
-  { value: "replied", label: "Replied", chip: CHIP.teal },
+  { value: "sent", label: "No reply yet", chip: CHIP.blue },
+  { value: "replied", label: "Positive reply", chip: CHIP.teal },
   { value: "booked", label: "Booked", chip: CHIP.green },
-  { value: "not_interested", label: "Not interested", chip: CHIP.red },
+  { value: "not_interested", label: "Negative reply", chip: CHIP.red },
   { value: "skipped", label: "Skipped", chip: CHIP.gray },
 ];
 
