@@ -293,12 +293,12 @@ export function ChannelDesk({
         </div>
       </div>
 
-      <div className={cn("mb-3 grid grid-cols-2 gap-2 sm:gap-3.5", columns)}>
+      <div className={cn("mb-3 grid grid-cols-1 gap-2 sm:gap-3.5", columns)}>
         {metrics.map(({ key, label }) => (
           <div
             key={key}
-            // On a phone the fifth LinkedIn tile has a row to itself, so its total sits beside it.
-            className={cn("grid gap-2", li && key === "booked" && "col-span-2 grid-cols-2 sm:col-span-1 sm:grid-cols-1")}
+            // On a phone each row is one metric: this week on the left, its total on the right.
+            className="grid grid-cols-2 gap-2 sm:grid-cols-1"
           >
             <button
               type="button"
@@ -316,7 +316,7 @@ export function ChannelDesk({
               type="button"
               aria-pressed={view === `total:${key}`}
               onClick={() => show(view === `total:${key}` ? "today" : `total:${key}`)}
-              className="flex cursor-pointer flex-col gap-2 rounded-2xl bg-white px-4 py-4 text-left text-ink transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
+              className="flex cursor-pointer flex-col justify-between gap-2 rounded-2xl bg-white px-4 py-4 text-left text-ink transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
             >
               <span className="text-[15px] font-medium">{TOTAL_LABEL[channel][key]}</span>
               <span className="text-3xl font-semibold tabular-nums">{value(key, "total")}</span>
