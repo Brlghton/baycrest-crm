@@ -14,6 +14,8 @@ import {
   type FlowTemplates,
   type LiAction,
 } from "@/lib/flow";
+import { UNDO_LIMIT, emailRewind, liRewind, restore, snapshot, type UndoEntry } from "@/lib/undo";
+import { readUndo, undoKey } from "@/lib/undo-store";
 import { isUuid } from "@/lib/text";
 
 function refresh() {
@@ -22,9 +24,54 @@ function refresh() {
   revalidatePath("/metrics");
 }
 
+const LI_SAID: Record<LiAction, string> = {
+  connect_note: "Request sent",
+  connect_plain: "Request sent",
+  accepted: "Accepted",
+  interview_asked: "Messaged",
+  replied: "Positive reply",
+  booked: "Booked",
+  not_interested: "Negative reply",
+  skipped: "Skipped",
+};
+const EMAIL_SAID: Record<EmailAction, string> = {
+  sent: "Sent",
+  replied: "Positive reply",
+  booked: "Booked",
+  not_interested: "Negative reply",
+  skipped: "Skipped",
+};
+
 async function legacyStatusId() {
   const rows = await db.select().from(outreachStatuses).orderBy(asc(outreachStatuses.position));
   return rows.find((status) => status.key === "not_contacted")?.id ?? rows[0]?.id ?? null;
+}
+
+async function writeUndo(channel: "linkedin" | "email", entries: UndoEntry[]) {
+  await db
+    .insert(appSettings)
+    .values({ key: undoKey(channel), value: entries, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: sql`excluded.value`, updatedAt: new Date() } });
+}
+
+/** Saves how a person looked before a click, for the Undo button. */
+async function remember(id: string, channel: "linkedin" | "email", what: string) {
+  const [row] = await db.select().from(prospects).where(eq(prospects.id, id)).limit(1);
+  if (!row) return;
+  const entry = { id, label: `${row.name || "No name"} ${what}`, before: snapshot(row, channel) };
+  await writeUndo(channel, [...(await readUndo(channel)), entry].slice(-UNDO_LIMIT));
+}
+
+/** Puts the last status click back the way it was. An email that already went out stays sent. */
+export async function undoLast(channel: "linkedin" | "email") {
+  await requireSession();
+  if (channel !== "linkedin" && channel !== "email") return;
+  const entries = await readUndo(channel);
+  const last = entries.pop();
+  if (!last) return;
+  await db.update(prospects).set({ ...restore(last.before, channel), updatedAt: new Date() }).where(eq(prospects.id, last.id));
+  await writeUndo(channel, entries);
+  refresh();
 }
 
 export async function saveFlowTemplates(input: FlowTemplates) {
@@ -70,8 +117,9 @@ export async function setLinkedinFlow(id: string, action: LiAction) {
     .where(eq(prospects.id, id))
     .limit(1);
   if (!row) return;
+  await remember(id, "linkedin", `marked ${LI_SAID[action]}`);
   const now = new Date();
-  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now };
+  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now, ...liRewind(action) };
   if (action === "connect_note" || action === "connect_plain") {
     patch.liFlow = "connect_sent";
     patch.liConnectNote = action === "connect_note";
@@ -114,7 +162,8 @@ export async function setEmailFlow(id: string, action: EmailAction) {
     .limit(1);
   if (!row) return;
   const now = new Date();
-  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now, emailFlow: action };
+  await remember(id, "email", `marked ${EMAIL_SAID[action]}`);
+  const patch: Partial<typeof prospects.$inferInsert> = { updatedAt: now, lastTouchedAt: now, emailFlow: action, ...emailRewind(action) };
   if (action === "sent" && !row.emailSentAt) patch.emailSentAt = now;
   if ((action === "replied" || action === "not_interested") && !row.emailRepliedAt) patch.emailRepliedAt = now;
   if (action === "booked" && !row.emailBookedAt) patch.emailBookedAt = now;
@@ -127,6 +176,7 @@ export async function setEmailFlow(id: string, action: EmailAction) {
 export async function markFollowedUp(id: string) {
   await requireSession();
   if (!isUuid(id)) return;
+  await remember(id, "linkedin", "marked followed up");
   const now = new Date();
   await db.update(prospects).set({ liFollowedUpAt: now, lastTouchedAt: now, updatedAt: now }).where(eq(prospects.id, id));
   refresh();
@@ -136,9 +186,10 @@ export async function markFollowedUp(id: string) {
 export async function undoFlow(id: string, channel: "linkedin" | "email") {
   await requireSession();
   if (!isUuid(id)) return;
+  await remember(id, channel, "cleared");
   const patch: Partial<typeof prospects.$inferInsert> =
     channel === "linkedin"
-      ? { liFollowedUpAt: null, liFlow: null, liConnectNote: null, liConnectSentAt: null, liSkippedAt: null }
+      ? { liFlow: null, liConnectNote: null, liSkippedAt: null, ...liRewind("connect_plain"), liConnectSentAt: null }
       : {
           emailFlow: null,
           emailSentAt: null,

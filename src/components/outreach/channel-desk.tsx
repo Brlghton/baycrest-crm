@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { checkRepliesNow } from "@/app/outreach/actions";
-import { Search } from "lucide-react";
+import { Search, Undo2 } from "lucide-react";
 import { updateProspectField } from "@/app/outreach/actions";
-import { addFlowPerson, markFollowedUp, setEmailFlow, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
+import { addFlowPerson, markFollowedUp, setEmailFlow, setLinkedinFlow, undoFlow, undoLast } from "@/app/outreach/flow-actions";
 import { ChipSelect, type ChipOption } from "@/components/grid/chip";
 import { ImportDialog } from "@/components/import-dialog";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
@@ -35,6 +35,7 @@ import {
   type MetricKey,
 } from "@/lib/flow";
 import { mailtoHref, safeWebUrl } from "@/lib/links";
+import { emailRewind, liRewind } from "@/lib/undo";
 import { replyState } from "@/lib/reply-thread";
 import { cn } from "@/lib/utils";
 import { useCopy, usePatchedPeople, useTemplates } from "./flow-bits";
@@ -83,6 +84,7 @@ export function ChannelDesk({
   today,
   zone,
   send,
+  undo,
 }: {
   channel: Channel;
   people: Person[];
@@ -90,6 +92,8 @@ export function ChannelDesk({
   today: string;
   zone: string;
   send?: SendState;
+  /** What the Undo button would take back, if anything. */
+  undo?: string;
 }) {
   const li = channel === "linkedin";
   const goal = li ? LI_DAILY_GOAL : EMAIL_DAILY_GOAL;
@@ -97,7 +101,7 @@ export function ChannelDesk({
   const { people, patch } = usePatchedPeople(serverPeople);
   const { templates, edit, save } = useTemplates(initialTemplates);
   const { copied, copy } = useCopy();
-  const [, start] = useTransition();
+  const [busy, start] = useTransition();
   const [view, setView] = useState<View>("today");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -120,6 +124,11 @@ export function ChannelDesk({
   const value = (key: MetricKey, scope: "week" | "total") => people.filter((p) => inMetric(p, channel, key, scope, today, zone)).length;
   const columns = li ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4";
   const colors: Record<MetricKey, string> = { sent: "bg-[#eff1e0]", messaged: "bg-white", replies: "bg-[#e3eef6]", positive: "bg-[#ebe9fc]", booked: "bg-[#fbeae6]" };
+
+  const cardList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    cardList.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [view]);
 
   const rows = useMemo(() => {
     const found = (p: Person) => matchesQuery(p, query);
@@ -199,8 +208,13 @@ export function ChannelDesk({
 
   function show(next: View) {
     setView(next);
+    setQuery("");
     setLimit(PAGE);
   }
+
+  // A tapped card shows only its own list, right under the cards.
+  const [scope, metric] = view.includes(":") ? (view.split(":") as ["week" | "total", MetricKey]) : [null, null];
+  const cardTitle = !metric ? null : scope === "total" ? TOTAL_LABEL[channel][metric] : `${metrics.find((item) => item.key === metric)?.label} this week`;
 
   /** A blank status clears it and puts the person back in line. */
   function setStatus(person: Person, value: string) {
@@ -212,7 +226,7 @@ export function ChannelDesk({
     }
     if (li) {
       const action = (value === "connect_sent" ? "connect_plain" : value) as LiAction;
-      const stamp: Partial<Person> = { liFlow: value as Person["liFlow"] };
+      const stamp: Partial<Person> = { liFlow: value as Person["liFlow"], ...liRewind(action) };
       if (value === "connect_sent") stamp.liConnectSentAt = person.liConnectSentAt ?? now;
       if (value === "replied") stamp.liRepliedAt = person.liRepliedAt ?? now;
       if (value === "interview_asked") stamp.liInterviewAskedAt = person.liInterviewAskedAt ?? now;
@@ -220,7 +234,7 @@ export function ChannelDesk({
       patch(person.id, stamp);
       start(() => setLinkedinFlow(person.id, action));
     } else {
-      patch(person.id, { emailFlow: value as Person["emailFlow"], ...(value === "sent" ? { emailSentAt: person.emailSentAt ?? now } : {}),
+      patch(person.id, { emailFlow: value as Person["emailFlow"], ...emailRewind(value), ...(value === "sent" ? { emailSentAt: person.emailSentAt ?? now } : {}),
         ...(value === "replied" || value === "not_interested" ? { emailRepliedAt: person.emailRepliedAt ?? now } : {}),
         ...(value === "booked" ? { emailBookedAt: person.emailBookedAt ?? now } : {}) });
       start(() => setEmailFlow(person.id, value as EmailAction));
@@ -287,11 +301,18 @@ export function ChannelDesk({
     <div className="mx-auto max-w-[1030px]">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[34px] font-[550] tracking-[-0.055em] sm:text-[38px]">{li ? "LinkedIn" : "Email"}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {undo ? (
+            <Button type="button" variant="outline" disabled={busy} title={`Undo: ${undo}`} onClick={() => start(() => undoLast(channel))}>
+              <Undo2 /> Undo last action
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" onClick={() => setEditing("new")}>Add person</Button>
           <div><ImportDialog /></div>
         </div>
       </div>
+
+      {undo ? <p className="-mt-3 mb-4 text-right text-sm text-ink/55">Last action: {undo}</p> : null}
 
       <div className={cn("mb-3 grid grid-cols-1 gap-2 sm:gap-3.5", columns)}>
         {metrics.map(({ key, label }) => (
@@ -339,71 +360,81 @@ export function ChannelDesk({
         ))}
       </div>
 
-      <section className="mb-6 rounded-[25px] bg-white p-4 sm:p-6">
-        <h2 className="mb-4 text-lg font-semibold tracking-tight">{li ? "LinkedIn messages" : "Email message"}</h2>
-        {li ? (
-          <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Note">
-              <AutoTextarea spellCheck={false} maxLength={NOTE_LIMIT} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
-            </Field>
-            <Field label="Message">
-              <AutoTextarea spellCheck={false} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
-            </Field>
-            <Field label="Follow up (2 days later)">
-              <AutoTextarea spellCheck={false} value={templates.liFollowUp} onChange={(e) => edit("liFollowUp", e.target.value)} onBlur={() => save()} className={box} />
-            </Field>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            <Field label="Subject">
-              <input spellCheck={false} value={templates.emailSubject} onChange={(e) => edit("emailSubject", e.target.value)} onBlur={() => save()} className={box} />
-            </Field>
-            <Field label="Message">
-              <AutoTextarea spellCheck={false} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
-            </Field>
-          </div>
-        )}
-      </section>
-
-      {send ? <SendPanel state={send} sentToday={progress.todayCount} goal={goal} today={today} zone={zone} /> : null}
-
-      {newReplies.length ? (
-        <section className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">New replies: {newReplies.length}</h2>
-          {table(newReplies, replyActions)}
+      {cardTitle ? (
+        <div ref={cardList} className="mb-3 flex scroll-mt-4 items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">{cardTitle}: {rows.length}</h2>
+          <Button type="button" variant="outline" onClick={() => show("today")}>Back</Button>
+        </div>
+      ) : (
+        <>
+        <section className="mb-6 rounded-[25px] bg-white p-4 sm:p-6">
+          <h2 className="mb-4 text-lg font-semibold tracking-tight">{li ? "LinkedIn messages" : "Email message"}</h2>
+          {li ? (
+            <div className="grid gap-4 md:grid-cols-3">
+              <Field label="Note">
+                <AutoTextarea spellCheck={false} maxLength={NOTE_LIMIT} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
+              </Field>
+              <Field label="Message">
+                <AutoTextarea spellCheck={false} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
+              </Field>
+              <Field label="Follow up (2 days later)">
+                <AutoTextarea spellCheck={false} value={templates.liFollowUp} onChange={(e) => edit("liFollowUp", e.target.value)} onBlur={() => save()} className={box} />
+              </Field>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              <Field label="Subject">
+                <input spellCheck={false} value={templates.emailSubject} onChange={(e) => edit("emailSubject", e.target.value)} onBlur={() => save()} className={box} />
+              </Field>
+              <Field label="Message">
+                <AutoTextarea spellCheck={false} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
+              </Field>
+            </div>
+          )}
         </section>
-      ) : null}
 
-      {responded.length ? (
-        <details className="mb-6">
-          <summary className="mb-3 cursor-pointer text-lg font-semibold tracking-tight text-ink">Responded: {responded.length}</summary>
-          {table(responded, replyActions)}
-        </details>
-      ) : null}
+        {send ? <SendPanel state={send} sentToday={progress.todayCount} goal={goal} today={today} zone={zone} /> : null}
 
-      {toMessage.length ? (
-        <section className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Needs a message: {toMessage.length}</h2>
-          {table(toMessage, actions)}
-        </section>
-      ) : null}
+        {newReplies.length ? (
+          <section className="mb-6">
+            <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">New replies: {newReplies.length}</h2>
+            {table(newReplies, replyActions)}
+          </section>
+        ) : null}
 
-      {due.length ? (
-        <section className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Follow up today: {due.length}</h2>
-          {table(due, followUpActions)}
-        </section>
-      ) : null}
+        {responded.length ? (
+          <details className="mb-6">
+            <summary className="mb-3 cursor-pointer text-lg font-semibold tracking-tight text-ink">Responded: {responded.length}</summary>
+            {table(responded, replyActions)}
+          </details>
+        ) : null}
 
-      <div className="mb-4 flex items-center gap-2">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-ink/10 bg-white px-4 focus-within:border-ink/50">
-          <Search size={17} className="text-ink/55" />
-          <input type="search" aria-label="Search people" placeholder="Search name, firm or email" value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 min-w-0 flex-1 text-base outline-none sm:text-sm" />
-        </label>
-        <button type="button" aria-pressed={view === "all"} onClick={() => show(view === "all" ? "today" : "all")} className="h-12 cursor-pointer rounded-full bg-deep px-5 text-sm font-medium aria-pressed:bg-ink aria-pressed:text-white">
-          Everyone
-        </button>
-      </div>
+        {toMessage.length ? (
+          <section className="mb-6">
+            <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Needs a message: {toMessage.length}</h2>
+            {table(toMessage, actions)}
+          </section>
+        ) : null}
+
+        {due.length ? (
+          <section className="mb-6">
+            <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Follow up today: {due.length}</h2>
+            {table(due, followUpActions)}
+          </section>
+        ) : null}
+
+        <div className="mb-4 flex items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-ink/10 bg-white px-4 focus-within:border-ink/50">
+            <Search size={17} className="text-ink/55" />
+            <input type="search" aria-label="Search people" placeholder="Search name, firm or email" value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 min-w-0 flex-1 text-base outline-none sm:text-sm" />
+          </label>
+          <button type="button" aria-pressed={view === "all"} onClick={() => show(view === "all" ? "today" : "all")} className="h-12 cursor-pointer rounded-full bg-deep px-5 text-sm font-medium aria-pressed:bg-ink aria-pressed:text-white">
+            Everyone
+          </button>
+        </div>
+
+        </>
+      )}
 
       {listed.length === 0 ? (
         <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">
