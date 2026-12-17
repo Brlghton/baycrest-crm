@@ -6,6 +6,7 @@ import { sendOne } from "@/app/outreach/send-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 
 export type Compose = { id: string; name: string; to: string; subject: string; body: string };
 
@@ -49,7 +50,7 @@ function ComposeForm({ draft, onClose }: { draft: Compose; onClose: () => void }
       <label className={label}>Subject<Input required value={mail.subject} onChange={set("subject")} /></label>
       <label className={label}>
         Message
-        <textarea required rows={11} value={mail.body} onChange={set("body")} className="w-full rounded-2xl border border-ink/10 bg-canvas p-3 text-base leading-6 font-normal outline-none focus:border-ink sm:text-sm" />
+        <AutoTextarea required value={mail.body} onChange={set("body")} className="w-full rounded-2xl border border-ink/10 bg-canvas p-3 text-base leading-6 font-normal outline-none focus:border-ink sm:text-sm" />
       </label>
       <p className="text-sm text-ink/60">From brighton@baycrestgrowth.com</p>
       {error ? <p className="text-sm text-amber-700">{error}</p> : null}

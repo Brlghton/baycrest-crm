@@ -8,6 +8,7 @@ import { updateProspectField } from "@/app/outreach/actions";
 import { addFlowPerson, markFollowedUp, setEmailFlow, setLinkedinFlow, undoFlow } from "@/app/outreach/flow-actions";
 import { ChipSelect, type ChipOption } from "@/components/grid/chip";
 import { ImportDialog } from "@/components/import-dialog";
+import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -132,6 +133,10 @@ export function ChannelDesk({
   }, [people, view, query, channel, today, zone]);
 
   const due = li ? liFollowUpsDue(people, today, zone) : [];
+  // Everyone who accepted stays here until they are messaged, however long ago that was.
+  const toMessage = li ? people.filter((p) => p.liFlow === "accepted").sort((a, b) => compareOutreachRows(a, b, channel)) : [];
+  // Today's list leaves them out so nobody shows twice.
+  const listed = view === "today" && li ? rows.filter((p) => p.liFlow !== "accepted") : rows;
   const theirTime = (p: Person) => new Date(p.emailTheirLastAt ?? 0).getTime();
   const withReply = (state: "new" | "responded") => (li ? [] : people.filter((p) => replyState(p) === state).sort((a, b) => theirTime(b) - theirTime(a)));
   const newReplies = withReply("new");
@@ -290,7 +295,11 @@ export function ChannelDesk({
 
       <div className={cn("mb-3 grid grid-cols-2 gap-2 sm:gap-3.5", columns)}>
         {metrics.map(({ key, label }) => (
-          <div key={key} className="grid gap-2">
+          <div
+            key={key}
+            // On a phone the fifth LinkedIn tile has a row to itself, so its total sits beside it.
+            className={cn("grid gap-2", li && key === "booked" && "col-span-2 grid-cols-2 sm:col-span-1 sm:grid-cols-1")}
+          >
             <button
               type="button"
               aria-pressed={view === `week:${key}`}
@@ -309,7 +318,7 @@ export function ChannelDesk({
               onClick={() => show(view === `total:${key}` ? "today" : `total:${key}`)}
               className="flex cursor-pointer flex-col gap-2 rounded-2xl bg-white px-4 py-4 text-left text-ink transition hover:brightness-95 aria-pressed:bg-ink aria-pressed:text-white"
             >
-              <span className="text-[15px] font-medium whitespace-nowrap">{TOTAL_LABEL[channel][key]}</span>
+              <span className="text-[15px] font-medium">{TOTAL_LABEL[channel][key]}</span>
               <span className="text-3xl font-semibold tabular-nums">{value(key, "total")}</span>
             </button>
           </div>
@@ -335,13 +344,13 @@ export function ChannelDesk({
         {li ? (
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Note">
-              <textarea rows={8} spellCheck={false} maxLength={NOTE_LIMIT} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
+              <AutoTextarea spellCheck={false} maxLength={NOTE_LIMIT} value={templates.liNote} onChange={(e) => edit("liNote", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
             <Field label="Message">
-              <textarea rows={8} spellCheck={false} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
+              <AutoTextarea spellCheck={false} value={templates.liDm} onChange={(e) => edit("liDm", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
             <Field label="Follow up (2 days later)">
-              <textarea rows={8} spellCheck={false} value={templates.liFollowUp} onChange={(e) => edit("liFollowUp", e.target.value)} onBlur={() => save()} className={box} />
+              <AutoTextarea spellCheck={false} value={templates.liFollowUp} onChange={(e) => edit("liFollowUp", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
           </div>
         ) : (
@@ -350,7 +359,7 @@ export function ChannelDesk({
               <input spellCheck={false} value={templates.emailSubject} onChange={(e) => edit("emailSubject", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
             <Field label="Message">
-              <textarea rows={12} spellCheck={false} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
+              <AutoTextarea spellCheck={false} value={templates.emailBody} onChange={(e) => edit("emailBody", e.target.value)} onBlur={() => save()} className={box} />
             </Field>
           </div>
         )}
@@ -372,6 +381,13 @@ export function ChannelDesk({
         </details>
       ) : null}
 
+      {toMessage.length ? (
+        <section className="mb-6">
+          <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Needs a message: {toMessage.length}</h2>
+          {table(toMessage, actions)}
+        </section>
+      ) : null}
+
       {due.length ? (
         <section className="mb-6">
           <h2 className="mb-3 text-lg font-semibold tracking-tight text-ink">Follow up today: {due.length}</h2>
@@ -389,14 +405,14 @@ export function ChannelDesk({
         </button>
       </div>
 
-      {rows.length === 0 ? (
+      {listed.length === 0 ? (
         <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">
           {view === "today" && isWeekend(today) ? "Weekend. The next 20 show up Monday." : "Nobody here yet."}
         </p>
       ) : (
-        table(rows.slice(0, limit), actions)
+        table(listed.slice(0, limit), actions)
       )}
-      {rows.length > limit ? (
+      {listed.length > limit ? (
         <Button type="button" variant="outline" className="mt-3" onClick={() => setLimit((n) => n + PAGE)}>More</Button>
       ) : null}
 
