@@ -265,14 +265,14 @@ export function ChannelDesk({
       }
       return (
         <>
+          {flow === "accepted" ? (
+            <button type="button" className={secondary} onClick={() => void copy(`${person.id}:message`, message)}>
+              {copied === `${person.id}:message` ? "Copied" : "Copy message"}
+            </button>
+          ) : null}
           {href ? <a href={href} target="_blank" rel="noreferrer" className={quiet}>Profile</a> : null}
           {flow === "accepted" ? (
-            <>
-              <button type="button" className={secondary} onClick={() => void copy(`${person.id}:message`, message)}>
-                {copied === `${person.id}:message` ? "Copied" : "Copy message"}
-              </button>
-              <button type="button" aria-label={`Messaged ${who}`} className={primary} onClick={() => setStatus(person, "interview_asked")}>Sent</button>
-            </>
+            <button type="button" aria-label={`Messaged ${who}`} className={primary} onClick={() => setStatus(person, "interview_asked")}>Sent</button>
           ) : null}
         </>
       );
