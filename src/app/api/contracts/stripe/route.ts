@@ -47,7 +47,9 @@ export async function POST(request: Request) {
 
   const match = matchCheckoutPayment(payment, rows);
   if (!match) return NextResponse.json({ ok: true, matched: false });
-  if (match.stripeSessionId === payment.sessionId) return NextResponse.json({ ok: true, id: match.draftId, paid: true });
+  if (match.stripeSessionId === payment.sessionId || match.paidAt) {
+    return NextResponse.json({ ok: true, id: match.draftId, paid: true });
+  }
 
   await db
     .update(contractDrafts)

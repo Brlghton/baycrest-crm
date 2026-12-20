@@ -44,12 +44,14 @@ export const CONTRACT_PLANS = {
     label: "Upfront: $7,000",
     templateId: DOCUSEAL_TEMPLATE_ID,
     paymentLink: "https://buy.stripe.com/4gM4gz6F413L9oQdXi48005",
+    paymentLinkId: "plink_1Ukx3wEtRdOHgeyqo4ogFX1C",
     linkTotal: 7000,
   },
   partial: {
     label: "Partial: $5,000 + $200 per lead",
     templateId: DOCUSEAL_PARTIAL_TEMPLATE_ID,
     paymentLink: "https://buy.stripe.com/7sY28r8NcaEl9oQdXi48006",
+    paymentLinkId: "plink_1Ukx3yEtRdOHgeyqbMQnCmKI",
     linkTotal: 5000,
   },
 } as const;
@@ -59,9 +61,63 @@ export function isContractPlan(value: unknown): value is ContractPlan {
   return value === "upfront" || value === "partial";
 }
 
+/** Stripe Payment Link client_reference_id: letters, digits, dashes, underscores, up to 200 chars. */
+const CLIENT_REFERENCE_ID = /^[A-Za-z0-9_-]{1,200}$/;
+
+function stripePlanFor(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return Object.values(CONTRACT_PLANS).find((plan) => plan.paymentLinkId === trimmed || plan.paymentLink === trimmed);
+}
+
+/**
+ * Canonical buy.stripe.com URL for a stored link, a tagged checkout URL, or a live `plink_...` ID.
+ * Query strings are ignored so `client_reference_id` does not break plan or amount checks.
+ */
+export function canonicalPaymentLink(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  const known = stripePlanFor(trimmed);
+  if (known) return known.paymentLink;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return trimmed;
+    url.hash = "";
+    url.search = "";
+    const base = url.toString().replace(/\/$/, "");
+    return stripePlanFor(base)?.paymentLink ?? base;
+  } catch {
+    return trimmed;
+  }
+}
+
+/** True for https://buy.stripe.com/... checkout URLs. */
+export function isStripeCheckoutUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && url.hostname === "buy.stripe.com";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tags a buy.stripe.com URL with this contract's ID so checkout.session.completed can match it
+ * even when the firm pays with a different billing email. Existing query params are kept.
+ */
+export function withClientReferenceId(link: string, contractId: string) {
+  const trimmed = link.trim();
+  const id = contractId.trim();
+  if (!trimmed || !CLIENT_REFERENCE_ID.test(id) || !isStripeCheckoutUrl(trimmed)) return trimmed;
+  const url = new URL(trimmed);
+  url.searchParams.set("client_reference_id", id);
+  return url.toString();
+}
+
 /** True when a plan's own Stripe link would charge the wrong amount: the other plan's link, or a changed total. */
 export function wrongPaymentLink(link: string, plan: ContractPlan, due: number) {
-  const match = Object.values(CONTRACT_PLANS).find((p) => p.paymentLink === link.trim());
+  const canonical = canonicalPaymentLink(link);
+  const match = Object.values(CONTRACT_PLANS).find((p) => p.paymentLink === canonical);
   return Boolean(match) && (match!.paymentLink !== CONTRACT_PLANS[plan].paymentLink || match!.linkTotal !== due);
 }
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
@@ -262,7 +318,7 @@ export function buildSubmissionRequest(input: {
   baycrestName: string;
   plan?: ContractPlan;
 }): SubmissionRequest {
-  const { terms } = input;
+  const terms = { ...input.terms, paymentLink: withClientReferenceId(input.terms.paymentLink, input.draftId) };
   const baycrestFields: SubmitterField[] = Object.entries(baycrestFieldValues(terms, input.effectiveDate, input.plan))
     .filter(([, value]) => value.trim() !== "")
     .map(([name, value]) => ({ name, default_value: value.trim(), readonly: false }));

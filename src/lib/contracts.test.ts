@@ -18,7 +18,9 @@ import {
   prefillFromInquiry,
   statusFromSubmission,
   totalDue,
+  canonicalPaymentLink,
   webhookSubmissionId,
+  withClientReferenceId,
   type DraftTerms,
 } from "./contracts";
 
@@ -149,8 +151,8 @@ test("payment link maps into the submission", () => {
   });
   const [b, f] = req.submitters;
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Payment Link"], "https://buy.stripe.com/test_example");
-  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/test_example");
+  assert.equal(byName["Payment Link"], "https://buy.stripe.com/test_example?client_reference_id=d3");
+  assert.equal(f.completed_redirect_url, "https://buy.stripe.com/test_example?client_reference_id=d3");
   assert.equal(b.completed_redirect_url, undefined);
 });
 
@@ -228,4 +230,31 @@ test("a plan link that charges the wrong amount is caught", () => {
   assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "upfront", 7000), true);
   assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 14000), true);
   assert.equal(wrongPaymentLink("https://buy.stripe.com/test_example", "partial", 5000), false);
+  assert.equal(
+    wrongPaymentLink(`${CONTRACT_PLANS.upfront.paymentLink}?client_reference_id=draft-1`, "upfront", 7000),
+    false,
+  );
+  assert.equal(
+    wrongPaymentLink(`${CONTRACT_PLANS.partial.paymentLink}?client_reference_id=draft-1`, "upfront", 7000),
+    true,
+  );
+});
+
+test("buy.stripe.com links keep existing query params and gain this contract's client_reference_id", () => {
+  const tagged = withClientReferenceId(CONTRACT_PLANS.upfront.paymentLink, "11111111-1111-4111-8111-111111111111");
+  const url = new URL(tagged);
+  assert.equal(url.origin + url.pathname, CONTRACT_PLANS.upfront.paymentLink);
+  assert.equal(url.searchParams.get("client_reference_id"), "11111111-1111-4111-8111-111111111111");
+  const again = withClientReferenceId(tagged, "11111111-1111-4111-8111-111111111111");
+  assert.equal(new URL(again).searchParams.getAll("client_reference_id").length, 1);
+  const withEmail = withClientReferenceId(
+    `${CONTRACT_PLANS.partial.paymentLink}?prefilled_email=billing%40firm.example`,
+    "22222222-2222-4222-8222-222222222222",
+  );
+  const parsed = new URL(withEmail);
+  assert.equal(parsed.searchParams.get("prefilled_email"), "billing@firm.example");
+  assert.equal(parsed.searchParams.get("client_reference_id"), "22222222-2222-4222-8222-222222222222");
+  assert.equal(withClientReferenceId("https://example.com/pay", "draft-1"), "https://example.com/pay");
+  assert.equal(canonicalPaymentLink(CONTRACT_PLANS.upfront.paymentLinkId), CONTRACT_PLANS.upfront.paymentLink);
+  assert.equal(canonicalPaymentLink(tagged), CONTRACT_PLANS.upfront.paymentLink);
 });

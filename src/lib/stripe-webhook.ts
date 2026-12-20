@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { CONTRACT_PLANS } from "./contracts";
+import { canonicalPaymentLink } from "./contracts";
 
 const TOLERANCE_SECONDS = 300;
 
@@ -10,6 +10,7 @@ export type CheckoutPayment = {
   paymentLink: string | null;
   inquiryId: string | null;
   draftId: string | null;
+  clientReferenceId: string | null;
   paid: boolean;
 };
 
@@ -49,6 +50,17 @@ function meta(object: Record<string, unknown>, keys: string[]) {
   return "";
 }
 
+/** Checkout Sessions send `payment_link` as a `plink_...` ID, or occasionally as an expanded object. */
+function paymentLinkValue(session: Record<string, unknown>) {
+  const raw = session.payment_link;
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  if (raw && typeof raw === "object") {
+    const id = text((raw as Record<string, unknown>).id);
+    if (id) return id;
+  }
+  return meta(session, ["payment_link", "paymentLink", "payment_link_url"]) || null;
+}
+
 /** Pulls the checkout fields used to mark a contract paid. */
 export function parseCheckoutCompleted(body: unknown): CheckoutPayment | null {
   if (!body || typeof body !== "object") return null;
@@ -62,17 +74,14 @@ export function parseCheckoutCompleted(body: unknown): CheckoutPayment | null {
   const details = session.customer_details && typeof session.customer_details === "object" ? (session.customer_details as Record<string, unknown>) : {};
   const email = (text(session.customer_email) || text(details.email)).toLowerCase() || null;
   const amount = typeof session.amount_total === "number" && Number.isFinite(session.amount_total) ? Math.round(session.amount_total) : null;
-  const paymentLink =
-    text(session.payment_link) ||
-    meta(session, ["payment_link", "paymentLink", "payment_link_url"]) ||
-    null;
   return {
     sessionId,
     email,
     amountCents: amount,
-    paymentLink,
-    inquiryId: meta(session, ["inquiry_id", "inquiryId"]) || text(session.client_reference_id) || null,
+    paymentLink: paymentLinkValue(session),
+    inquiryId: meta(session, ["inquiry_id", "inquiryId"]) || null,
     draftId: meta(session, ["draft_id", "draftId", "contract_id"]) || null,
+    clientReferenceId: text(session.client_reference_id) || null,
     paid: session.payment_status === "paid" || session.status === "complete",
   };
 }
@@ -93,17 +102,23 @@ function sameEmail(a: string | null | undefined, b: string | null) {
 
 function linkMatches(stored: string, incoming: string | null) {
   if (!incoming) return false;
-  const left = stored.trim();
-  const right = incoming.trim();
-  if (!left || !right) return false;
-  if (left === right) return true;
-  return Object.values(CONTRACT_PLANS).some((plan) => plan.paymentLink === left && (right.includes(plan.paymentLink) || plan.paymentLink.includes(right)));
+  const left = canonicalPaymentLink(stored);
+  const right = canonicalPaymentLink(incoming);
+  return Boolean(left && right && left === right);
 }
 
-/** Picks one contract draft for a completed checkout. Metadata wins, then email, then payment link. */
+/**
+ * Picks one contract draft for a completed checkout.
+ * Session ID wins (duplicate webhooks), then client_reference_id as the contract ID,
+ * then metadata, then email, then an unambiguous payment-link / plink_ match.
+ */
 export function matchCheckoutPayment(payment: CheckoutPayment, rows: PaymentCandidate[]) {
   const already = rows.find((row) => row.stripeSessionId === payment.sessionId);
   if (already) return already;
+  if (payment.clientReferenceId) {
+    const byContract = rows.find((row) => row.draftId === payment.clientReferenceId);
+    if (byContract) return byContract;
+  }
   if (payment.draftId) {
     const byDraft = rows.find((row) => row.draftId === payment.draftId);
     if (byDraft) return byDraft;
