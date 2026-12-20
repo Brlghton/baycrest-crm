@@ -15,6 +15,7 @@ type Item = {
   email: string;
   when: string;
   stage: ContractStage;
+  paid: boolean;
   phone: string;
   bookedStart: string;
   bookedEvent: string;
@@ -59,6 +60,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
     { label: "Drafts", matches: (i: Item) => i.stage === "draft" },
     { label: "Awaiting signature", matches: (i: Item) => ["awaiting_baycrest", "sent_to_firm", "firm_opened"].includes(i.stage) },
     { label: "Signed", matches: (i: Item) => i.stage === "signed" },
+    { label: "Paid", matches: (i: Item) => i.paid },
   ];
   const filters = groups.map(({ label, matches }) => ({ label, count: items.filter(matches).length }));
   const visible = items.filter(groups[active].matches).filter(i =>
@@ -95,6 +97,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
               </div>
               <div className="flex items-center justify-end gap-3">
                 <ChipPill label={STAGE_LABEL[i.stage]} chip={STAGE_CHIP[i.stage]} />
+                {i.paid ? <ChipPill label="Paid" chip={STAGE_CHIP.signed} /> : null}
                 <Link
                   href={`/contracts/${i.id}`}
                   className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-canvas hover:bg-ink/85"

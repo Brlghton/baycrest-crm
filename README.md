@@ -4,7 +4,7 @@ Private desk for Brighton Christensen at Baycrest Systems. Pages:
 
 - **Inbound** — leads posted in from the Meta lead form and bookings.
 - **LinkedIn** — 20 connection requests each weekday, then the free action plan message.
-- **Contracts** — DocuSeal and Stripe sending for booked firms.
+- **Contracts** — DocuSeal and Stripe sending for booked firms. Stripe marks a row Paid after checkout.
 
 The whole app sits behind one password. There is no account system and no seeded data.
 
@@ -35,6 +35,7 @@ Open the URL Next prints and sign in with `APP_PASSWORD`.
 | `INQUIRY_WEBHOOK_SECRET` | Yes | Shared secret for `POST /api/inquiries`. |
 | `DATABASE_URL_UNPOOLED` | No | Direct Neon URL. Migrations prefer this when it is set. |
 | `APP_TIMEZONE` | No | IANA timezone for “due today”. Defaults to `America/Toronto`. |
+| `STRIPE_WEBHOOK_SECRET` | No | Signing secret for `POST /api/contracts/stripe`. The app runs without it; the endpoint then rejects every request. |
 
 Set the four required variables in the Vercel project for Production (and Preview, if you use it). Do not commit `.env.local`.
 
