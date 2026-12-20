@@ -27,6 +27,7 @@ import {
   isEmail,
   isLive,
   totalDue,
+  withClientReferenceId,
   type ContractPlan,
   type DraftTerms,
 } from "@/lib/contracts";
@@ -48,7 +49,7 @@ function toForm(d: ContractDraft, today: string): Form {
     batches: String(d.batches),
     consultationsPerBatch: String(d.consultationsPerBatch),
     pricePerConsultation: String(d.pricePerConsultation),
-    paymentLink: d.paymentLink,
+    paymentLink: withClientReferenceId(d.paymentLink, d.id),
     exclusivityArea: d.exclusivityArea,
     specialTerms: d.specialTerms,
     qualificationCriteria: d.qualificationCriteria,
@@ -117,10 +118,15 @@ export function ContractPanel({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
+  function taggedForm() {
+    return { ...form, paymentLink: withClientReferenceId(form.paymentLink, draft.id) };
+  }
+
   function save() {
     if (locked || !dirty.current) return;
     dirty.current = false;
-    const values = form;
+    const values = taggedForm();
+    setForm(values);
     start(async () => {
       apply(await saveContractDraft(inquiryId, values));
     });
@@ -130,7 +136,8 @@ export function ContractPanel({
     setError(null);
     // Open the tab inside the click so the browser does not block it, then point it at DocuSeal.
     const tab = window.open("about:blank", "_blank");
-    const values = form;
+    const values = taggedForm();
+    setForm(values);
     start(async () => {
       const result = await sendContract(inquiryId, values);
       dirty.current = false;
@@ -147,7 +154,9 @@ export function ContractPanel({
     if (next === plan) return;
     start(async () => {
       const result = await chooseContractPlan(inquiryId, next);
-      if (apply(result) && result.ok) setForm((f) => ({ ...f, paymentLink: result.draft.paymentLink }));
+      if (apply(result) && result.ok) {
+        setForm((f) => ({ ...f, paymentLink: withClientReferenceId(result.draft.paymentLink, result.draft.id) }));
+      }
     });
   }
 
@@ -292,7 +301,14 @@ export function ContractPanel({
           </div>
         </Field>
         <Field label="Payment link" wide>
-          {input("paymentLink", { placeholder: "Paste the payment link" })}
+          <Textarea
+            value={form.paymentLink}
+            onChange={(e) => set("paymentLink", e.target.value)}
+            onBlur={save}
+            disabled={locked}
+            placeholder="Paste the payment link"
+            className="min-h-20 break-all font-normal"
+          />
         </Field>
         <Field label="Exclusivity area" wide>
           {input("exclusivityArea", { placeholder: "e.g. Harris County, Texas" })}

@@ -19,6 +19,7 @@ import {
   isEmail,
   isLive,
   totalDue,
+  withClientReferenceId,
   wrongPaymentLink,
   type DraftTerms,
 } from "@/lib/contracts";
@@ -73,9 +74,11 @@ export async function saveContractDraft(
   const found = await load(inquiryId);
   if (!found) return { ok: false, error: "Inquiry not found." };
   if (locked(found.draft)) return { ok: false, error: "Already sent. Start over to edit.", draft: found.draft };
+  const terms = cleanTerms(input);
+  terms.paymentLink = withClientReferenceId(terms.paymentLink, found.draft.id);
   const [draft] = await db
     .update(contractDrafts)
-    .set({ ...cleanTerms(input), updatedAt: new Date() })
+    .set({ ...terms, updatedAt: new Date() })
     .where(eq(contractDrafts.id, found.draft.id))
     .returning();
   return { ok: true, draft };
@@ -99,6 +102,7 @@ export async function sendContract(
   if (!docusealConnected()) return { ok: false, error: "DocuSeal is not connected yet.", draft: found.draft };
 
   const terms = cleanTerms(input);
+  terms.paymentLink = withClientReferenceId(terms.paymentLink, found.draft.id);
   const { plan } = found.draft;
   if (!isContractPlan(plan)) return { ok: false, error: "Choose upfront or partial first.", draft: found.draft };
   if (!isEmail(terms.signerEmail)) return { ok: false, error: "Add the signer email first.", draft: found.draft };
@@ -232,7 +236,11 @@ export async function chooseContractPlan(inquiryId: string, plan: string): Promi
   if (locked(found.draft)) return { ok: false, error: "Already sent. Start over to change it.", draft: found.draft };
   const [draft] = await db
     .update(contractDrafts)
-    .set({ plan, paymentLink: CONTRACT_PLANS[plan].paymentLink, updatedAt: new Date() })
+    .set({
+      plan,
+      paymentLink: withClientReferenceId(CONTRACT_PLANS[plan].paymentLink, found.draft.id),
+      updatedAt: new Date(),
+    })
     .where(eq(contractDrafts.id, found.draft.id))
     .returning();
   await db.update(inquiries).set({ contractsRemovedAt: null }).where(eq(inquiries.id, inquiryId));
