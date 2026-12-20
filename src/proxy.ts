@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/inquiries" ||
     pathname === "/api/inquiries/booked" ||
     pathname === "/api/contracts/docuseal" ||
+    pathname === "/api/contracts/stripe" ||
     pathname === "/api/contracts/cron" ||
     pathname === "/api/intake/cron" ||
     pathname === "/api/outreach/replies/cron" ||

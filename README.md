@@ -1,9 +1,10 @@
 # Baycrest desk
 
-Private desk for Brighton Christensen at Baycrest Systems. Two pages:
+Private desk for Brighton Christensen at Baycrest Systems. Pages:
 
-- **Inquiries** — leads posted in from the Meta lead form.
-- **Outreach** — today’s Loom cadence, the people sheet, and metrics.
+- **Inbound** — leads posted in from the Meta lead form and bookings.
+- **LinkedIn** — 20 connection requests each weekday, then the free action plan message.
+- **Contracts** — DocuSeal and Stripe sending for booked firms. Stripe marks a row Paid after checkout.
 
 The whole app sits behind one password. There is no account system and no seeded data.
 
@@ -34,6 +35,7 @@ Open the URL Next prints and sign in with `APP_PASSWORD`.
 | `INQUIRY_WEBHOOK_SECRET` | Yes | Shared secret for `POST /api/inquiries`. |
 | `DATABASE_URL_UNPOOLED` | No | Direct Neon URL. Migrations prefer this when it is set. |
 | `APP_TIMEZONE` | No | IANA timezone for “due today”. Defaults to `America/Toronto`. |
+| `STRIPE_WEBHOOK_SECRET` | No | Signing secret for `POST /api/contracts/stripe`. The app runs without it; the endpoint then rejects every request. |
 
 Set the four required variables in the Vercel project for Production (and Preview, if you use it). Do not commit `.env.local`.
 
@@ -115,27 +117,13 @@ An empty body, or anything that is not a JSON object, is `400`.
 
 New inquiries start as **New**. On the Inquiries page, set **Contacted**, **Booked**, or **Not a fit**, and keep notes on the lead.
 
-## Outreach
+## LinkedIn
 
-**The Follow-up column drives the sequence.** Setting someone to Loom sent starts it. There are no calls. The steps are business days after the day the Loom was sent, and the pathway comes from Primary and from which contact details the person has.
+Each weekday the LinkedIn page lists 20 people. Copy the note, open the profile, and mark Connect. After they accept, copy the free action plan message and mark Sent. Two days later, one follow up is due. Status, replies, and booked calls stay on the same page.
 
-- **Email only** (Primary is Email): day 0 Loom emailed, then follow-ups in the same thread on days 2, 5, 9 and 12. Day 15 is marked Dead lead if there is no reply.
-- **LinkedIn primary** (Primary is LinkedIn, has an email): day 0 Loom on LinkedIn, day 2 LinkedIn follow-up, day 4 first email with the Loom, day 7 LinkedIn follow-up, days 10 and 13 email follow-ups, day 15 Dead lead.
-- **LinkedIn only** (no email): the same days as LinkedIn primary, every step on LinkedIn.
+Interview email outreach stopped on 2026-12-19. `/outreach/email` redirects to LinkedIn. Historical email columns stay on `prospects`. Leftover Vercel Queue deliveries to `/api/queues/email-send` are skipped and not sent.
 
-LinkedIn steps are a message once connected, otherwise a note on the invite. A step never shows the same business day as the one before it, so someone who is behind sees one step at a time. Weekends and U.S. holidays (federal ones plus the Friday after Thanksgiving) are skipped. An Outcome of Positive reply, Negative reply, Booked or Closed takes a person off the sequence. No reply keeps it going. Done on day 15 sets Dead lead.
-
-**Today** lists the step that is due or overdue, with Next 2 days (business days) underneath. Done moves the person to that step's Status, the same as picking it from the Status column, and logs the touch for Metrics.
-
-**People** is a spreadsheet. Click a cell to edit it; it saves on Enter or when you leave it. Click a column header to sort or filter it. Status options are edited from the Status header menu. Outcome is one of No reply, Positive reply, Negative reply, Booked, or Closed. Import a CSV or a Google Sheet shared as anyone with the link. Column names such as LinkedIn, LinkedIn URL, Website, and Status are recognized. Duplicate email, LinkedIn URL, or the same name and firm are skipped.
-
-**Metrics** follows the outreach funnel. Looms sent are people with a Loom date, or a Follow-up step at or past Loom sent. Looms viewed are those sent Looms with at least one view recorded by a Loom sync. Average watch time is the average completion rate across viewed Looms only, shown as "35% of video"; if a video duration is known, an approximate m:ss time appears under it. Until the first sync, Looms viewed is 0 and Average watch time is n/a. Replies, positive reply rate (positive outcomes ÷ replies, or n/a when there are no replies), booked, and closed come from each person's Outcome. The weekly table uses the same Looms sent and Looms viewed rules. A Loom Made checkbox on the person is tracking only and is not a metric box.
-
-All Outreach data loads once per visit, so switching Today, People, and Metrics never waits on the server. Large tables render only the rows on screen.
-
-Migration `0001_outreach_cadence` adds outreach statuses, touch events, and the spreadsheet columns. It also inserts the five default statuses. No sample people are inserted.
-
-Migration `0017_loom_views` adds per-person Loom view fields (`loom_views`, `loom_watch_seconds`, `loom_watch_percent`, `loom_last_viewed_at`, `loom_stats_synced_at`). A periodic checker posts to `POST /api/outreach/loom-stats` with `Authorization: Bearer LOOM_SYNC_SECRET` (or the `x-loom-sync-secret` header). If `LOOM_SYNC_SECRET` is unset, `CRON_SECRET` is accepted. The body is `{ "items": [{ "id", "name", "email", "firm", "title", "loomUrl", "views", "watchPercent", "watchSeconds", "durationSeconds", "lastViewedAt" }] }`. Contacts match by id, email, name, name and firm, or a unique name in the video title. `durationSeconds` is optional and fills an approximate `watchSeconds` when `watchPercent` is present.
+Import a CSV or a Google Sheet shared as anyone with the link. Duplicate email, LinkedIn URL, or the same name and firm are skipped.
 
 ## Cold Calls
 

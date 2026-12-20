@@ -4,32 +4,39 @@
  * Offer (2026-12-09): $7,000 USD upfront for 10 qualified leads ($700 each).
  * A qualified lead is a person who submits the form and meets the firm's agreed criteria. It counts even if the firm never reaches or books them.
  * A lead that does not fit is replaced free if the firm flags it within 5 business days with a reason.
- * $200 is refunded per lead not delivered, for up to 10 leads within 60 days of cleared payment. Never promise that 10 will be delivered.
+ * Upfront refund (2026-12-19): if fewer than 10 qualified leads are delivered within 60 days, refund the full upfront payment minus actual ad spend and media costs.
+ * Never promise that 10 will be delivered.
  * Follow up texting is not built, so it is not part of the offer.
  *
  * DocuSeal template: v4, 7393700 (https://docuseal.com/templates/7393700), for $7,000 upfront for 10 qualified leads.
+ * Partial plan template: 7432349, for $5,000 plus $200 per lead delivered.
  * Same field names as v3 (7393642): "Leads per Batch" and "Fee per Lead", and no "Booking Calendar" field.
  * Call Window and Call Hours are not on v4 and are not sent.
  * The old v2 draft for the earlier $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
  */
 export const DOCUSEAL_TEMPLATE_ID = 7393700;
+export const DOCUSEAL_PARTIAL_TEMPLATE_ID = 7432349;
+export const DOCUSEAL_TEMPLATE_IDS = [DOCUSEAL_TEMPLATE_ID, DOCUSEAL_PARTIAL_TEMPLATE_ID] as const;
+/** Shown on the upfront contract. Partial still uses the $200 per delivered lead fee. */
+export const UPFRONT_REFUND_RULE =
+  "If fewer than 10 qualified leads are delivered within 60 days, the refund is the full upfront payment minus actual ad spend and media costs.";
 export const BAYCREST_ROLE = "Baycrest";
 export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
 /** Leads per batch: up to 10 qualified leads. */
 export const DEFAULT_CONSULTATIONS_PER_BATCH = 10;
-/** The Fee per Consultation, now the refund per lead: $200 refunded for each qualified lead not delivered. */
+/** Partial plan fee per delivered lead: $200. Upfront still stores 200 so DocuSeal "Fee per Lead" stays filled. */
 export const DEFAULT_PRICE_PER_CONSULTATION = 200;
 /**
- * Non refundable ad and setup fund per batch: $5,000. Plus the $2,000 fee (10 leads x $200),
- * one batch totals $7,000. Refunds never go past $2,000.
+ * Ad and setup fund per batch: $5,000. Plus the $2,000 fee (10 leads x $200),
+ * one batch totals $7,000.
  */
 export const DEFAULT_AD_AND_SETUP_FUND = 5000;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /**
  * The two ways a firm can pay for 10 qualified leads. Each has its own DocuSeal template and live Stripe link.
- * upfront: $7,000 at signing, $200 refunded per lead not delivered.
+ * upfront: $7,000 at signing. Short delivery refunds the full upfront payment minus actual ad spend and media costs.
  * partial: $5,000 at signing, then $200 invoiced per lead delivered.
  */
 export const CONTRACT_PLANS = {
@@ -41,7 +48,7 @@ export const CONTRACT_PLANS = {
   },
   partial: {
     label: "Partial: $5,000 + $200 per lead",
-    templateId: 7432349,
+    templateId: DOCUSEAL_PARTIAL_TEMPLATE_ID,
     paymentLink: "https://buy.stripe.com/7sY28r8NcaEl9oQdXi48006",
     linkTotal: 5000,
   },

@@ -193,7 +193,7 @@ export const prospects = pgTable(
     liRepliedAt: timestamp("li_replied_at", { withTimezone: true }),
     liBookedAt: timestamp("li_booked_at", { withTimezone: true }),
     liSkippedAt: timestamp("li_skipped_at", { withTimezone: true }),
-    /** Current manual email interview status. Null or pending means still queued. */
+    /** Historical interview email status. The Email tab is retired; columns stay for old rows. */
     emailFlow: text("email_flow").$type<EmailFlow>(),
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
     emailRepliedAt: timestamp("email_replied_at", { withTimezone: true }),
@@ -324,10 +324,17 @@ export const contractDrafts = pgTable(
     lastEvent: text("last_event"),
     statusCheckedAt: timestamp("status_checked_at", { withTimezone: true }),
     docusealError: text("docuseal_error"),
+    /** Set when Stripe checkout.session.completed matches this draft. */
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paidAmountCents: integer("paid_amount_cents"),
+    stripeSessionId: text("stripe_session_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("contract_drafts_submission_idx").on(table.docusealSubmissionId)],
+  (table) => [
+    index("contract_drafts_submission_idx").on(table.docusealSubmissionId),
+    index("contract_drafts_stripe_session_idx").on(table.stripeSessionId),
+  ],
 );
 
 export type Inquiry = typeof inquiries.$inferSelect;

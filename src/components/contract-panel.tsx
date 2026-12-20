@@ -20,6 +20,7 @@ import {
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PRICE_PER_CONSULTATION,
   STAGE_LABEL,
+  UPFRONT_REFUND_RULE,
   clampInt,
   contractStage,
   formatUsd,
@@ -197,9 +198,25 @@ export function ContractPanel({
           </button>
         ))}
       </div>
+      {draft.paidAt && stage === "draft" ? (
+        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
+          <ChipPill label="Paid" chip={STAGE_CHIP.signed} />
+          <span className="text-xs text-ink/60">
+            Paid {formatWhen(draft.paidAt, zone)}
+            {draft.paidAmountCents != null ? ` · $${(draft.paidAmountCents / 100).toLocaleString("en-US")}` : ""}
+          </span>
+        </section>
+      ) : null}
       {stage !== "draft" ? (
         <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
           <ChipPill label={STAGE_LABEL[stage]} chip={STAGE_CHIP[stage]} />
+          {draft.paidAt ? <ChipPill label="Paid" chip={STAGE_CHIP.signed} /> : null}
+          {draft.paidAt ? (
+            <span className="text-xs text-ink/60">
+              Paid {formatWhen(draft.paidAt, zone)}
+              {draft.paidAmountCents != null ? ` · $${(draft.paidAmountCents / 100).toLocaleString("en-US")}` : ""}
+            </span>
+          ) : null}
           {draft.sentAt ? <span className="text-xs text-ink/60">Created {formatWhen(draft.sentAt, zone)}</span> : null}
           {draft.baycrestSignedAt ? (
             <span className="text-xs text-ink/60">You signed {formatWhen(draft.baycrestSignedAt, zone)}</span>
@@ -262,7 +279,13 @@ export function ContractPanel({
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
-        <Field label={plan === "upfront" ? "Refund per lead not delivered (USD)" : "Fee per delivered lead (USD)"}>{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        {plan === "upfront" ? (
+          <Field label="Refund if fewer than 10 leads" wide>
+            <p className="rounded-xl border border-ink/10 bg-deep px-3 py-3 text-sm font-normal leading-5">{UPFRONT_REFUND_RULE}</p>
+          </Field>
+        ) : (
+          <Field label="Fee per delivered lead (USD)">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        )}
         <Field label={plan === "upfront" ? "Total due" : "Due at signing"} wide>
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}

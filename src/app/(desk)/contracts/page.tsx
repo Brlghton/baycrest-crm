@@ -37,6 +37,7 @@ export default async function ContractsPage() {
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
       stage: current ? contractStage(current) : ("draft" as const),
+      paid: Boolean(current?.paidAt),
       phone: inquiry.phone ?? "",
       bookedStart: booking.bookedStart,
       bookedEvent: booking.bookedStart ? "Intro call" : booking.bookedEvent,

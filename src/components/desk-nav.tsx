@@ -3,13 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileSignature, Inbox, LogOut, Mail, UserPlus } from "lucide-react";
+import { FileSignature, Inbox, LogOut, UserPlus } from "lucide-react";
 import { logout } from "@/app/login/actions";
 
 const links = [
   { href: "/inquiries", label: "Inbound", icon: Inbox },
   { href: "/outreach", label: "LinkedIn", icon: UserPlus },
-  { href: "/outreach/email", label: "Email", icon: Mail },
   { href: "/contracts", label: "Contracts", icon: FileSignature },
 ];
 

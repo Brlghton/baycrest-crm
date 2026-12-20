@@ -42,15 +42,9 @@ export function MetricsView({
         <Tile href="/outreach" label="Connects today" value={`${snap.connects.todayCount}/${LI_DAILY_GOAL}`} />
         <Tile href="/outreach" label="Connects this week" value={`${snap.connects.weekCount}/${LI_WEEK_GOAL}`} />
         <Tile href="/outreach" label="Accepted" value={snap.accepted} />
-        <Tile href="/outreach" label="LinkedIn asks" value={snap.asks} />
-        <Tile
-          href="/outreach/email"
-          label="Emails sent"
-          value={snap.emailSent}
-          hint={`${snap.emails.todayCount} today · ${snap.emails.weekCount} this week`}
-        />
+        <Tile href="/outreach" label="Messages sent" value={snap.asks} />
         <Tile label="Replies" value={snap.replies} />
-        <Tile label="Interviews booked" value={snap.booked} />
+        <Tile label="Calls booked" value={snap.booked} />
         <Tile
           href="/contracts"
           label="Deals signed"

@@ -12,11 +12,11 @@ export default async function OutreachPage({
 }) {
   const params = await searchParams;
   const tab = firstParam(params.tab);
-  if (tab === "email") redirect("/outreach/email");
+  if (tab === "email") redirect("/outreach");
   if (tab === "metrics") redirect("/metrics");
   const [{ people }, templates] = await Promise.all([loadOutreach(), loadFlowTemplates()]);
   // Read after loadOutreach, which checks the sign in.
   const undo = (await readUndo("linkedin")).at(-1)?.label;
   const zone = appTimeZone();
-  return <ChannelDesk channel="linkedin" people={people} templates={templates} today={todayISO(new Date(), zone)} zone={zone} undo={undo} />;
+  return <ChannelDesk people={people} templates={templates} today={todayISO(new Date(), zone)} zone={zone} undo={undo} />;
 }
