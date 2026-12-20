@@ -1,7 +1,6 @@
 import { addDays, formatWhen, todayISO } from "./dates";
 import { safeWebUrl } from "./links";
 import { hasReplied } from "./outcomes";
-import { isEmailQueue } from "./queues";
 import { isRejected } from "./verify-flags";
 import {
   FLOW_EMAIL_BODY,
@@ -61,6 +60,9 @@ export const DEFAULT_FLOW_TEMPLATES: FlowTemplates = {
 /** Earlier default wording. A saved copy of one of these (an old open tab can save it back) shows the current default. */
 const RETIRED_TEMPLATES = new Set<string>([
   "how {firm} handles intake",
+  "Hi {firstName}, I am interviewing PI firm owners about how they get cases and handle intake. Open to connecting?",
+  "Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.\n\nOpen to a 15 minute call? I will also send you a few simple ways to use AI at your firm.",
+  "Hi {firstName}, did you see my last message? Would 15 minutes this week work for a short call?",
   "Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.\n\nIt is a 15 minute call, and I will send you a short summary of what other owners told me. Would you be open to it?",
   "15 minutes on how {firm} gets cases",
   "Hi {firstName},\n\nI run Baycrest Systems. I am interviewing personal injury firm owners about how they get cases, how they handle intake and follow up, and where AI is useful or not.\n\nIt is a 15 minute call about how {firm} does it. In return I will send you a short summary of what other owners told me. If you are happy to be featured, I can post a short clip with your name and firm on LinkedIn, Instagram and Facebook. You approve it first, and keeping it private is completely fine too.\n\nWould you be open to it? Just reply with a time that works.\n\nBrighton\nBaycrest Systems",
@@ -195,15 +197,13 @@ export type DealCounts = { signed: number; inProgress: number; drafts: number };
 export function flowSnapshot(people: FlowStamp[], today: string, zone: string, deals: DealCounts) {
   let accepted = 0;
   let asks = 0;
-  let emailSent = 0;
   let replies = 0;
   let booked = 0;
   for (const person of people) {
     if (person.liAcceptedAt) accepted += 1;
     if (person.liInterviewAskedAt) asks += 1;
-    if (person.emailSentAt) emailSent += 1;
-    if (person.liRepliedAt || person.emailRepliedAt) replies += 1;
-    if (person.liBookedAt || person.emailBookedAt) booked += 1;
+    if (person.liRepliedAt) replies += 1;
+    if (person.liBookedAt) booked += 1;
   }
   return {
     connects: countByDay(
@@ -211,14 +211,8 @@ export function flowSnapshot(people: FlowStamp[], today: string, zone: string, d
       today,
       zone,
     ),
-    emails: countByDay(
-      people.map((person) => person.emailSentAt),
-      today,
-      zone,
-    ),
     accepted,
     asks,
-    emailSent,
     replies,
     booked,
     deals,
@@ -236,12 +230,9 @@ type Sortable = {
   email: string | null;
 };
 
-export function compareOutreachRows(a: Sortable, b: Sortable, channel: "linkedin" | "email") {
+export function compareOutreachRows(a: Sortable, b: Sortable) {
   const blank = (name: string) => (name.trim() ? 1 : 0);
-  const ready = (person: Sortable) => {
-    const value = channel === "linkedin" ? person.linkedinUrl : person.email;
-    return value?.trim() ? 0 : 1;
-  };
+  const ready = (person: Sortable) => (person.linkedinUrl?.trim() ? 0 : 1);
   const owner = (role: string | null) => (looksLikeOwner(role) ? 0 : 1);
   return (
     blank(a.name) - blank(b.name) ||
@@ -365,24 +356,17 @@ function untouched(p: BatchPerson) {
 }
 
 /**
- * Today's list for one channel: everyone already sent today, then the next people in line up to the daily goal.
- * Weekends add nobody new.
+ * Today's LinkedIn list: everyone already sent today, then the next people in line up to the daily goal.
+ * Weekends add nobody new. People already emailed stay out so nobody is contacted twice.
  */
-export function todayBatch<T extends BatchPerson>(people: T[], channel: "linkedin" | "email", today: string, zone: string) {
-  const goal = channel === "linkedin" ? LI_DAILY_GOAL : EMAIL_DAILY_GOAL;
-  const sentAt = (p: T) => (channel === "linkedin" ? p.liConnectSentAt : p.emailSentAt);
-  const sent = people.filter((p) => isoInZone(sentAt(p), zone) === today);
-  const listName = channel === "linkedin" ? "LinkedIn list" : "Email list";
+export function todayBatch<T extends BatchPerson>(people: T[], today: string, zone: string) {
+  const sent = people.filter((p) => isoInZone(p.liConnectSentAt, zone) === today);
   const waiting = isWeekend(today)
     ? []
     : people
-        .filter((p) => {
-          if (!untouched(p)) return false;
-          if (channel === "email") return isEmailQueue(p);
-          return !!safeWebUrl(p.linkedinUrl) && (!p.linkedinStatus || p.linkedinStatus === "not_connected");
-        })
-        .sort((a, b) => Number(b.listTag === listName) - Number(a.listTag === listName) || compareOutreachRows(a, b, channel))
-        .slice(0, Math.max(0, goal - sent.length));
+        .filter((p) => untouched(p) && !!safeWebUrl(p.linkedinUrl) && (!p.linkedinStatus || p.linkedinStatus === "not_connected"))
+        .sort((a, b) => Number(b.listTag === "LinkedIn list") - Number(a.listTag === "LinkedIn list") || compareOutreachRows(a, b))
+        .slice(0, Math.max(0, LI_DAILY_GOAL - sent.length));
   return [...waiting, ...sent];
 }
 
@@ -400,46 +384,32 @@ type MetricPerson = {
 
 export type MetricKey = "sent" | "messaged" | "replies" | "positive" | "booked";
 
-export const METRICS = {
-  linkedin: [
-    { key: "sent", label: "Invites sent" },
-    { key: "messaged", label: "Messages sent" },
-    { key: "replies", label: "Total replies" },
-    { key: "positive", label: "Positive replies" },
-    { key: "booked", label: "Calls booked" },
-  ],
-  email: [
-    { key: "sent", label: "Sent" },
-    { key: "replies", label: "Total replies" },
-    { key: "positive", label: "Positive replies" },
-    { key: "booked", label: "Calls booked" },
-  ],
-} as const satisfies Record<"linkedin" | "email", readonly { key: MetricKey; label: string }[]>;
+export const METRICS = [
+  { key: "sent", label: "Invites sent" },
+  { key: "messaged", label: "Messages sent" },
+  { key: "replies", label: "Total replies" },
+  { key: "positive", label: "Positive replies" },
+  { key: "booked", label: "Calls booked" },
+] as const satisfies readonly { key: MetricKey; label: string }[];
 
 /**
- * Whether a person counts toward a metric, and when it happened. Total replies is every answer.
+ * Whether a person counts toward a LinkedIn metric, and when it happened. Total replies is every answer.
  * Positive means replied or booked, so changing a reply to Not interested takes it out of Positive only.
  */
-export function metricEvent(p: MetricPerson, channel: "linkedin" | "email", key: MetricKey) {
-  const li = channel === "linkedin";
-  const flow = li ? p.liFlow : p.emailFlow;
-  const repliedAt = li ? p.liRepliedAt : p.emailRepliedAt;
-  const bookedAt = li ? p.liBookedAt : p.emailBookedAt;
-  if (key === "sent") {
-    const at = li ? p.liConnectSentAt : p.emailSentAt;
-    return { counts: Boolean(at), at };
-  }
+export function metricEvent(p: MetricPerson, key: MetricKey) {
+  const flow = p.liFlow;
+  if (key === "sent") return { counts: Boolean(p.liConnectSentAt), at: p.liConnectSentAt };
   if (key === "messaged") {
     const counts = Boolean(p.liInterviewAskedAt || p.liRepliedAt) || ["interview_asked", "replied", "booked"].includes(p.liFlow ?? "");
     return { counts, at: p.liInterviewAskedAt ?? p.liRepliedAt ?? p.liBookedAt };
   }
-  if (key === "replies") return { counts: flow === "replied" || flow === "booked" || flow === "not_interested", at: repliedAt ?? bookedAt };
-  if (key === "positive") return { counts: flow === "replied" || flow === "booked", at: repliedAt ?? bookedAt };
-  return { counts: flow === "booked", at: bookedAt };
+  if (key === "replies") return { counts: flow === "replied" || flow === "booked" || flow === "not_interested", at: p.liRepliedAt ?? p.liBookedAt };
+  if (key === "positive") return { counts: flow === "replied" || flow === "booked", at: p.liRepliedAt ?? p.liBookedAt };
+  return { counts: flow === "booked", at: p.liBookedAt };
 }
 
-export function inMetric(p: MetricPerson, channel: "linkedin" | "email", key: MetricKey, scope: "week" | "total", today: string, zone: string) {
-  const { counts, at } = metricEvent(p, channel, key);
+export function inMetric(p: MetricPerson, key: MetricKey, scope: "week" | "total", today: string, zone: string) {
+  const { counts, at } = metricEvent(p, key);
   if (!counts || scope === "total") return counts;
   const day = isoInZone(at, zone);
   const monday = weekMonday(today);

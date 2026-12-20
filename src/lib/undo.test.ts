@@ -17,7 +17,7 @@ const person = {
 
 test("moving back to Accepted takes the message out of the count", () => {
   const back = { ...person, ...liRewind("accepted"), liFlow: "accepted" };
-  assert.equal(inMetric(back, "linkedin", "messaged", "total", "2026-12-17", "America/Toronto"), false);
+  assert.equal(inMetric(back, "messaged", "total", "2026-12-17", "America/Toronto"), false);
   assert.equal(back.liConnectSentAt, person.liConnectSentAt);
 });
 

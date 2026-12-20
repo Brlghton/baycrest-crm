@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const client = googleClient();
   const origin = request.nextUrl.origin;
   if (!client) {
-    return NextResponse.redirect(new URL("/outreach?tab=email&gmail=no_client", origin));
+    return NextResponse.redirect(new URL("/outreach", origin));
   }
   const state = crypto.randomUUID();
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");

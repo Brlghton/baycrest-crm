@@ -6,11 +6,7 @@ import { liFollowUpsDue,
   NOTE_LIMIT,
   compareOutreachRows,
   countByDay,
-  emailPressed,
   flowSnapshot,
-  gmailComposeHref,
-  liPressed,
-  matchesEmailFilter,
   matchesLiFilter,
   mergeTemplate,
   sanitizeTemplates,
@@ -48,11 +44,11 @@ test("daily counts use the app time zone and the weekday strip is Mon through Fr
   assert.equal(progress.weekCount, 4);
 });
 
-test("snapshot counts connects, asks, sends, unique replies, and bookings", () => {
+test("snapshot counts LinkedIn connects, messages, replies, and bookings", () => {
   const snap = flowSnapshot(
     [
       { liConnectSentAt: "2026-12-09T15:00:00Z", liAcceptedAt: "2026-12-09T16:00:00Z", liInterviewAskedAt: "2026-12-09T17:00:00Z" },
-      { liConnectSentAt: "2026-12-08T15:00:00Z", liRepliedAt: "2026-12-09T15:00:00Z", emailRepliedAt: "2026-12-09T18:00:00Z", liBookedAt: "2026-12-09T19:00:00Z" },
+      { liConnectSentAt: "2026-12-08T15:00:00Z", liRepliedAt: "2026-12-09T15:00:00Z", liBookedAt: "2026-12-09T19:00:00Z" },
       { emailSentAt: "2026-12-09T15:00:00Z", emailBookedAt: "2026-12-09T20:00:00Z" },
     ],
     today,
@@ -63,40 +59,28 @@ test("snapshot counts connects, asks, sends, unique replies, and bookings", () =
   assert.equal(snap.connects.weekCount, 2);
   assert.equal(snap.accepted, 1);
   assert.equal(snap.asks, 1);
-  assert.equal(snap.emailSent, 1);
-  assert.equal(snap.emails.todayCount, 1);
   assert.equal(snap.replies, 1);
-  assert.equal(snap.booked, 2);
+  assert.equal(snap.booked, 1);
   assert.equal(snap.deals.signed, 2);
-});
-
-test("gmail compose link is prefilled for the Baycrest account", () => {
-  const href = gmailComposeHref("ada@firm.example", "Quick question for Smith Law", "Hi Ada,\n\nHello");
-  assert.ok(href.startsWith("https://mail.google.com/mail/?"));
-  const params = new URL(href).searchParams;
-  assert.equal(params.get("view"), "cm");
-  assert.equal(params.get("fs"), "1");
-  assert.equal(params.get("authuser"), "brighton@baycrestgrowth.com");
-  assert.equal(params.get("to"), "ada@firm.example");
-  assert.equal(params.get("su"), "Quick question for Smith Law");
-  assert.match(params.get("body") ?? "", /Hi Ada/);
 });
 
 test("merge fills first name and firm and the connection note stays short", () => {
   const note = mergeTemplate(DEFAULT_FLOW_TEMPLATES.liNote, { name: "Dana Smith", firm: "Smith Law" });
   assert.match(note, /Hi Dana,/);
+  assert.match(note, /free action plan/);
   assert.ok(!note.includes("{"));
   assert.ok(note.length <= NOTE_LIMIT);
   assert.ok(DEFAULT_FLOW_TEMPLATES.liNote.length <= NOTE_LIMIT);
-  const mail = mergeTemplate(DEFAULT_FLOW_TEMPLATES.emailBody, { name: "", firm: "" });
-  assert.match(mail, /Hi there,/);
-  assert.match(mail, /your firm|intake and leads/);
+  const message = mergeTemplate(DEFAULT_FLOW_TEMPLATES.liDm, { name: "", firm: "" });
+  assert.match(message, /Hi there,/);
+  assert.match(message, /your firm/);
 });
 
 test("workflow copy stays plain", () => {
-  for (const text of Object.values(DEFAULT_FLOW_TEMPLATES)) {
+  for (const text of [DEFAULT_FLOW_TEMPLATES.liNote, DEFAULT_FLOW_TEMPLATES.liDm, DEFAULT_FLOW_TEMPLATES.liFollowUp]) {
     assert.ok(!/[-\u2013\u2014]/.test(text), text);
     assert.ok(!/consultation/i.test(text), text);
+    assert.ok(!/interview/i.test(text), text);
     assert.ok(!/bumping this up|circling back|bringing this up|just checking in|touching base/i.test(text), text);
     assert.ok(!/qualified leads|I help|our offer/i.test(text), text);
   }
@@ -110,19 +94,11 @@ test("saved templates fall back when blank and clip the note", () => {
   assert.equal(saved.emailBody, DEFAULT_FLOW_TEMPLATES.emailBody);
 });
 
-test("filters and status buttons follow the workflow", () => {
+test("filters follow the LinkedIn workflow", () => {
   assert.equal(matchesLiFilter(null, "queue"), true);
   assert.equal(matchesLiFilter("connect_sent", "queue"), false);
   assert.equal(matchesLiFilter("accepted", "follow"), true);
   assert.equal(matchesLiFilter("skipped", "done"), true);
-  assert.equal(matchesEmailFilter({ email: "a@b.com", emailFlow: null }, "queue"), true);
-  assert.equal(matchesEmailFilter({ email: "", emailFlow: null }, "needs_email"), true);
-  assert.equal(matchesEmailFilter({ email: "a@b.com", emailFlow: "sent" }, "queue"), false);
-  assert.equal(liPressed("connect_sent", true, "connect_note"), true);
-  assert.equal(liPressed("connect_sent", false, "connect_note"), false);
-  assert.equal(liPressed("connect_sent", false, "connect_plain"), true);
-  assert.equal(emailPressed("replied", "replied"), true);
-  assert.equal(emailPressed("not_interested", "not_interested"), true);
 });
 
 test("queue puts blank names first, then people who can be contacted, then owners", () => {
@@ -132,31 +108,35 @@ test("queue puts blank names first, then people who can be contacted, then owner
     { name: "", role: null, linkedinUrl: null, email: null },
     { name: "Bea", role: "Partner", linkedinUrl: null, email: "bea@firm.example" },
   ];
-  const linkedin = [...rows].sort((a, b) => compareOutreachRows(a, b, "linkedin")).map((row) => row.name);
+  const linkedin = [...rows].sort((a, b) => compareOutreachRows(a, b)).map((row) => row.name);
   assert.deepEqual(linkedin, ["", "Ada", "Bea", "Cara"]);
-  const email = [...rows].sort((a, b) => compareOutreachRows(a, b, "email")).map((row) => row.name);
-  assert.deepEqual(email, ["", "Ada", "Bea", "Cara"]);
 });
 
-test("today's batch is 20 untouched people plus anyone sent today, and nobody gets both channels", () => {
+test("today's batch is 20 untouched people plus anyone sent today, and emailed people stay out", () => {
   const base = {
     role: null, email: "a@firm.example", linkedinUrl: "https://www.linkedin.com/in/a", listTag: null, notes: "", linkedinStatus: "not_connected",
     step: null, outcome: null, loomSentAt: null, loomDraftAt: null, liFlow: null, liConnectSentAt: null, emailFlow: null, emailSentAt: null,
   };
   const people = Array.from({ length: 30 }, (_, i) => ({ ...base, name: `P${String(i).padStart(2, "0")}` }));
   const thursday = "2026-12-17";
-  assert.equal(todayBatch(people, "linkedin", thursday, "America/Toronto").length, 20);
-  assert.equal(todayBatch(people, "email", thursday, "America/Toronto").length, 20);
-  assert.equal(todayBatch(people, "linkedin", "2026-12-19", "America/Toronto").length, 0);
+  assert.equal(todayBatch(people, thursday, "America/Toronto").length, 20);
+  assert.equal(todayBatch(people, "2026-12-19", "America/Toronto").length, 0);
   const invited = { ...base, name: "Sent", liFlow: "connect_sent", liConnectSentAt: "2026-12-17T15:00:00Z" };
-  const linkedin = todayBatch([...people, invited], "linkedin", thursday, "America/Toronto");
+  const linkedin = todayBatch([...people, invited], thursday, "America/Toronto");
   assert.equal(linkedin.length, 20);
   assert.ok(linkedin.some((p) => p.name === "Sent"));
-  assert.ok(!todayBatch([invited], "email", thursday, "America/Toronto").length);
+  const emailed = { ...base, name: "Emailed", emailFlow: "sent", emailSentAt: "2026-12-16T15:00:00Z" };
+  assert.ok(!todayBatch([emailed], thursday, "America/Toronto").some((p) => p.name === "Emailed"));
 });
 
 test("saved copies of retired wording show the current default", () => {
-  const saved = sanitizeTemplates({ emailSubject: "15 minutes on how {firm} gets cases" });
+  const saved = sanitizeTemplates({
+    liNote: "Hi {firstName}, I am interviewing PI firm owners about how they get cases and handle intake. Open to connecting?",
+    liDm: "Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.\n\nOpen to a 15 minute call? I will also send you a few simple ways to use AI at your firm.",
+    emailSubject: "15 minutes on how {firm} gets cases",
+  });
+  assert.equal(saved.liNote, DEFAULT_FLOW_TEMPLATES.liNote);
+  assert.equal(saved.liDm, DEFAULT_FLOW_TEMPLATES.liDm);
   assert.equal(saved.emailSubject, DEFAULT_FLOW_TEMPLATES.emailSubject);
 });
 

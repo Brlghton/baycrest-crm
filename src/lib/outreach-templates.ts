@@ -104,19 +104,20 @@ export const LINKEDIN_INTERVIEW_NOTE = "Hi {firstName}, I am talking with PI fir
 
 export const LINKEDIN_INTERVIEW_MESSAGE = "Thanks for connecting, {firstName}. Would you be open to a 15 minute call this week about how {firm} brings in new cases?";
 
-/* ---------- Current workflow: connection note, then an interview ask. No pitch. ---------- */
+/* ---------- Current workflow: LinkedIn connection, then the free action plan. ---------- */
 
 /** Optional LinkedIn connection note. Stay under 200 characters. No pitch. */
-export const FLOW_LI_NOTE = "Hi {firstName}, I am interviewing PI firm owners about how they get cases and handle intake. Open to connecting?";
+export const FLOW_LI_NOTE = "Hi {firstName}, I put together a free action plan for PI firms. Open to connecting so I can send one for {firm}?";
 
-/** LinkedIn message after they accept. Interview ask only. */
-export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I am interviewing PI firm owners about how they get cases, handle intake and use AI.
+/** LinkedIn message after they accept. Leads with the free action plan. */
+export const FLOW_LI_DM = `Hi {firstName}, thanks for connecting. I put together a free action plan for {firm} on getting more of the right PI cases.
 
-Open to a 15 minute call? I will also send you a few simple ways to use AI at your firm.`;
+Want me to send it over?`;
 
 /** The one LinkedIn follow up, two days after the message above. */
-export const FLOW_LI_FOLLOW_UP = `Hi {firstName}, did you see my last message? Would 15 minutes this week work for a short call?`;
+export const FLOW_LI_FOLLOW_UP = `Hi {firstName}, want me to send that free action plan for {firm}?`;
 
+/** Retired interview email copy. Kept so stored settings still parse; the Email tab is gone. */
 export const FLOW_EMAIL_SUBJECT = "Something for {firm}";
 
 export const FLOW_EMAIL_BODY = `Hi {firstName},

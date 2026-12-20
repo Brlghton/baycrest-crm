@@ -193,7 +193,7 @@ export const prospects = pgTable(
     liRepliedAt: timestamp("li_replied_at", { withTimezone: true }),
     liBookedAt: timestamp("li_booked_at", { withTimezone: true }),
     liSkippedAt: timestamp("li_skipped_at", { withTimezone: true }),
-    /** Current manual email interview status. Null or pending means still queued. */
+    /** Historical interview email status. The Email tab is retired; columns stay for old rows. */
     emailFlow: text("email_flow").$type<EmailFlow>(),
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
     emailRepliedAt: timestamp("email_replied_at", { withTimezone: true }),

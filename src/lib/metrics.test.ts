@@ -17,15 +17,9 @@ test("weekly counts use the day each thing happened, totals keep everything", ()
     person({ liFlow: "not_interested", liConnectSentAt: old, liRepliedAt: old }),
     person({ liFlow: "booked", liConnectSentAt: old, liRepliedAt: old, liBookedAt: now }),
   ];
-  const count = (key: MetricKey, scope: "week" | "total") => people.filter((p) => inMetric(p, "linkedin", key, scope, today, zone)).length;
+  const count = (key: MetricKey, scope: "week" | "total") => people.filter((p) => inMetric(p, key, scope, today, zone)).length;
   assert.deepEqual([count("sent", "week"), count("sent", "total")], [1, 5]);
   assert.deepEqual([count("messaged", "week"), count("messaged", "total")], [2, 4]);
   assert.deepEqual([count("positive", "week"), count("positive", "total")], [1, 2]);
   assert.deepEqual([count("booked", "week"), count("booked", "total")], [1, 1]);
-});
-
-test("email counts a no as sent but not positive", () => {
-  const no = person({ emailFlow: "not_interested", emailSentAt: now, emailRepliedAt: now });
-  assert.equal(inMetric(no, "email", "sent", "week", today, zone), true);
-  assert.equal(inMetric(no, "email", "positive", "total", today, zone), false);
 });
