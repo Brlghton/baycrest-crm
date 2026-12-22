@@ -1,24 +1,24 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { CONTRACT_PLANS, DOCUSEAL_TEMPLATE_IDS } from "@/lib/contracts";
+import { CONTRACT_PLANS, isPlanReady, type ContractPlan } from "@/lib/contracts";
 import { docusealConnected, getTemplate } from "@/lib/docuseal";
 
 export const dynamic = "force-dynamic";
 
-function planFor(templateId: number) {
-  return templateId === CONTRACT_PLANS.partial.templateId ? "partial" : "upfront";
-}
-
-/** Signed in only. Read only check that the DocuSeal key can see both active agreement templates. */
+/** Signed in only. Read only check that the DocuSeal key can see every agreement template that is set up. */
 export async function GET() {
   await requireSession();
   if (!docusealConnected()) return NextResponse.json({ ok: false, connected: false });
   const templates = [];
-  for (const id of DOCUSEAL_TEMPLATE_IDS) {
+  const plans = Object.keys(CONTRACT_PLANS) as ContractPlan[];
+  const notReady = plans.filter((plan) => !isPlanReady(plan));
+  for (const plan of plans) {
+    const id = CONTRACT_PLANS[plan].templateId;
+    if (id === null) continue;
     try {
       const t = await getTemplate(id);
       templates.push({
-        plan: planFor(id),
+        plan,
         templateId: t.id,
         templateName: t.name,
         archived: Boolean(t.archived_at),
@@ -28,7 +28,7 @@ export async function GET() {
     } catch (error) {
       const status = (error as { status?: number }).status ?? 0;
       const message = error instanceof Error ? error.message : "DocuSeal failed.";
-      return NextResponse.json({ ok: false, connected: true, status, templateId: id, error: message, templates });
+      return NextResponse.json({ ok: false, connected: true, status, templateId: id, error: message, templates, notReady });
     }
   }
   const archived = templates.some((t) => t.archived);
@@ -36,6 +36,7 @@ export async function GET() {
     ok: !archived,
     connected: true,
     templates,
+    notReady,
     templateId: templates[0]?.templateId,
     templateName: templates[0]?.templateName,
     archived,

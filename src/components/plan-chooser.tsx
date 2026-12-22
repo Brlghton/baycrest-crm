@@ -9,7 +9,7 @@ export function PlanChooser({ inquiryId }: { inquiryId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-3">
       {(Object.keys(CONTRACT_PLANS) as ContractPlan[]).map((plan) => (
         <button
           key={plan}

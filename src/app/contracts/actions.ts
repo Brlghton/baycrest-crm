@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth";
 import { loadInquiryWithDraft, refreshDraftStatus } from "@/lib/contract-store";
 import {
   CONTRACT_PLANS,
+  PLAN_NOT_READY,
   DEFAULT_BATCHES,
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PRICE_PER_CONSULTATION,
@@ -18,6 +19,7 @@ import {
   isContractPlan,
   isEmail,
   isLive,
+  isPlanReady,
   totalDue,
   withClientReferenceId,
   wrongPaymentLink,
@@ -104,7 +106,11 @@ export async function sendContract(
   const terms = cleanTerms(input);
   terms.paymentLink = withClientReferenceId(terms.paymentLink, found.draft.id);
   const { plan } = found.draft;
-  if (!isContractPlan(plan)) return { ok: false, error: "Choose upfront or partial first.", draft: found.draft };
+  if (!isContractPlan(plan)) return { ok: false, error: "Choose a contract type first.", draft: found.draft };
+  if (!isPlanReady(plan)) return { ok: false, error: PLAN_NOT_READY, draft: found.draft };
+  if (plan === "reduced" && !terms.paymentLink) {
+    return { ok: false, error: "Add the payment link first.", draft: found.draft };
+  }
   if (!isEmail(terms.signerEmail)) return { ok: false, error: "Add the signer email first.", draft: found.draft };
   if (hasBracketedBlanks(terms.qualificationCriteria)) {
     return { ok: false, error: "Fill in the [bracketed] parts of the criteria.", draft: found.draft };

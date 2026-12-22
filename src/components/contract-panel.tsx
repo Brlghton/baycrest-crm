@@ -19,6 +19,7 @@ import {
   CONTRACT_PLANS,
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PRICE_PER_CONSULTATION,
+  PLAN_NOT_READY,
   STAGE_LABEL,
   UPFRONT_REFUND_RULE,
   clampInt,
@@ -26,6 +27,7 @@ import {
   formatUsd,
   isEmail,
   isLive,
+  isPlanReady,
   totalDue,
   withClientReferenceId,
   type ContractPlan,
@@ -36,6 +38,8 @@ import { formatWhen } from "@/lib/dates";
 type Form = Record<keyof DraftTerms, string>;
 
 function toForm(d: ContractDraft, today: string): Form {
+  // A $5,500 draft made before its Stripe link existed picks the link up once it is set.
+  const paymentLink = d.paymentLink || (d.plan === "reduced" ? CONTRACT_PLANS.reduced.paymentLink : "");
   return {
     firmName: d.firmName,
     firmAddress: d.firmAddress,
@@ -49,7 +53,7 @@ function toForm(d: ContractDraft, today: string): Form {
     batches: String(d.batches),
     consultationsPerBatch: String(d.consultationsPerBatch),
     pricePerConsultation: String(d.pricePerConsultation),
-    paymentLink: withClientReferenceId(d.paymentLink, d.id),
+    paymentLink: withClientReferenceId(paymentLink, d.id),
     exclusivityArea: d.exclusivityArea,
     specialTerms: d.specialTerms,
     qualificationCriteria: d.qualificationCriteria,
@@ -90,6 +94,7 @@ export function ContractPanel({
   const stage = contractStage(draft);
   const locked = isLive(stage);
   const plan: ContractPlan = draft.plan ?? "upfront";
+  const planReady = isPlanReady(plan);
   const total = useMemo(
     () =>
       totalDue(
@@ -191,7 +196,7 @@ export function ContractPanel({
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Contract type">
+      <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Contract type">
         {(Object.keys(CONTRACT_PLANS) as ContractPlan[]).map((key) => (
           <button
             key={key}
@@ -265,6 +270,9 @@ export function ContractPanel({
           DocuSeal test mode.
         </p>
       ) : null}
+      {!planReady && !locked ? (
+        <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">{PLAN_NOT_READY}</p>
+      ) : null}
       {error ? <p className="rounded-xl bg-[#fad2cf] px-3 py-2 text-sm text-[#a50e0e]">{error}</p> : null}
       <section className="grid gap-4 rounded-3xl border border-ink/10 bg-card p-5 sm:grid-cols-2">
         <h2 className="text-base font-semibold sm:col-span-2">Firm</h2>
@@ -292,10 +300,10 @@ export function ContractPanel({
           <Field label="Refund if fewer than 10 leads" wide>
             <p className="rounded-xl border border-ink/10 bg-deep px-3 py-3 text-sm font-normal leading-5">{UPFRONT_REFUND_RULE}</p>
           </Field>
-        ) : (
+        ) : plan === "partial" ? (
           <Field label="Fee per delivered lead (USD)">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
-        )}
-        <Field label={plan === "upfront" ? "Total due" : "Due at signing"} wide>
+        ) : null}
+        <Field label={plan === "partial" ? "Due at signing" : "Total due"} wide>
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
@@ -340,7 +348,7 @@ export function ContractPanel({
             Open my signing page
           </Button>
         ) : !locked ? (
-          <Button type="button" className="justify-self-start" onClick={send} disabled={!connected || pending || !emailOk}>
+          <Button type="button" className="justify-self-start" onClick={send} disabled={!connected || pending || !emailOk || !planReady}>
             {pending ? "Working..." : "Send for signature"}
           </Button>
         ) : null}

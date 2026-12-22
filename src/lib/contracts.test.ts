@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CONTRACT_PLANS,
+  PLAN_NOT_READY,
+  REDUCED_PLAN_SETUP,
+  baycrestFieldValues,
+  isContractPlan,
+  isPlanReady,
   wrongPaymentLink,
   DEFAULT_AD_AND_SETUP_FUND,
   DEFAULT_CONSULTATIONS_PER_BATCH,
@@ -257,4 +262,52 @@ test("buy.stripe.com links keep existing query params and gain this contract's c
   assert.equal(withClientReferenceId("https://example.com/pay", "draft-1"), "https://example.com/pay");
   assert.equal(canonicalPaymentLink(CONTRACT_PLANS.upfront.paymentLinkId), CONTRACT_PLANS.upfront.paymentLink);
   assert.equal(canonicalPaymentLink(tagged), CONTRACT_PLANS.upfront.paymentLink);
+});
+
+test("reduced plan is $5,500 per batch, all upfront, whatever lead fee the draft has stored", () => {
+  assert.equal(isContractPlan("reduced"), true);
+  assert.equal(totalDue(terms, "reduced"), 5500);
+  assert.equal(totalDue(terms, "reduced"), CONTRACT_PLANS.reduced.linkTotal);
+  assert.equal(totalDue({ ...terms, pricePerConsultation: 350 }, "reduced"), 5500);
+  assert.equal(totalDue({ ...terms, batches: 2 }, "reduced"), 11000);
+  const values = baycrestFieldValues({ ...terms, pricePerConsultation: 350 }, "2026-12-21", "reduced");
+  assert.equal(values["Ad and Setup Fund"], "3,500");
+  assert.equal(values["Fee per Lead"], "200");
+  assert.equal(values["Leads per Batch"], "10");
+  assert.equal(values["Total Due"], "5,500");
+  assert.deepEqual(Object.keys(values), Object.keys(baycrestFieldValues(terms, "2026-12-21", "upfront")));
+});
+
+test("a plan can only be sent once it has its own template and Stripe link", () => {
+  const paymentLink = "https://buy.stripe.com/test_reduced";
+  assert.equal(isPlanReady("upfront"), true);
+  assert.equal(isPlanReady("partial"), true);
+  assert.equal(isPlanReady("reduced", { templateId: null, paymentLink: "" }), false);
+  assert.equal(isPlanReady("reduced", { templateId: 1, paymentLink: "" }), false);
+  assert.equal(isPlanReady("reduced", { templateId: null, paymentLink }), false);
+  assert.equal(isPlanReady("reduced", { templateId: 1, paymentLink }), true);
+
+  const build = () =>
+    buildSubmissionRequest({
+      terms,
+      effectiveDate: "2026-12-21",
+      draftId: "d5",
+      baycrestEmail: "brighton@baycrestgrowth.com",
+      baycrestName: "Brighton Christensen",
+      plan: "reduced",
+    });
+  if (isPlanReady("reduced")) assert.equal(build().template_id, REDUCED_PLAN_SETUP.templateId);
+  else assert.throws(build, { message: PLAN_NOT_READY });
+
+  const others = [CONTRACT_PLANS.upfront, CONTRACT_PLANS.partial];
+  assert.ok(!others.some((p) => p.templateId === CONTRACT_PLANS.reduced.templateId));
+  assert.ok(!others.some((p) => p.paymentLink === CONTRACT_PLANS.reduced.paymentLink));
+});
+
+test("payment link checks cover the reduced plan and still allow a blank link on the other plans", () => {
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "reduced", 5500), true);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "reduced", 5500), true);
+  assert.equal(wrongPaymentLink("", "upfront", 7000), false);
+  assert.equal(wrongPaymentLink("", "partial", 5000), false);
+  assert.equal(canonicalPaymentLink(""), "");
 });

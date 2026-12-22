@@ -16,7 +16,28 @@
  */
 export const DOCUSEAL_TEMPLATE_ID = 7393700;
 export const DOCUSEAL_PARTIAL_TEMPLATE_ID = 7432349;
-export const DOCUSEAL_TEMPLATE_IDS = [DOCUSEAL_TEMPLATE_ID, DOCUSEAL_PARTIAL_TEMPLATE_ID] as const;
+
+/**
+ * SETUP FOR THE $5,500 PLAN. Fill in templateId and paymentLink here once they exist. Sending stays blocked until both are set.
+ * templateId: the DocuSeal template number, same field names as 7393700.
+ * paymentLink: the https://buy.stripe.com/... URL with no query string.
+ * paymentLinkId: its plink_... ID. Optional for sending. It helps match a payment that arrives without a contract ID.
+ * adAndSetupFund and feePerLead: how the contract splits the $5,500 (3,500 + 200 x 10). Proposed, not approved by Brighton yet.
+ */
+export const REDUCED_PLAN_SETUP: {
+  templateId: number | null;
+  paymentLink: string;
+  paymentLinkId: string;
+  adAndSetupFund: number;
+  feePerLead: number;
+} = {
+  templateId: null,
+  paymentLink: "",
+  paymentLinkId: "",
+  adAndSetupFund: 3500,
+  feePerLead: 200,
+};
+
 /** Shown on the upfront contract. Partial still uses the $200 per delivered lead fee. */
 export const UPFRONT_REFUND_RULE =
   "If fewer than 10 qualified leads are delivered within 60 days, the refund is the full upfront payment minus actual ad spend and media costs.";
@@ -35,9 +56,10 @@ export const DEFAULT_AD_AND_SETUP_FUND = 5000;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /**
- * The two ways a firm can pay for 10 qualified leads. Each has its own DocuSeal template and live Stripe link.
+ * The ways a firm can pay for 10 qualified leads. Each has its own DocuSeal template and live Stripe link.
  * upfront: $7,000 at signing. Short delivery refunds the full upfront payment minus actual ad spend and media costs.
  * partial: $5,000 at signing, then $200 invoiced per lead delivered.
+ * reduced: $5,500 at signing with no dedicated media buyer. Last resort when a firm objects to the total price.
  */
 export const CONTRACT_PLANS = {
   upfront: {
@@ -54,11 +76,25 @@ export const CONTRACT_PLANS = {
     paymentLinkId: "plink_1Ukx3yEtRdOHgeyqbMQnCmKI",
     linkTotal: 5000,
   },
+  reduced: {
+    label: "Reduced: $5,500",
+    templateId: REDUCED_PLAN_SETUP.templateId,
+    paymentLink: REDUCED_PLAN_SETUP.paymentLink,
+    paymentLinkId: REDUCED_PLAN_SETUP.paymentLinkId,
+    linkTotal: 5500,
+  },
 } as const;
 export type ContractPlan = keyof typeof CONTRACT_PLANS;
 
 export function isContractPlan(value: unknown): value is ContractPlan {
-  return value === "upfront" || value === "partial";
+  return value === "upfront" || value === "partial" || value === "reduced";
+}
+
+export const PLAN_NOT_READY = "The $5,500 contract isn't ready to send yet.";
+
+/** False until the plan has both its own DocuSeal template and its own Stripe link. */
+export function isPlanReady(plan: ContractPlan, setup: { templateId: number | null; paymentLink: string } = CONTRACT_PLANS[plan]) {
+  return setup.templateId !== null && setup.paymentLink.trim() !== "";
 }
 
 /** Stripe Payment Link client_reference_id: letters, digits, dashes, underscores, up to 200 chars. */
@@ -117,7 +153,7 @@ export function withClientReferenceId(link: string, contractId: string) {
 /** True when a plan's own Stripe link would charge the wrong amount: the other plan's link, or a changed total. */
 export function wrongPaymentLink(link: string, plan: ContractPlan, due: number) {
   const canonical = canonicalPaymentLink(link);
-  const match = Object.values(CONTRACT_PLANS).find((p) => p.paymentLink === canonical);
+  const match = Object.values(CONTRACT_PLANS).find((p) => p.paymentLink && p.paymentLink === canonical);
   return Boolean(match) && (match!.paymentLink !== CONTRACT_PLANS[plan].paymentLink || match!.linkTotal !== due);
 }
 /** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
@@ -225,13 +261,21 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 
-/** Due at signing. Upfront is the fund plus every lead fee; partial is the fund only, with lead fees invoiced later. */
+/** The fund and lead fee written on the contract. The $5,500 plan has its own split and ignores the draft's stored fee. */
+export function planSplit(terms: Pick<DraftTerms, "pricePerConsultation">, plan: ContractPlan) {
+  return plan === "reduced"
+    ? { fund: REDUCED_PLAN_SETUP.adAndSetupFund, feePerLead: REDUCED_PLAN_SETUP.feePerLead }
+    : { fund: DEFAULT_AD_AND_SETUP_FUND, feePerLead: terms.pricePerConsultation };
+}
+
+/** Due at signing. Upfront and reduced are the fund plus every lead fee; partial is the fund only, with lead fees invoiced later. */
 export function totalDue(
   terms: Pick<DraftTerms, "batches" | "consultationsPerBatch" | "pricePerConsultation">,
   plan: ContractPlan = "upfront",
 ) {
-  const leadFees = plan === "upfront" ? terms.consultationsPerBatch * terms.pricePerConsultation : 0;
-  return terms.batches * (DEFAULT_AD_AND_SETUP_FUND + leadFees);
+  const { fund, feePerLead } = planSplit(terms, plan);
+  const leadFees = plan === "partial" ? 0 : terms.consultationsPerBatch * feePerLead;
+  return terms.batches * (fund + leadFees);
 }
 
 /** 5000 becomes "5,000". The template labels already say USD. */
@@ -266,6 +310,7 @@ type SubmitterField = { name: string; default_value: string; readonly?: boolean 
 
 /** Baycrest role values, keyed by the exact DocuSeal template field names. */
 export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string, plan: ContractPlan = "upfront") {
+  const { fund, feePerLead } = planSplit(terms, plan);
   const values: Record<string, string> = {
     "Firm Name": terms.firmName,
     "Firm Address": terms.firmAddress,
@@ -276,8 +321,8 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string, pl
     "Effective Date": effectiveDate,
     "Number of Batches": String(terms.batches),
     "Leads per Batch": String(terms.consultationsPerBatch),
-    "Ad and Setup Fund": formatAmount(DEFAULT_AD_AND_SETUP_FUND),
-    "Fee per Lead": formatAmount(terms.pricePerConsultation),
+    "Ad and Setup Fund": formatAmount(fund),
+    "Fee per Lead": formatAmount(feePerLead),
     "Delivery Window": String(DEFAULT_DELIVERY_WINDOW_DAYS),
     "Total Due": formatAmount(totalDue(terms, plan)),
     "Payment Link": terms.paymentLink,
@@ -318,8 +363,11 @@ export function buildSubmissionRequest(input: {
   baycrestName: string;
   plan?: ContractPlan;
 }): SubmissionRequest {
+  const plan = input.plan ?? "upfront";
+  const { templateId } = CONTRACT_PLANS[plan];
+  if (templateId === null || !isPlanReady(plan)) throw new Error(PLAN_NOT_READY);
   const terms = { ...input.terms, paymentLink: withClientReferenceId(input.terms.paymentLink, input.draftId) };
-  const baycrestFields: SubmitterField[] = Object.entries(baycrestFieldValues(terms, input.effectiveDate, input.plan))
+  const baycrestFields: SubmitterField[] = Object.entries(baycrestFieldValues(terms, input.effectiveDate, plan))
     .filter(([, value]) => value.trim() !== "")
     .map(([name, value]) => ({ name, default_value: value.trim(), readonly: false }));
   baycrestFields.push({ name: "Baycrest Date", default_value: "{{date}}", readonly: true });
@@ -329,7 +377,7 @@ export function buildSubmissionRequest(input: {
   firmFields.push({ name: "Firm Signature Date", default_value: "{{date}}", readonly: true });
 
   return {
-    template_id: CONTRACT_PLANS[input.plan ?? "upfront"].templateId,
+    template_id: templateId,
     send_email: false,
     order: "preserved",
     name: `Services Agreement for ${terms.firmName.trim() || terms.signerName.trim() || terms.signerEmail.trim()}`,
