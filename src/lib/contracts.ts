@@ -4,7 +4,7 @@
  * Offer (2026-12-09): $7,000 USD upfront for 10 qualified leads ($700 each).
  * A qualified lead is a person who submits the form and meets the firm's agreed criteria. It counts even if the firm never reaches or books them.
  * A lead that does not fit is replaced free if the firm flags it within 5 business days with a reason.
- * Upfront refund (2026-12-19): if fewer than 10 qualified leads are delivered within 60 days, refund the full upfront payment minus actual ad spend and media costs.
+ * Upfront refund (2026-12-19): if fewer than 10 qualified leads are delivered within 60 days, refund, for each missing lead, one tenth of the full payment after subtracting actual ad spend and media costs (prorated since 2026-12-20).
  * Never promise that 10 will be delivered.
  * Follow up texting is not built, so it is not part of the offer.
  *
@@ -40,7 +40,7 @@ export const REDUCED_PLAN_SETUP: {
 
 /** Shown on the upfront contract. Partial still uses the $200 per delivered lead fee. */
 export const UPFRONT_REFUND_RULE =
-  "If fewer than 10 qualified leads are delivered within 60 days, the refund is the full upfront payment minus actual ad spend and media costs.";
+  "If fewer than 10 qualified leads are delivered within 60 days, the firm gets back a share for each missing lead. Each share is one tenth of the full payment after subtracting actual ad spend and media costs (the media buyer's cost).";
 export const BAYCREST_ROLE = "Baycrest";
 export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
@@ -57,7 +57,7 @@ export const DEFAULT_AD_AND_SETUP_FUND = 5000;
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /**
  * The ways a firm can pay for 10 qualified leads. Each has its own DocuSeal template and live Stripe link.
- * upfront: $7,000 at signing. Short delivery refunds the full upfront payment minus actual ad spend and media costs.
+ * upfront: $7,000 at signing. Short delivery refunds, for each missing lead, an equal share of the payment minus actual ad spend and media costs.
  * partial: $5,000 at signing, then $200 invoiced per lead delivered.
  * reduced: $5,500 at signing with no dedicated media buyer. Last resort when a firm objects to the total price.
  */
