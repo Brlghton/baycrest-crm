@@ -35,7 +35,7 @@ export function generalReply(who: Who, link = bookingLink()) {
 }
 
 export function pricingReply(_who: Who, link = bookingLink()) {
-  return `Good question. It's $7,000 USD upfront for 10 qualified leads. If fewer than 10 are delivered in 60 days, refund is the full upfront payment minus actual ad spend and media costs. ${link} Brighton, Baycrest. Reply STOP to opt out.`;
+  return `Good question. It's $7,000 USD upfront for 10 qualified leads. If fewer than 10 are delivered in 60 days, you get back a share for each missing lead, minus ad and media costs. ${link} Brighton, Baycrest. Reply STOP to opt out.`;
 }
 
 export function bookedReply(who: Who) {

@@ -45,7 +45,7 @@ test("templates follow the copy rules", () => {
       assert.match(text, /Reply STOP to opt out\.$/);
     }
     assert.match(pricingReply(who), /\$7,000 USD upfront for 10 qualified leads/);
-    assert.match(pricingReply(who), /full upfront payment minus actual ad spend and media costs/);
+    assert.match(pricingReply(who), /you get back a share for each missing lead, minus ad and media costs/);
     assert.ok(sentAlert("first text", who, "x").startsWith("Baycrest auto text (first text) to jane doe, Doe Injury Law"));
     assert.ok(inboundAlert(null, "+12125550100", "hi", "Flagged.").includes("unknown number +12125550100"));
   } finally {
