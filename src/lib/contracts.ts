@@ -18,11 +18,11 @@ export const DOCUSEAL_TEMPLATE_ID = 7393700;
 export const DOCUSEAL_PARTIAL_TEMPLATE_ID = 7432349;
 
 /**
- * SETUP FOR THE $5,500 PLAN. Fill in templateId and paymentLink here once they exist. Sending stays blocked until both are set.
+ * SETUP FOR THE $5,500 PLAN. Sending is blocked if templateId or paymentLink is missing.
  * templateId: the DocuSeal template number, same field names as 7393700.
  * paymentLink: the https://buy.stripe.com/... URL with no query string.
  * paymentLinkId: its plink_... ID. Optional for sending. It helps match a payment that arrives without a contract ID.
- * adAndSetupFund and feePerLead: how the contract splits the $5,500 (3,500 + 200 x 10). Proposed, not approved by Brighton yet.
+ * adAndSetupFund and feePerLead: how the contract splits the $5,500 (3,500 + 200 x 10). Matches the defaults on the DocuSeal template.
  */
 export const REDUCED_PLAN_SETUP: {
   templateId: number | null;
@@ -31,9 +31,9 @@ export const REDUCED_PLAN_SETUP: {
   adAndSetupFund: number;
   feePerLead: number;
 } = {
-  templateId: null,
-  paymentLink: "",
-  paymentLinkId: "",
+  templateId: 7607059,
+  paymentLink: "https://buy.stripe.com/7sY7sL8Nc6o544w4mI48007",
+  paymentLinkId: "plink_1UpM7zEtRdOHgeyqV7mk5IaC",
   adAndSetupFund: 3500,
   feePerLead: 200,
 };
