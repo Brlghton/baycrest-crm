@@ -56,13 +56,13 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const groups = [
-    { label: "All contracts", matches: () => true },
+    { label: "All contracts", shortLabel: "All", matches: () => true },
     { label: "Drafts", matches: (i: Item) => i.stage === "draft" },
-    { label: "Awaiting signature", matches: (i: Item) => ["awaiting_baycrest", "sent_to_firm", "firm_opened"].includes(i.stage) },
+    { label: "Awaiting signature", shortLabel: "Awaiting", matches: (i: Item) => ["awaiting_baycrest", "sent_to_firm", "firm_opened"].includes(i.stage) },
     { label: "Signed", matches: (i: Item) => i.stage === "signed" },
     { label: "Paid", matches: (i: Item) => i.paid },
   ];
-  const filters = groups.map(({ label, matches }) => ({ label, count: items.filter(matches).length }));
+  const filters = groups.map(({ label, shortLabel, matches }) => ({ label, shortLabel, count: items.filter(matches).length }));
   const visible = items.filter(groups[active].matches).filter(i =>
     [i.title, i.firm, i.email, i.phone, i.bookedStart, i.bookedEvent].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
   );

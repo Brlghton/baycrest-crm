@@ -128,7 +128,6 @@ function LeadRow({ lead }: { lead: Lead }) {
 }
 
 export function Inbound({ items }: { items: Lead[] }) {
-  const [onlySkyline, setOnlySkyline] = useState(false);
   const [copy, setCopy] = useState("Copy intake key");
   const router = useRouter();
   useEffect(() => {
@@ -137,24 +136,19 @@ export function Inbound({ items }: { items: Lead[] }) {
     }, 60000);
     return () => clearInterval(timer);
   }, [router]);
-  const pool = onlySkyline ? items.filter(i => i.source === "Skyline") : items;
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const statuses = [null, "new", "contacted", "booked"] as const;
   const filters = statuses.map(status => ({
     label: status === "new" ? "Needs attention" : status === "booked" ? "Closing calls" : status ? INQUIRY_STATUS_LABEL[status] : "All leads",
-    count: status ? pool.filter(i => i.status === status).length : pool.length,
+    count: status ? items.filter(i => i.status === status).length : items.length,
   }));
-  const visible = pool.filter(i => (!active || i.status === statuses[active]) &&
+  const visible = items.filter(i => (!active || i.status === statuses[active]) &&
     [i.name, i.firm, i.phone, i.email, i.source, i.caseDetails, ...i.answers.map(a => a.value)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="mx-auto max-w-[1030px]">
       <DeskOverview title="Inbound" filters={filters} active={active} onFilter={setActive} query={query} onSearch={setQuery} />
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 text-sm">
-        <label className="flex items-center gap-2 py-2">
-          <input type="checkbox" className="size-4 accent-[#087653]" checked={onlySkyline} onChange={e => setOnlySkyline(e.target.checked)} />
-          Skyline replies only
-        </label>
+      <div className="mb-4 flex justify-end text-sm">
         <details className="max-w-full rounded-lg border bg-white px-3 py-2">
           <summary className="cursor-pointer">Connect n8n</summary>
           <div className="grid max-w-md gap-3 py-3">
