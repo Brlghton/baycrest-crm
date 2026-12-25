@@ -1,5 +1,8 @@
 "use client";
 
+import { getSkylineKey } from "@/app/inquiries/skyline";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -52,6 +55,7 @@ function LeadRow({ lead }: { lead: Lead }) {
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold tracking-tight">{lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}</p>
             <p className="truncate text-sm text-ink/60">{[lead.name && lead.firm, lead.source, lead.when].filter(Boolean).join(" · ")}</p>
+            {lead.source === "Skyline" && <p className="mt-1 truncate text-sm">{lead.caseDetails}</p>}
           </div>
           <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">{lead.email || lead.phone}</span>
           <span data-status={lead.status} className="rounded-full bg-deep px-3 py-1 text-xs font-medium data-[status=new]:bg-[#eff1e0] data-[status=contacted]:bg-[#ebe9fc] data-[status=booked]:bg-[#d8efdd]">
@@ -64,9 +68,15 @@ function LeadRow({ lead }: { lead: Lead }) {
             {lead.email && (email ? <a className="underline" href={email}>{lead.email}</a> : lead.email)}
             {lead.phone && (tel ? <a className="underline" href={tel}>{lead.phone}</a> : lead.phone)}
             {lead.booking && <p>Intro call · {lead.booking}</p>}
-            {lead.caseDetails && <p className="whitespace-pre-wrap">{lead.caseDetails}</p>}
+            {lead.caseDetails && <div className="rounded-lg bg-canvas p-4">
+              {lead.source === "Skyline" && <p className="mb-2 font-medium text-[#087653]">Positive reply</p>}
+              <p className="whitespace-pre-wrap">{lead.caseDetails}</p>
+            </div>}
             {lead.answers.map(({ label, value }, index) => (
-              <div key={index}><p className="text-ink/60">{label}</p>{value}</div>
+              <div key={index}><p className="text-ink/60">{label.replace(/^Skyline · /, "")}</p>
+                {/^https?:\/\/[^\s]+$/i.test(value)
+                  ? <a className="underline" href={value} target="_blank" rel="noreferrer">{value}</a>
+                  : <span className="whitespace-pre-wrap">{value}</span>}</div>
             ))}
             {lead.status === "booked" && <Link href={"/contracts/" + lead.id} prefetch={false} className="w-fit rounded-full bg-ink px-4 py-3 text-white">Open contract</Link>}
           </div>
@@ -118,49 +128,58 @@ function LeadRow({ lead }: { lead: Lead }) {
 }
 
 export function Inbound({ items }: { items: Lead[] }) {
-  const [practice, setPractice] = useState(false);
+  const [onlySkyline, setOnlySkyline] = useState(false);
+  const [copy, setCopy] = useState("Copy intake key");
+  const router = useRouter();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden && !document.querySelector("main details[open]")) router.refresh();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [router]);
+  const pool = onlySkyline ? items.filter(i => i.source === "Skyline") : items;
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const statuses = [null, "new", "contacted", "booked"] as const;
   const filters = statuses.map(status => ({
     label: status === "new" ? "Needs attention" : status === "booked" ? "Closing calls" : status ? INQUIRY_STATUS_LABEL[status] : "All leads",
-    count: status ? items.filter(i => i.status === status).length : items.length,
+    count: status ? pool.filter(i => i.status === status).length : pool.length,
   }));
-  const visible = items.filter(i => (!active || i.status === statuses[active]) &&
-    [i.name, i.firm, i.phone, i.email, i.source].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = pool.filter(i => (!active || i.status === statuses[active]) &&
+    [i.name, i.firm, i.phone, i.email, i.source, i.caseDetails, ...i.answers.map(a => a.value)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="mx-auto max-w-[1030px]">
       <DeskOverview title="Inbound" filters={filters} active={active} onFilter={setActive} query={query} onSearch={setQuery} />
-      <button className="mb-4 cursor-pointer rounded-full bg-deep px-4 py-2 text-sm" aria-expanded={practice} onClick={() => setPractice(!practice)}>
-        {practice ? "Close practice call" : "Try a practice call"}
-      </button>
-      {practice && <PracticeCall />}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 text-sm">
+        <label className="flex items-center gap-2 py-2">
+          <input type="checkbox" className="size-4 accent-[#087653]" checked={onlySkyline} onChange={e => setOnlySkyline(e.target.checked)} />
+          Skyline replies only
+        </label>
+        <details className="max-w-full rounded-lg border bg-white px-3 py-2">
+          <summary className="cursor-pointer">Connect n8n</summary>
+          <div className="grid max-w-md gap-3 py-3">
+            <p>On the positive reply branch, add an HTTP Request node. Choose POST and send JSON to</p>
+            <code className="break-all">https://baycrest-crm.vercel.app/api/skyline</code>
+            <p>Use Header Auth with the name <code>x-skyline-key</code>. Save the key in n8n credentials.</p>
+            <button type="button" className="w-fit cursor-pointer bg-ink px-3 py-2 text-white" onClick={async () => {
+              try {
+                const key = await getSkylineKey();
+                if (!key) return setCopy("Intake key unavailable");
+                await navigator.clipboard.writeText(key);
+                setCopy("Key copied");
+              } catch { setCopy("Copy failed. Try again"); }
+            }}>{copy}</button>
+            <p>Send the Skyline sheet fields plus event = positive_reply and event_id = the reply message ID. Include Email and Full Reply.</p>
+            <p>Test with the header x-validate-only set to true. Remove that header to save leads.</p>
+          </div>
+        </details>
+      </div>
       {visible.length ? (
         <ul className="divide-y divide-ink/10 rounded-[25px] bg-white">
           {visible.map(lead => <LeadRow key={lead.id} lead={lead} />)}
         </ul>
-      ) : <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">{items.length ? "No matching leads." : "New inquiries will appear here."}</p>}
+      ) : <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">{items.length ? "No matching leads." : "New positive replies will appear here."}</p>}
     </div>
   );
 }
 
-function PracticeCall() {
-  const [result, choose] = useState<Result>("missed");
-  const [logged, log] = useState<Result[]>([]);
-  return <section className="mb-4 grid gap-3 rounded-[25px] bg-white p-6 text-sm">
-    <h2 className="text-lg font-semibold">Practice call · Alex Morgan, Example Firm</h2>
-    <p>No CRM records, messages or invitations will be created.</p>
-    <div className="flex flex-wrap gap-2">
-      <select aria-label="Practice result" className="rounded-xl border bg-canvas p-3" value={result} onChange={e => choose(e.target.value as Result)}>
-        {(Object.keys(results) as Result[]).map(k => <option key={k} value={k}>{results[k][0]}</option>)}
-      </select>
-      <button className="cursor-pointer rounded-full bg-ink px-4 py-3 text-white" onClick={() => log([result,...logged])}>Log practice call</button>
-    </div>
-    {logged.length > 0 && <div role="status" className="rounded-2xl bg-[#eff1e0] p-4">
-      <strong>Notify Lucas · Preview only</strong>
-      <p>Alex Morgan · Example Firm · {results[logged[0]][0]} · {results[logged[0]][1]}</p>
-      <p className="mt-2">Slack is off. Nothing was sent or queued.</p>
-    </div>}
-    {logged.map((key,i) => <p key={i}>Call {logged.length-i} · {results[key][0]}</p>)}
-  </section>;
-}
