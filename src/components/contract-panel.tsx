@@ -327,7 +327,7 @@ export function ContractPanel({
             onChange={(e) => set("qualificationCriteria", e.target.value)}
             onBlur={save}
             disabled={locked}
-            placeholder="Type the criteria agreed on the call: case types, injury, timing, location"
+            placeholder="Five numbered criteria, one per line. Edit for this firm if needed."
             className="min-h-28 font-normal"
           />
         </Field>

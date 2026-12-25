@@ -139,11 +139,36 @@ test("qualification criteria maps into the submission and call fields do not", (
   assert.equal(byName["Call Hours"], undefined);
   assert.equal(byName["Start Date"], undefined);
   assert.equal(byName["Qualification Criteria"], DEFAULT_QUALIFICATION_CRITERIA);
-  assert.ok(hasBracketedBlanks(DEFAULT_QUALIFICATION_CRITERIA));
+  assert.equal(
+    DEFAULT_QUALIFICATION_CRITERIA,
+    [
+      "1. The individual was injured in an accident.",
+      "2. The individual reports that they were not at fault.",
+      "3. The individual does not already have a lawyer for the matter.",
+      "4. The accident happened in, or the individual lives in, the Exclusivity Area.",
+      "5. The case type and the accident date fit the limits the Firm and Baycrest confirm in writing (email is sufficient) before launch.",
+    ].join("\n"),
+  );
+  assert.equal(DEFAULT_QUALIFICATION_CRITERIA.split("\n").length, 5);
+  assert.ok(!hasBracketedBlanks(DEFAULT_QUALIFICATION_CRITERIA));
+  assert.ok(hasBracketedBlanks("Located in [Firm's states]"));
   assert.ok(!hasBracketedBlanks("Injured in Texas within 2 years"));
   assert.ok(!/leads?\b|\u2014|\u2013/i.test(DEFAULT_QUALIFICATION_CRITERIA));
   assert.ok(!/Qualified Inquiry|a person who/i.test(DEFAULT_QUALIFICATION_CRITERIA));
-  assert.ok(DEFAULT_QUALIFICATION_CRITERIA.startsWith("(1) "));
+  assert.ok(DEFAULT_QUALIFICATION_CRITERIA.startsWith("1. "));
+});
+
+test("edited qualification criteria keep line breaks when sent", () => {
+  const edited = "1. Injured in an accident.\n2. Lives in Harris County.\n3. Case type confirmed by email.";
+  const req = buildSubmissionRequest({
+    terms: { ...terms, qualificationCriteria: edited },
+    effectiveDate: "2026-11-22",
+    draftId: "d2b",
+    baycrestEmail: "brighton@baycrestgrowth.com",
+    baycrestName: "Brighton Christensen",
+  });
+  const byName = Object.fromEntries(req.submitters[0].fields.map((x) => [x.name, x.default_value]));
+  assert.equal(byName["Qualification Criteria"], edited);
 });
 
 test("payment link maps into the submission", () => {

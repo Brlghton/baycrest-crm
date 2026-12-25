@@ -156,9 +156,14 @@ export function wrongPaymentLink(link: string, plan: ContractPlan, due: number) 
   const match = Object.values(CONTRACT_PLANS).find((p) => p.paymentLink && p.paymentLink === canonical);
   return Boolean(match) && (match!.paymentLink !== CONTRACT_PLANS[plan].paymentLink || match!.linkTotal !== due);
 }
-/** Prefilled on new drafts. Brighton fills the bracketed parts per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
-export const DEFAULT_QUALIFICATION_CRITERIA =
-  "(1) Was injured in an accident. (2) Says they were not at fault. (3) Does not already have a lawyer for the matter. (4) Is located in [Firm's states]. (5) Has a case type within [Firm's case types]. (6) Had the incident within [timeframe].";
+/** Prefilled on new drafts, one criterion per line. Editable per firm. Schedule A's lead-in ends "all of the following criteria agreed with the Firm:". */
+export const DEFAULT_QUALIFICATION_CRITERIA = [
+  "1. The individual was injured in an accident.",
+  "2. The individual reports that they were not at fault.",
+  "3. The individual does not already have a lawyer for the matter.",
+  "4. The accident happened in, or the individual lives in, the Exclusivity Area.",
+  "5. The case type and the accident date fit the limits the Firm and Baycrest confirm in writing (email is sufficient) before launch.",
+].join("\n");
 
 export type DraftTerms = {
   firmName: string;
