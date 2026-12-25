@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 
-type Filter = { label: string; count: number };
+type Filter = { label: string; shortLabel?: string; count: number };
 
 export function DeskOverview({ title, filters, active, onFilter, query, onSearch }: {
   title: string;
@@ -13,11 +13,16 @@ export function DeskOverview({ title, filters, active, onFilter, query, onSearch
   return (
     <>
       <h1 className="mb-5 text-[34px] font-[550] tracking-[-0.055em] sm:text-[38px]">{title}</h1>
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3.5">
-        {filters.map(({ label, count }, index) => (
+      <div className={filters.length === 5 ? "mb-4 grid grid-cols-5 gap-1 sm:gap-2 lg:gap-3.5 contract-filters" : "mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3.5"}>
+        {filters.map(({ label, shortLabel, count }, index) => (
           <button key={label} type="button" aria-pressed={active === index} onClick={() => onFilter(index)}
             className="desk-filter">
-            <span className="text-sm font-medium sm:text-base">{label}</span>
+            <span className="text-sm font-medium sm:text-base">
+              {shortLabel ? <>
+                <span className="max-[900px]:sr-only">{label}</span>
+                <span className="min-[900px]:hidden" aria-hidden="true">{shortLabel}</span>
+              </> : label}
+            </span>
             <span className="text-[32px] leading-none font-medium tracking-tight tabular-nums">
               {count}
             </span>
