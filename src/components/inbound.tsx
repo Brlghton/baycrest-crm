@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { saveInquiryNotes } from "@/app/inquiries/actions";
+import { ChevronDown, Trash2 } from "lucide-react";
+import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { DeskOverview } from "@/components/desk-overview";
 import { logCall } from "@/app/inquiries/log";
 import { results, type Result } from "@/lib/triage";
@@ -32,6 +31,24 @@ function LeadRow({ lead }: { lead: Lead }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, choose] = useState<Result | "">("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  async function confirmDelete() {
+    if (busy || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const outcome = await removeInquiry(lead.id);
+      if (outcome.ok) dialog.current?.close();
+      else if (outcome.reason === "contract") setDeleteError("This lead has a linked contract or draft. It can’t be deleted.");
+      else setDeleteError("This lead is unavailable. Refresh Inbound and try again.");
+    } catch {
+      setDeleteError("Couldn’t confirm deletion. Refresh Inbound before trying again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
   const latest = lead.calls[0];
   const tel = telHref(lead.phone);
   const skyline = lead.source === "Skyline";
@@ -129,6 +146,24 @@ function LeadRow({ lead }: { lead: Lead }) {
               <button disabled={busy} className="mt-2 cursor-pointer rounded-full bg-deep px-4 py-3">Save notes</button>
             </form>
             <span role="status">{message}</span>
+            <button type="button" disabled={busy || deleting} className="flex w-fit cursor-pointer items-center gap-2 px-2 py-3 text-red-800 hover:bg-red-50 disabled:opacity-50"
+              onClick={() => { setDeleteError(""); dialog.current?.showModal(); }}>
+              <Trash2 size={16} /> Delete lead
+            </button>
+            <dialog ref={dialog} aria-labelledby={`delete-${lead.id}`} aria-describedby={`warning-${lead.id}`}
+              onCancel={event => { if (deleting) event.preventDefault(); }}
+              className="fixed m-auto w-[min(420px,92vw)] rounded-xl border bg-white p-6 text-ink shadow-xl backdrop:bg-black/40">
+              <h2 id={`delete-${lead.id}`} className="text-xl font-semibold">Delete {lead.name || lead.firm || lead.email || lead.phone || "this lead"}?</h2>
+              <p className="mt-1 text-sm text-ink/70">{[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(" · ")}</p>
+              <p id={`warning-${lead.id}`} className="mt-4">This permanently removes the lead, notes, call history and stored texts from the CRM. It won’t cancel external meetings. This can’t be undone.</p>
+              {deleteError && <p role="alert" className="mt-3 text-red-800">{deleteError}</p>}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={deleting} onClick={() => dialog.current?.close()} className="cursor-pointer border px-4 py-3">Cancel</button>
+                <button type="button" disabled={deleting || !!deleteError} onClick={confirmDelete} className="cursor-pointer bg-red-800 px-4 py-3 text-white disabled:opacity-50">
+                  {deleting ? "Deleting…" : "Delete lead"}
+                </button>
+              </div>
+            </dialog>
           </div>
         </div>
       </details>

@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { inquiries, smsMessages } from "@/db/schema";
+import { contractDrafts, inquiries, smsMessages } from "@/db/schema";
 import { setIntakeSwitch } from "@/lib/intake/settings";
 import { requireSession } from "@/lib/auth";
 import { isInquiryStatus } from "@/lib/inquiries";
@@ -49,9 +49,8 @@ export async function deleteInquiry(formData: FormData) {
   await requireSession();
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) redirect("/inquiries");
-  await db.delete(inquiries).where(eq(inquiries.id, id));
-  revalidatePath("/inquiries");
-  revalidatePath("/outreach");
+  const result = await removeInquiry(id);
+  if (!result.ok) back(id, "delete");
   redirect("/inquiries");
 }
 
@@ -75,20 +74,32 @@ export async function saveInquiryNotes(id: string, notes: string) {
 }
 
 export async function removeInquiry(id: string) {
-  await requireSession();
-  if (!isUuid(id)) return { ok: false as const };
-  await db.delete(inquiries).where(eq(inquiries.id, id));
-  revalidatePath("/inquiries");
-  return { ok: true as const };
+  return removeInquiries([id]);
 }
 
 export async function removeInquiries(ids: string[]) {
   await requireSession();
-  const clean = ids.map(String).filter(isUuid);
-  if (clean.length === 0) return { ok: false as const };
-  await db.delete(inquiries).where(inArray(inquiries.id, clean));
-  revalidatePath("/inquiries");
-  return { ok: true as const };
+  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !isUuid(id))) {
+    return { ok: false, reason: "invalid" } as const;
+  }
+  const clean = [...new Set(ids)];
+  const result = await db.transaction(async tx => {
+    // Lock parents before checking drafts so a concurrent FK insert cannot be cascaded away.
+    const rows = await tx.select({ id: inquiries.id }).from(inquiries)
+      .where(inArray(inquiries.id, clean)).orderBy(inquiries.id).for("update");
+    if (rows.length !== clean.length) return { ok: false, reason: "missing" } as const;
+    const [draft] = await tx.select({ id: contractDrafts.id }).from(contractDrafts)
+      .where(inArray(contractDrafts.inquiryId, clean)).limit(1);
+    if (draft) return { ok: false, reason: "contract" } as const;
+    await tx.delete(inquiries).where(inArray(inquiries.id, clean));
+    return { ok: true } as const;
+  });
+  if (result.ok) {
+    revalidatePath("/inquiries");
+    revalidatePath("/contracts");
+    revalidatePath("/outreach");
+  }
+  return result;
 }
 
 export async function setAutoTexting(on: boolean) {
