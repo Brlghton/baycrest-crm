@@ -432,3 +432,57 @@
     font-size: clamp(9px, 3cqw, 12px);
   }
 }
+
+/* Client CRM horizontal phone funnel, with the conversion on the receiving stage. */
+.mobileStage {
+  display: none;
+}
+@media (max-width: 620px) {
+  .firmStats .funnelList {
+    grid-template-columns: 1fr;
+    margin-top: 13px;
+  }
+  .firmStats .stage .barBox,
+  .firmStats .stage .stageText {
+    display: none;
+  }
+  .firmStats .stage .mobileStage {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 7px 0;
+  }
+  .mobileStage .mobileRate {
+    min-width: 40px;
+    text-align: center;
+    background: #eef2f5;
+    border-radius: 12px;
+    padding: 2px 7px;
+    color: #274962;
+    font-size: 12px;
+  }
+  .firmStats .mobileStage b {
+    grid-column: 3;
+    text-align: right;
+    min-width: 18px;
+    font-size: 16px;
+    font-weight: 550;
+  }
+  .mobileTrack {
+    grid-area: 2 / 1 / 3 / 4;
+    height: 9px;
+    background: #eef2f5;
+    border-radius: 2px;
+  }
+  .mobileTrack > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #315875, #63849b 75%, #99b1c2);
+    border-radius: 2px;
+  }
+}

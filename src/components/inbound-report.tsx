@@ -159,6 +159,14 @@ export function InboundReport({
                 aria-label={[labels[i], count, rate].filter(Boolean).join(", ")}
                 title={rate || labels[i]}
               >
+                <span className="mobileStage" aria-hidden="true">
+                  <span>{names[i]}</span>
+                  {i > 0 && <span className="mobileRate">{pct(c.rates[i])}</span>}
+                  <b>{count}</b>
+                  <span className="mobileTrack">
+                    <span data-filled={height > 0} style={{ width: height * 100 + "%" }} />
+                  </span>
+                </span>
                 <span className="barBox">
                   <strong style={{ bottom: height * 100 + "%" }}>{count}</strong>
                   <span
