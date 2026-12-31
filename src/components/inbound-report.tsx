@@ -35,7 +35,7 @@ function format(value: number | null, i: number) {
   return value.toLocaleString("en-US");
 }
 
-function MetricCards({ data, days, inspect }: { data: Report; days: number; inspect: (i: number) => void }) {
+function MetricCards({ data, inspect }: { data: Report; inspect: (i: number) => void }) {
   return (
     <div className="metricCards">
       {titles.map((label, i) => {
@@ -58,15 +58,13 @@ function MetricCards({ data, days, inspect }: { data: Report; days: number; insp
               : i === 1
                 ? duration(Math.abs(delta) * 60000)
                 : Math.abs(delta).toLocaleString("en-US");
-        const period = !days
-          ? "All time"
-          : !data.previous?.counts[0]
-            ? "No prior leads"
-            : delta == null
-              ? "No comparison"
-              : days === 7
-                ? "vs last week"
-                : "vs prior " + days + " days";
+        const period = !data.previous.counts[0]
+          ? "No prior leads"
+          : delta == null
+            ? "No comparison"
+            : data.period === "Weekly"
+              ? "vs last week"
+              : "vs last month";
         return (
           <button key={label} className="metricCard" onClick={() => inspect(i)} aria-haspopup="dialog">
             <span className="metricLabel">{label}</span>
@@ -98,12 +96,11 @@ function MetricCards({ data, days, inspect }: { data: Report; days: number; insp
 
 export function InboundReport({
   data,
-  days,
   skyline,
   onLead,
 }: {
   data: Report;
-  days: number;
+
   skyline: boolean;
   onLead: (id: string) => void;
 }) {
@@ -137,7 +134,7 @@ export function InboundReport({
   const rateLabels = ["", "Contact rate", "Triage rate", "Booking rate", "Show rate", "Close rate"];
   return (
     <div className="firmStats">
-      <MetricCards data={data} days={days} inspect={(i) => inspect([0, 6, 1, 3][i])} />
+      <MetricCards data={data} inspect={(i) => inspect([0, 6, 1, 3][i])} />
       <section className="statsPanel funnelView">
         <div className="statsTitle">
           <div>

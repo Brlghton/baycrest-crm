@@ -58,6 +58,7 @@ export default async function InquiriesPage() {
   }
   return (
     <Inbound
+      timeZone={zone}
       now={new Date().getTime()}
       items={rows.map(({ createdAt, formAnswers, firstResponseAt, contract, ...lead }) => ({
         ...lead,

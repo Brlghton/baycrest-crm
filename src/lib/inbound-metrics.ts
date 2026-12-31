@@ -93,11 +93,48 @@ export function stats(rows: Activity[]) {
   };
 }
 export const day = 86400000;
-export function report<T extends Activity>(leads: T[], days: number, now: number) {
-  const start = days ? now - days * day : leads.reduce((t, l) => Math.min(t, l.created), now - day);
-  const rows = leads.filter((l) => l.created >= start && l.created <= now);
-  const previous = days
-    ? stats(leads.filter((l) => l.created >= start - days * day && l.created < start))
-    : null;
-  return { rows, previous, current: stats(rows) };
+
+export type Period = "Weekly" | "Monthly";
+
+export function report<T extends Activity>(leads: T[], period: Period, now: number, timeZone: string) {
+  // Compare local calendar fields, so a DST transition never shifts the cutoff by an hour.
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+  });
+  function wallTime(ms: number) {
+    const parts = Object.fromEntries(formatter.formatToParts(ms).map((p) => [p.type, Number(p.value)]));
+    return Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+      new Date(ms).getUTCMilliseconds(),
+    );
+  }
+  const local = wallTime(now);
+  const date = new Date(local);
+  const y = date.getUTCFullYear(),
+    m = date.getUTCMonth();
+  const weekly = period === "Weekly";
+  const start = weekly ? Date.UTC(y, m, date.getUTCDate() - ((date.getUTCDay() + 6) % 7)) : Date.UTC(y, m, 1);
+  const prior = weekly ? start - 7 * day : Date.UTC(y, m - 1, 1);
+  const cutoff = Math.min(start - 1, prior + (local - start));
+  const rows: T[] = [],
+    previous: T[] = [];
+  for (const lead of leads) {
+    if (lead.created > now || lead.created < prior - day) continue;
+    const at = wallTime(lead.created);
+    if (at >= start) rows.push(lead);
+    else if (at >= prior && at <= cutoff) previous.push(lead);
+  }
+  return { rows, previous: stats(previous), current: stats(rows), period };
 }

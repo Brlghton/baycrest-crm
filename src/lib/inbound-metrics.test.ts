@@ -54,13 +54,64 @@ test("first response uses earliest attempt or explicit time and ignores unanswer
   assert.deepEqual(stats([]).values, [0, null, null, 0]);
   assert.equal(stats([]).overall, null);
 });
-test("period boundaries and empty comparisons", () => {
-  const rows = [0, 7, 14, 15].map((d) => lead([], { created: now - d * day }));
-  const r = report(rows, 7, now);
-  assert.equal(r.rows.length, 2);
-  assert.equal(r.previous?.values[0], 1);
-  assert.equal(report(rows, 0, now).previous, null);
-  assert.equal(report(rows, 0, now).rows.length, 4);
+
+function calendar(period: "Weekly" | "Monthly", current: string, ...dates: string[]) {
+  return report(
+    dates.map((t) => lead([], { created: Date.parse(t) })),
+    period,
+    Date.parse(current),
+    "America/Toronto",
+  );
+}
+test("weeks begin Monday at Toronto midnight and compare through the same local time across DST", () => {
+  const r = calendar(
+    "Weekly",
+    "2026-03-09T14:00:00Z",
+    "2026-03-09T03:59:59Z",
+    "2026-03-09T04:00:00Z",
+    "2026-03-09T14:00:01Z",
+    "2026-03-02T15:00:00Z",
+    "2026-03-02T15:00:01Z",
+  );
+  assert.deepEqual(
+    r.rows.map((l) => l.created),
+    [Date.parse("2026-03-09T04:00:00Z")],
+  );
+  assert.equal(r.previous.counts[0], 1);
+});
+test("Sunday belongs to the preceding Monday, including the fall clock change", () => {
+  const r = calendar(
+    "Weekly",
+    "2026-11-02T04:59:59Z",
+    "2026-10-26T04:00:00Z",
+    "2026-11-01T05:30:00Z",
+    "2026-11-01T06:30:00Z",
+    "2026-11-02T05:00:00Z",
+  );
+  assert.equal(r.rows.length, 3);
+});
+test("months reset on the first in local time and compare across years", () => {
+  const r = calendar(
+    "Monthly",
+    "2027-01-01T05:00:00Z",
+    "2027-01-01T04:59:59Z",
+    "2027-01-01T05:00:00Z",
+    "2026-12-01T05:00:00Z",
+    "2026-12-01T05:00:01Z",
+  );
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.previous.counts[0], 1);
+});
+test("shorter previous months include the final day without spilling into March", () => {
+  const r = calendar(
+    "Monthly",
+    "2028-03-31T15:00:00Z",
+    "2028-03-01T04:59:59Z",
+    "2028-03-01T05:00:00Z",
+    "2028-02-01T04:59:59Z",
+  );
+  assert.equal(r.previous.counts[0], 1);
+  assert.equal(r.rows.length, 1);
 });
 test("queues separate untouched leads, follow-ups and actual upcoming meetings", () => {
   assert.equal(queue(lead(), now), "Needs attention");

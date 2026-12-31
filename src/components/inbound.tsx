@@ -7,7 +7,7 @@ import { ChevronDown, Search, Trash2 } from "lucide-react";
 import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { InboundReport } from "./inbound-report";
 import { appointment, InboundActivity, useLocalTime } from "./inbound-activity";
-import { nextCall, queue, reached, report, type Activity } from "@/lib/inbound-metrics";
+import { nextCall, queue, reached, report, type Period, type Activity } from "@/lib/inbound-metrics";
 import { logCall } from "@/app/inquiries/log";
 import { results, type Result } from "@/lib/triage";
 import { INQUIRY_STATUS_LABEL, type InquiryStatus } from "@/lib/inquiries";
@@ -350,7 +350,15 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
 
 const tabs = ["All leads", "Needs attention", "Follow-up required", "Upcoming calls"] as const;
 const sourceName = (lead: Lead) => lead.source?.trim() || "Other";
-export function Inbound({ items, now: serverTime }: { items: Lead[]; now: number }) {
+export function Inbound({
+  items,
+  now: serverTime,
+  timeZone,
+}: {
+  items: Lead[];
+  timeZone: string;
+  now: number;
+}) {
   const router = useRouter();
   const zone = useLocalTime();
   const [clock, tick] = useState(serverTime);
@@ -364,10 +372,10 @@ export function Inbound({ items, now: serverTime }: { items: Lead[]; now: number
   }, [router]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<(typeof tabs)[number]>("All leads");
-  const [days, setDays] = useState(30);
+  const [period, setPeriod] = useState<Period>("Monthly");
   const [source, setSource] = useState("");
   const pool = useMemo(() => items.filter((l) => !source || sourceName(l) === source), [items, source]);
-  const data = useMemo(() => report(pool, days, now), [pool, days, now]);
+  const data = useMemo(() => report(pool, period, now, timeZone), [pool, period, now, timeZone]);
   const sources = Array.from(new Set([...items.map(sourceName), source].filter(Boolean))).sort();
   const visible = pool.filter(
     (l) =>
@@ -392,9 +400,9 @@ export function Inbound({ items, now: serverTime }: { items: Lead[]; now: number
           ))}
         </select>
         <div className="ib-period" role="group" aria-label="Lead arrival period">
-          {[7, 30, 90, 0].map((d) => (
-            <button type="button" key={d} aria-pressed={d === days} onClick={() => setDays(d)}>
-              {d ? d + "D" : "All time"}
+          {(["Weekly", "Monthly"] as const).map((d) => (
+            <button type="button" key={d} aria-pressed={d === period} onClick={() => setPeriod(d)}>
+              {d}
             </button>
           ))}
         </div>
@@ -412,7 +420,6 @@ export function Inbound({ items, now: serverTime }: { items: Lead[]; now: number
           });
         }}
         data={data}
-        days={days}
         skyline={source.toLowerCase() === "skyline"}
       />
       <div className="ib-leads">
