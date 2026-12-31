@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, ChevronRight, X } from "lucide-react";
 import { firstResponse, reached, type Activity, type report } from "@/lib/inbound-metrics";
 
@@ -159,20 +159,12 @@ export function InboundReport({
                 aria-label={[labels[i], count, rate].filter(Boolean).join(", ")}
                 title={rate || labels[i]}
               >
-                <span className="mobileStage" aria-hidden="true">
-                  <span>{names[i]}</span>
-                  {i > 0 && <span className="mobileRate">{pct(c.rates[i])}</span>}
-                  <b>{count}</b>
-                  <span className="mobileTrack">
-                    <span data-filled={height > 0} style={{ width: height * 100 + "%" }} />
-                  </span>
-                </span>
                 <span className="barBox">
                   <strong style={{ bottom: height * 100 + "%" }}>{count}</strong>
                   <span
                     className="stageBar"
                     data-filled={height > 0}
-                    style={{ height: height * 100 + "%" }}
+                    style={{ "--stage-share": height * 100 + "%" } as CSSProperties}
                   />
                   {i < names.length - 1 && (
                     <span
