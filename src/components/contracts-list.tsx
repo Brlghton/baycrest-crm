@@ -79,13 +79,13 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
       ) : null}
       <DeskOverview title="Contracts" filters={filters} active={active} onFilter={setActive} query={q} onSearch={setQ} />
       {visible.length === 0 ? (
-        <p className="text-sm text-ink/60">{items.length ? "No matching contracts." : "No contracts yet."}</p>
+        <p className="desk-empty">{items.length ? "No matching contracts." : "No contracts yet."}</p>
       ) : (
-        <ul className="divide-y divide-ink/10 rounded-[18px] border border-ink/10 bg-white">
+        <ul className="desk-register">
           {visible.map((i) => (
             <li
               key={i.id}
-              className="flex flex-col gap-2 px-4 py-5 sm:px-6 sm:flex-row sm:items-center sm:gap-x-3 sm:gap-y-1"
+              className="flex flex-col gap-2 px-4 py-4 sm:px-5 sm:flex-row sm:items-center sm:gap-x-3 sm:gap-y-1"
             >
               <div className="min-w-0 sm:flex-1">
                 <p className="truncate font-semibold">{i.firm || i.title}</p>

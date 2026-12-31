@@ -16,14 +16,14 @@ export default async function LoginPage({
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center text-center">
-          <Image src="/brand/baycrest-mark.png" alt="" width={128} height={128} className="size-28 sm:size-32" priority />
-          <h1 className="mt-5 font-brand text-[clamp(1.75rem,6vw,2.25rem)] leading-none font-semibold tracking-[0.08em] uppercase">
+          <Image src="/brand/baycrest-mark.png" alt="" width={128} height={128} className="size-20" priority />
+          <h1 className="mt-5 font-brand text-[clamp(1.75rem,6vw,2.25rem)] leading-none font-semibold tracking-tight">
             Baycrest
           </h1>
         </div>
         <form
           action={login}
-          className="mt-8 grid gap-4 rounded-3xl border border-ink/10 bg-card p-6 shadow-[0_8px_30px_-12px_rgba(38,41,43,0.12)]"
+          className="mt-8 grid gap-4 rounded-lg border border-ink/10 bg-card p-6 shadow-[0_8px_30px_-12px_rgba(38,41,43,0.12)]"
         >
           <label className="grid gap-1.5 text-sm font-medium" htmlFor="password">
             Password

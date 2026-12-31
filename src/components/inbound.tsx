@@ -53,7 +53,7 @@ function LeadRow({ lead }: { lead: Lead }) {
     }
   }
   return (
-    <li className="px-4 py-2 sm:px-6">
+    <li className="px-4 py-1 sm:px-5">
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">
@@ -62,7 +62,7 @@ function LeadRow({ lead }: { lead: Lead }) {
             {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
           </div>
           <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">{lead.email || lead.phone}</span>
-          <span data-status={lead.status} className="rounded-full bg-deep px-3 py-1 text-xs font-medium data-[status=new]:bg-[#eff1e0] data-[status=contacted]:bg-[#ebe9fc] data-[status=booked]:bg-[#d8efdd]">
+          <span data-status={lead.status} className="rounded-md bg-deep px-2.5 py-1 text-xs font-medium">
             {latest && lead.status !== "booked" ? results[latest.result][0] : INQUIRY_STATUS_LABEL[lead.status]}
           </span>
           <ChevronDown size={16} className="group-open:rotate-180" />
@@ -154,13 +154,13 @@ export function Inbound({ items }: { items: Lead[] }) {
   const visible = items.filter(i => (!active || i.status === statuses[active]) &&
     [i.name, i.firm, i.phone, i.email, i.source, i.caseDetails, ...i.answers.map(a => a.value)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <div className="mx-auto max-w-[1030px]">
+    <div className="desk-directory">
       <DeskOverview title="Inbound" filters={filters} active={active} onFilter={setActive} query={query} onSearch={setQuery} />
       {visible.length ? (
-        <ul className="divide-y divide-ink/10 rounded-[18px] border border-ink/10 bg-white">
+        <ul className="desk-register">
           {visible.map(lead => <LeadRow key={lead.id} lead={lead} />)}
         </ul>
-      ) : <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">{items.length ? "No matching leads." : "New positive replies will appear here."}</p>}
+      ) : <p className="desk-empty">{items.length ? "No matching leads." : "New positive replies will appear here."}</p>}
     </div>
   );
 }

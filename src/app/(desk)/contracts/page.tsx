@@ -44,7 +44,7 @@ export default async function ContractsPage() {
     };
   });
   return (
-    <div className="mx-auto max-w-[1030px]">
+    <div className="desk-directory">
       <ContractsList items={items} connected={connected} testMode={docusealTestMode()} />
     </div>
   );
