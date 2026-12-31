@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { day, report, stats, queue, nextCall, type Call, type Activity } from "./inbound-metrics";
+const now = 100 * day;
+const call = (over: Partial<Call> = {}): Call => ({
+  id: "a",
+  result: "booked",
+  at: now - 1000,
+  when: "",
+  triage: true,
+  closing: now - 500,
+  attendance: "attended",
+  ...over,
+});
+const lead = (calls: Call[] = [], over: Partial<Activity> = {}): Activity => ({
+  created: now - day,
+  status: "new",
+  discovery: null,
+  response: null,
+  signed: false,
+  calls,
+  ...over,
+});
+test("rejection is contact, misses and wrong numbers are not, qualification is independent", () => {
+  const rows = [
+    lead([call({ result: "declined", triage: false, attendance: null })]),
+    lead([
+      call({ result: "wrong", triage: false, attendance: null }),
+      call({ result: "missed", triage: false, attendance: null }),
+    ]),
+    lead([call({ result: "unqualified", attendance: null })]),
+  ];
+  assert.deepEqual(stats(rows).counts, [3, 2, 1, 0, 0, 0]);
+  assert.equal(stats(rows).values[2], 2 / 3);
+});
+test("show rate counts resolved appointments, while funnel and signatures count unique leads", () => {
+  const rows = [
+    lead([call(), call({ attendance: "no_show" })], { signed: true }),
+    lead([call({ attendance: "scheduled", closing: now + day })]),
+    lead([call({ attendance: "rescheduled" })]),
+    lead([call({ attendance: "cancelled" })]),
+    lead([call({ attendance: null, triage: null, closing: null })]),
+  ];
+  const s = stats(rows);
+  assert.deepEqual(s.counts, [5, 5, 4, 5, 1, 1]);
+  assert.deepEqual(s.rates, [null, 1, 0.8, 1, 0.5, 1]);
+  assert.equal(s.overall, 0.2);
+  assert.equal(s.unknown, 1);
+});
+test("first response uses earliest attempt or explicit time and ignores unanswered records", () => {
+  const l = lead([call(), call({ at: now - day + 5000 })]);
+  assert.equal(stats([l, lead()]).values[1], 5000);
+  assert.equal(stats([{ ...l, response: now - day + 1000 }]).values[1], 1000);
+  assert.deepEqual(stats([]).values, [0, null, null, 0]);
+  assert.equal(stats([]).overall, null);
+});
+test("period boundaries and empty comparisons", () => {
+  const rows = [0, 7, 14, 15].map((d) => lead([], { created: now - d * day }));
+  const r = report(rows, 7, now);
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.previous?.values[0], 1);
+  assert.equal(r.trend[0][0], 1);
+  assert.equal(r.trend[6][0], 1);
+  assert.equal(report(rows, 0, now).previous, null);
+  assert.equal(report(rows, 0, now).rows.length, 4);
+});
+test("queues separate untouched leads, follow-ups and actual upcoming meetings", () => {
+  assert.equal(queue(lead(), now), "Needs attention");
+  assert.equal(queue(lead([call({ result: "missed", attendance: null })]), now), "Follow-up required");
+  assert.equal(queue(lead([], { discovery: now + day }), now), "Upcoming calls");
+  assert.equal(nextCall(lead([call({ closing: now + day, attendance: "scheduled" })]), now), now + day);
+  assert.equal(nextCall(lead([call({ closing: now + day, attendance: "cancelled" })]), now), null);
+  assert.equal(queue(lead([], { status: "not_a_fit" }), now), null);
+  assert.equal(queue(lead([call()], { signed: true }), now), null);
+});

@@ -1,0 +1,278 @@
+.ib-heading,
+.ib-line,
+.ib-period,
+.ib-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ib-heading {
+  margin-bottom: 19px;
+  flex-wrap: wrap;
+}
+.ib-heading .desk-title {
+  margin: 0 auto 0 0;
+}
+.ib-heading select,
+.ib-period,
+.ib-edit button {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.ib-heading select {
+  max-width: 190px;
+}
+.ib-period {
+  padding: 3px;
+  gap: 1px;
+}
+.ib-period button {
+  padding: 7px 13px;
+  line-height: 1.25;
+  border-radius: 5px;
+  color: #51616a;
+}
+.ib-period button[aria-pressed="true"] {
+  background: #192127;
+  color: white;
+}
+.ib-desk button {
+  cursor: pointer;
+}
+.ib-desk button:disabled {
+  cursor: default;
+}
+.ib-metrics .desk-filter {
+  cursor: default;
+  padding-bottom: 0;
+  overflow: hidden;
+  position: relative;
+}
+.ib-metrics .desk-filter:hover {
+  background: white;
+  border-color: var(--line);
+}
+.ib-metrics strong {
+  font-size: clamp(28px, 2.65vw, 40px);
+}
+.ib-metrics small,
+.ib-info,
+.ib-line span,
+.ib-edit small {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ib-metrics small {
+  margin-top: 4px;
+}
+.ib-trend {
+  height: 40px;
+  width: 100%;
+  align-self: center;
+  margin-top: 6px;
+}
+.ib-good {
+  color: #087653;
+}
+.ib-bad {
+  color: #a34131;
+}
+.ib-panel,
+.ib-leads {
+  padding: clamp(16px, 1.6vw, 28px);
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+}
+.ib-panel {
+  margin-bottom: var(--gap);
+}
+.ib-line {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.ib-line h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.023em;
+}
+.ib-line b {
+  color: #161d22;
+  font-size: 16px;
+  margin-left: 6px;
+}
+.ib-step {
+  display: grid;
+  grid-template-columns: 172px 1fr 64px 146px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  min-height: 36px;
+}
+.ib-step b,
+.ib-step span:last-child {
+  text-align: right;
+}
+.ib-step span:last-child {
+  color: #435460;
+}
+.ib-step b {
+  font-size: 16px;
+  font-weight: 550;
+}
+.ib-track {
+  background: #f2f4f5;
+  height: 18px;
+}
+.ib-track div {
+  height: 100%;
+  background: linear-gradient(90deg, #345873, #7792a6);
+}
+.ib-step:nth-last-child(2) .ib-track div {
+  background: #087653;
+}
+.ib-step:hover .ib-track div {
+  outline: 1px solid #192127;
+}
+.ib-info {
+  border-top: 1px solid #e1e6e9;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.ib-info summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.ib-info p {
+  max-width: 90ch;
+  margin-top: 8px;
+}
+.ib-leads {
+  border-bottom: 0;
+  padding-bottom: 16px;
+}
+.ib-tabs {
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ib-tabs button {
+  color: var(--quiet);
+  padding: 8px 0;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+.ib-tabs button[aria-pressed="true"] {
+  border-color: #192127;
+  color: #161d22;
+  font-weight: 550;
+}
+.ib-tabs b {
+  background: #eef1f3;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.ib-leads .desk-search {
+  margin: 0;
+}
+.ib-field,
+.ib-edit label {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  min-width: 0;
+}
+.ib-edit {
+  background: #f2f4f5;
+  padding: 14px;
+  margin-top: 8px;
+}
+.ib-edit :is(input, select),
+.ib-field :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  padding: 9px;
+  font-size: 16px;
+}
+.ib-edit :is(small, button) {
+  display: block;
+  margin-top: 9px;
+}
+@media (max-width: 1240px) {
+}
+@media (max-width: 760px) {
+  .ib-heading {
+    gap: 8px;
+  }
+  .ib-heading .desk-title {
+    flex-basis: 100%;
+  }
+  .ib-heading select {
+    min-width: 0;
+    flex: 1;
+    padding: 0 5px;
+  }
+  .ib-period button {
+    padding-inline: clamp(6px, 2vw, 13px);
+  }
+  .ib-metrics .metric-label {
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+  .ib-metrics strong {
+    font-size: clamp(21px, 6vw, 29px);
+  }
+  .ib-metrics small {
+    font-size: 11px;
+  }
+  .ib-trend {
+    width: 100%;
+    height: 28px;
+  }
+  .ib-step {
+    grid-template-columns: 1fr auto auto;
+    font-size: 13px;
+    gap: 3px 8px;
+    margin-block: 10px;
+  }
+  .ib-track {
+    grid-area: 2 / 1 / 3 / -1;
+    height: 7px;
+  }
+  .ib-step b {
+    font-size: 14px;
+  }
+  .ib-step span:last-child {
+    font-size: 12px;
+  }
+  .ib-line {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .ib-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    border: none;
+  }
+  .ib-tabs button {
+    background: #f2f4f5;
+    font-size: clamp(12px, 3.2vw, 14px);
+  }
+  .ib-tabs b {
+    padding: 0 2px;
+  }
+  .ib-leads .desk-search input {
+    font-size: 16px;
+  }
+}

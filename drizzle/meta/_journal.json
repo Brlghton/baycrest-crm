@@ -253,6 +253,13 @@
       "when": 1797746400000,
       "tag": "0036_contract_paid",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0037_inbound_metrics",
+      "breakpoints": true
     }
   ]
 }

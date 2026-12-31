@@ -42,6 +42,7 @@ export const inquiries = pgTable(
     smsFirstAt: timestamp("sms_first_at", { withTimezone: true }),
     smsFollowUpAt: timestamp("sms_follow_up_at", { withTimezone: true }),
     smsLastInboundAt: timestamp("sms_last_inbound_at", { withTimezone: true }),
+    firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
     smsNeedsBrighton: boolean("sms_needs_brighton").notNull().default(false),
     /** Set when removed from the Contracts tab. The inquiry and its contract draft are kept. */
     contractsRemovedAt: timestamp("contracts_removed_at", { withTimezone: true }),
@@ -355,6 +356,9 @@ export const appSecrets = pgTable("app_secrets", {
 export const inboundCalls = pgTable("inbound_calls", {
   id: uuid("id").primaryKey().defaultRandom(),
   inquiryId: uuid("inquiry_id").notNull().references(() => inquiries.id, { onDelete: "cascade" }),
+  triageCompleted: boolean("triage_completed"),
+  closingAt: timestamp("closing_at", { withTimezone: true }),
+  attendance: text("attendance").$type<import("../lib/inbound-metrics").Attendance>(),
   result: text("result").$type<import("../lib/triage").Result>().notNull(),
   loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [index("inbound_calls_by_lead").on(t.inquiryId, t.loggedAt)]);
