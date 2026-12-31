@@ -31,7 +31,7 @@ export function parseReply(input: unknown) {
   const id = [hex.slice(0,8),hex.slice(8,12),"8"+hex.slice(13,16),"a"+hex.slice(17,20),hex.slice(20,32)].join("-");
   return {
     id, email, name: [get("firstname"), get("lastname")].filter(Boolean).join(" ") || get("name","fullname") || null,
-    phone: get("phone","phonenumber","mobile") || null, firm: get("companyname","firm","company") || null,
+    phone: get("directphone","mobile","phone","phonenumber","firmphone") || null, firm: get("companyname","firm","company") || null,
     caseDetails: reply, source: "Skyline", formAnswers: answers, rawPayload: data, smsState: "skipped" as const,
   };
 }

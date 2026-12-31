@@ -1,0 +1,42 @@
+{
+  "name": "Baycrest | Positive reply intake",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://baycrest-crm.vercel.app/api/skyline",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-validate-only",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ event: 'positive_reply', event_id: $json.message_id, 'First Name': $json['First Name'], 'Last Name': $json['Last Name'], 'Name': $json['Name'], 'Title': $json['Title'], 'Email': $json['Email'], 'Phone': $json['Phone'], 'Phone Source': $json['Phone Source'], 'Firm Phone': $json['Firm Phone'], 'Firm Phone Source': $json['Firm Phone Source'], 'Company Name': $json['Company Name'], 'City': $json['City'], 'State': $json['State'], 'Website': $json['Website'], 'LinkedIn URL': $json['LinkedIn URL'], 'Practice Areas': $json['Practice Areas'], 'Attorneys': $json['Attorneys'], 'About the Firm': $json['About the Firm'], 'Wants': $json['Wants'], 'Campaign': $json['Campaign'], 'Sender Account': $json['Sender Account'], 'Next Step': $json['Next Step'], 'Reply Time': $json['Reply Time'], 'Full Reply': $json['Full Reply'], 'Email Step': $json['Email Step'], 'Subject': $json['Subject'], 'Initial Email': $json['Initial Email'], 'Date Added': $json['Date Added'], 'Last Response': $json['Last Response'], 'First Attribution': $json['First Attribution'], 'Last touchpoint (date)': $json['Last touchpoint (date)'], 'Last touchpoint notes': $json['Last touchpoint notes'], 'Next touch point (date)': $json['Next touch point (date)'], 'Next touch point notes': $json['Next touch point notes'], 'Status': $json['Status'], 'Notes': $json['Notes'], 'In Database?': $json['In Database?'], 'Action Plan Sent (date)': $json['Action Plan Sent (date)'], 'Action Plan Link': $json['Action Plan Link'], 'Slack Thread': $json['Slack Thread'] }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "960474cc-bbd1-4683-86bd-2dab7e547db6",
+      "name": "Baycrest | Positive reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        260
+      ]
+    }
+  ],
+  "connections": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

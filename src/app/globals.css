@@ -170,3 +170,99 @@
     font-size: clamp(20px, 5.6vw, 28px);
   }
 }
+/* Client CRM shell and list controls. */
+body:has(.desk-rail) {
+  --rail: clamp(192px, 16vw, 265px);
+  --color-ink: #25282b;
+  --color-canvas: #f7f6f2;
+  --color-deep: #ece9e2;
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-weight: 415;
+  padding-left: var(--rail);
+}
+.desk-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  width: var(--rail);
+  background: #25282b;
+  color: #fffefa;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.desk-rail :is(a,button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-weight: 450;
+  color: #dfdfdc;
+}
+.desk-rail .desk-logo {
+  font-size: 26px;
+  font-weight: 550;
+  letter-spacing: -.04em;
+  padding: 0;
+  gap: 2px;
+  color: white;
+}
+.desk-logo img { filter: brightness(0) invert(1); }
+.desk-rail nav { display: grid; gap: 6px; margin: 42px 0 20px; }
+.desk-rail form { margin-top: auto; }
+.desk-rail :is(nav a,button):hover { background: #393b3d; color: white; }
+.desk-rail nav a[aria-current] { background: #f5f1e9; color: #25282b; font-weight: 560; }
+.desk-rail + main h1 { font-size: clamp(32px, 3.1vw, 56px); letter-spacing: -.045em; }
+.desk-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #e8e6e0;
+  border-radius: 18px;
+  background: white;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+}
+.desk-filter:hover { border-color: #838582; }
+.desk-filter[aria-pressed=true] { background: #25282b; color: white; border-color: #25282b; }
+.desk-rail + main :focus-visible { outline: 2px solid #777; outline-offset: 2px; }
+.desk-rail + main input[type=search]:focus-visible { outline: none; }
+@media (max-width: 1000px) {
+  body:has(.desk-rail) { padding-left: 0; }
+  .desk-rail {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 0;
+    overflow: visible;
+  }
+  .desk-rail .desk-logo { width: fit-content; margin-left: 10px; height: 60px; font-size: 22px; }
+  .desk-logo img { width: 42px; }
+  .desk-rail form { margin: 0 8px 0 0; }
+  .desk-rail button span { display: none; }
+  .desk-rail nav { grid-area: 2 / 1 / 3 / -1; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; background: white; border-bottom: 1px solid #e8e6e0; }
+  .desk-rail nav a { justify-content: center; color: #64635f; font-size: 15px; min-height: 44px; border-radius: 0; gap: 7px; }
+  .desk-rail nav a[aria-current] { box-shadow: inset 0 -2px #25282b; }
+  .desk-filter { padding: 14px; gap: 6px; }
+  .contract-filters .desk-filter { align-items: center; }
+  .desk-rail + main { scroll-margin-top: 112px; }
+  html:has(.desk-rail) { scroll-padding-top: 112px; }
+}
+@media (max-height: 500px) and (max-width: 1000px) {
+  .desk-rail { position: static; }
+}
+@media (max-width: 360px) {
+  .desk-filter:not(.contract-filters *) { padding-inline: 9px; }
+}

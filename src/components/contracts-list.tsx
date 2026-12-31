@@ -81,7 +81,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
       {visible.length === 0 ? (
         <p className="text-sm text-ink/60">{items.length ? "No matching contracts." : "No contracts yet."}</p>
       ) : (
-        <ul className="divide-y divide-ink/10 rounded-[25px] bg-white">
+        <ul className="divide-y divide-ink/10 rounded-[18px] border border-ink/10 bg-white">
           {visible.map((i) => (
             <li
               key={i.id}

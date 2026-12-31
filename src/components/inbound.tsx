@@ -1,6 +1,5 @@
 "use client";
 
-import { getSkylineKey } from "@/app/inquiries/skyline";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Link from "next/link";
@@ -11,7 +10,7 @@ import { DeskOverview } from "@/components/desk-overview";
 import { logCall } from "@/app/inquiries/log";
 import { results, type Result } from "@/lib/triage";
 import { INQUIRY_STATUS_LABEL, type InquiryStatus } from "@/lib/inquiries";
-import { mailtoHref, telHref } from "@/lib/links";
+import { mailtoHref, telHref, safeWebUrl } from "@/lib/links";
 
 type Lead = {
   id: string;
@@ -35,6 +34,11 @@ function LeadRow({ lead }: { lead: Lead }) {
   const [result, choose] = useState<Result | "">("");
   const latest = lead.calls[0];
   const tel = telHref(lead.phone);
+  const skyline = lead.source === "Skyline";
+  const field = (key: string) => lead.answers.find(a => a.label === "Skyline · " + key)?.value;
+  const office = skyline ? field("Firm Phone") : undefined;
+  const officeHref = telHref(office);
+  const wants = skyline ? field("Wants") : undefined;
   const email = mailtoHref(lead.email);
   async function save(change: () => Promise<{ ok: boolean }>) {
     setBusy(true);
@@ -54,8 +58,8 @@ function LeadRow({ lead }: { lead: Lead }) {
         <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold tracking-tight">{lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}</p>
-            <p className="truncate text-sm text-ink/60">{[lead.name && lead.firm, lead.source, lead.when].filter(Boolean).join(" · ")}</p>
-            {lead.source === "Skyline" && <p className="mt-1 truncate text-sm">{lead.caseDetails}</p>}
+            <p className="truncate text-sm text-ink/60">{[lead.name && lead.firm, skyline ? "Email" : lead.source, lead.when].filter(Boolean).join(" · ")}</p>
+            {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
           </div>
           <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">{lead.email || lead.phone}</span>
           <span data-status={lead.status} className="rounded-full bg-deep px-3 py-1 text-xs font-medium data-[status=new]:bg-[#eff1e0] data-[status=contacted]:bg-[#ebe9fc] data-[status=booked]:bg-[#d8efdd]">
@@ -63,24 +67,29 @@ function LeadRow({ lead }: { lead: Lead }) {
           </span>
           <ChevronDown size={16} className="group-open:rotate-180" />
         </summary>
-        <div className="grid gap-4 pb-5 text-sm break-words sm:grid-cols-2 sm:gap-8">
+        <div className="grid gap-4 pb-5 text-sm [overflow-wrap:anywhere] sm:grid-cols-2 sm:gap-8">
           <div className="grid min-w-0 content-start gap-3">
             {lead.email && (email ? <a className="underline" href={email}>{lead.email}</a> : lead.email)}
-            {lead.phone && (tel ? <a className="underline" href={tel}>{lead.phone}</a> : lead.phone)}
+            {lead.phone && lead.phone !== office && <p>{skyline && (field("Phone Source") || "Phone") + " · "}{tel ? <a className="underline" href={tel}>{lead.phone}</a> : lead.phone}</p>}
+            {office && <p>Firm line{field("Firm Phone Source") && " (" + field("Firm Phone Source") + ")"} · {officeHref ? <a className="underline" href={officeHref}>{office}</a> : office}</p>}
             {lead.booking && <p>Intro call · {lead.booking}</p>}
             {lead.caseDetails && <div className="rounded-lg bg-canvas p-4">
               {lead.source === "Skyline" && <p className="mb-2 font-medium text-[#087653]">Positive reply</p>}
               <p className="whitespace-pre-wrap">{lead.caseDetails}</p>
             </div>}
-            {lead.answers.map(({ label, value }, index) => (
+            {lead.answers.filter(a => !skyline ||
+              !(a.label === "Skyline · Firm Phone" || (office && a.label === "Skyline · Firm Phone Source") ||
+                (lead.phone && a.label === "Skyline · Phone Source"))).map(({ label, value }, index) => (
               <div key={index}><p className="text-ink/60">{label.replace(/^Skyline · /, "")}</p>
-                {/^https?:\/\/[^\s]+$/i.test(value)
+                {label === "Skyline · Website" && safeWebUrl(value)
+                  ? <a className="underline" href={safeWebUrl(value)!} target="_blank" rel="noreferrer">{value}</a>
+                  : /^https?:\/\/[^\s]+$/i.test(value)
                   ? <a className="underline" href={value} target="_blank" rel="noreferrer">{value}</a>
                   : <span className="whitespace-pre-wrap">{value}</span>}</div>
             ))}
             {lead.status === "booked" && <Link href={"/contracts/" + lead.id} prefetch={false} className="w-fit rounded-full bg-ink px-4 py-3 text-white">Open contract</Link>}
           </div>
-          <div className="grid content-start gap-3">
+          <div className="grid min-w-0 content-start gap-3">
             <form onSubmit={event => {
               event.preventDefault();
               if (!result || busy) return;
@@ -128,7 +137,6 @@ function LeadRow({ lead }: { lead: Lead }) {
 }
 
 export function Inbound({ items }: { items: Lead[] }) {
-  const [copy, setCopy] = useState("Copy intake key");
   const router = useRouter();
   useEffect(() => {
     const timer = setInterval(() => {
@@ -148,28 +156,8 @@ export function Inbound({ items }: { items: Lead[] }) {
   return (
     <div className="mx-auto max-w-[1030px]">
       <DeskOverview title="Inbound" filters={filters} active={active} onFilter={setActive} query={query} onSearch={setQuery} />
-      <div className="mb-4 flex justify-end text-sm">
-        <details className="max-w-full rounded-lg border bg-white px-3 py-2">
-          <summary className="cursor-pointer">Connect n8n</summary>
-          <div className="grid max-w-md gap-3 py-3">
-            <p>On the positive reply branch, add an HTTP Request node. Choose POST and send JSON to</p>
-            <code className="break-all">https://baycrest-crm.vercel.app/api/skyline</code>
-            <p>Use Header Auth with the name <code>x-skyline-key</code>. Save the key in n8n credentials.</p>
-            <button type="button" className="w-fit cursor-pointer bg-ink px-3 py-2 text-white" onClick={async () => {
-              try {
-                const key = await getSkylineKey();
-                if (!key) return setCopy("Intake key unavailable");
-                await navigator.clipboard.writeText(key);
-                setCopy("Key copied");
-              } catch { setCopy("Copy failed. Try again"); }
-            }}>{copy}</button>
-            <p>Send the Skyline sheet fields plus event = positive_reply and event_id = the reply message ID. Include Email and Full Reply.</p>
-            <p>Test with the header x-validate-only set to true. Remove that header to save leads.</p>
-          </div>
-        </details>
-      </div>
       {visible.length ? (
-        <ul className="divide-y divide-ink/10 rounded-[25px] bg-white">
+        <ul className="divide-y divide-ink/10 rounded-[18px] border border-ink/10 bg-white">
           {visible.map(lead => <LeadRow key={lead.id} lead={lead} />)}
         </ul>
       ) : <p className="rounded-[25px] bg-white p-10 text-center text-sm text-ink/60">{items.length ? "No matching leads." : "New positive replies will appear here."}</p>}
