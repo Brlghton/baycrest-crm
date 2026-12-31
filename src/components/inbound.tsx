@@ -77,7 +77,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
   }
   return (
     <li className="px-4 py-1 sm:px-5">
-      <details className="group">
+      <details id={"lead-" + lead.id} className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold tracking-tight">
@@ -86,11 +86,11 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
             <p className="truncate text-sm text-ink/60">
               {[lead.name && lead.firm, skyline ? "Email" : lead.source, lead.when]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(", ")}
             </p>
             {next && (
               <p className="ib-good">
-                {next === lead.discovery ? "Discovery" : "Closing"} · {appointment(next, zone)}
+                {next === lead.discovery ? "Discovery" : "Closing"} {appointment(next, zone)}
               </p>
             )}
             {!next && pending && <p className="ib-bad">Record closing call outcome</p>}
@@ -119,7 +119,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
               ))}
             {lead.phone && lead.phone !== office && (
               <p>
-                {skyline && (field("Phone Source") || "Phone") + " · "}
+                {skyline && (field("Phone Source") || "Phone") + " "}
                 {tel ? (
                   <a className="underline" href={tel}>
                     {lead.phone}
@@ -131,7 +131,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
             )}
             {office && (
               <p>
-                Firm line{field("Firm Phone Source") && " (" + field("Firm Phone Source") + ")"} ·{" "}
+                Firm line{field("Firm Phone Source") && " (" + field("Firm Phone Source") + ")"}{" "}
                 {officeHref ? (
                   <a className="underline" href={officeHref}>
                     {office}
@@ -141,7 +141,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
                 )}
               </p>
             )}
-            {lead.booking && <p>Intro call · {lead.booking}</p>}
+            {lead.booking && <p>Intro call {lead.booking}</p>}
             {lead.caseDetails && (
               <div className="rounded-lg bg-canvas p-4">
                 {lead.source === "Skyline" && (
@@ -247,7 +247,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
                 </p>
               )}
               <div className="my-3 rounded-2xl bg-canvas p-4">
-                <p className="font-semibold">Notify Lucas · Preview only</p>
+                <p className="font-semibold">Notify Lucas (preview only)</p>
                 {(result || latest) && (
                   <p className="my-2">
                     {[
@@ -257,7 +257,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
                       results[result || latest.result][1],
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                 )}
                 <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
@@ -311,7 +311,7 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
                 Delete {lead.name || lead.firm || lead.email || lead.phone || "this lead"}?
               </h2>
               <p className="mt-1 text-sm text-ink/70">
-                {[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(" · ")}
+                {[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(", ")}
               </p>
               <p id={`warning-${lead.id}`} className="mt-4">
                 This permanently removes the lead, notes, call history and stored texts from the CRM. It won’t
@@ -399,11 +399,26 @@ export function Inbound({ items, now: serverTime }: { items: Lead[]; now: number
           ))}
         </div>
       </div>
-      <InboundReport data={data} days={days} skyline={source.toLowerCase() === "skyline"} />
+      <InboundReport
+        onLead={(id) => {
+          setQuery("");
+          setActive("All leads");
+          requestAnimationFrame(() => {
+            const row = document.getElementById("lead-" + id) as HTMLDetailsElement | null;
+            if (!row) return;
+            row.open = true;
+            row.querySelector("summary")?.focus({ preventScroll: true });
+            row.scrollIntoView({ block: "start" });
+          });
+        }}
+        data={data}
+        days={days}
+        skyline={source.toLowerCase() === "skyline"}
+      />
       <div className="ib-leads">
         <div className="ib-line">
           <h2>Leads</h2>
-          <span>All arrival dates · {source || "All sources"}</span>
+          <span>{source || "All sources"} across all dates</span>
         </div>
         <div className="ib-tabs">
           {tabs.map((tab) => (

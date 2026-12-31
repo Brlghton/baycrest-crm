@@ -59,8 +59,6 @@ test("period boundaries and empty comparisons", () => {
   const r = report(rows, 7, now);
   assert.equal(r.rows.length, 2);
   assert.equal(r.previous?.values[0], 1);
-  assert.equal(r.trend[0][0], 1);
-  assert.equal(r.trend[6][0], 1);
   assert.equal(report(rows, 0, now).previous, null);
   assert.equal(report(rows, 0, now).rows.length, 4);
 });

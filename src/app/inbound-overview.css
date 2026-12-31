@@ -1,0 +1,434 @@
+/* Client CRM overview.css at f5f5832. Scoped to Inbound. */
+.firmStats {
+  --ink: #161d22;
+  --canvas: #f2f4f5;
+  --sub: #5b6870;
+  --gap: clamp(14px, 1.35vw, 24px);
+  --pad: clamp(19px, 1.65vw, 30px);
+  color: var(--ink);
+  margin-bottom: var(--gap);
+}
+.firmStats :is(strong, b, dd) {
+  color: inherit;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.firmStats :is(span, p, small) {
+  color: inherit;
+}
+.firmStats button {
+  text-align: left;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 7px;
+  min-height: 40px;
+  line-height: 1.24;
+}
+.firmStats button:active {
+  transform: none;
+}
+.firmStats h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.023em;
+}
+.firmStats p {
+  color: var(--sub);
+  font-size: 14px;
+  margin: 5px 0 0;
+  line-height: 1.35;
+}
+.firmStats small {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 420;
+}
+.statsTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.metricCards {
+  display: grid;
+  gap: var(--gap);
+}
+.metricCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: var(--gap);
+}
+.firmStats button.metricCard,
+.firmStats .statsPanel {
+  background: white;
+  border: 1px solid #dfe5e7;
+  border-radius: 0;
+  box-shadow: none;
+  min-width: 0;
+  margin: 0;
+  padding: var(--pad);
+}
+
+.firmStats button.metricCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  position: relative;
+  padding: 19px 21px 17px;
+  border-color: #dcdfe0;
+  color: #111;
+}
+.firmStats button.metricCard:hover {
+  border-color: #a9adb1;
+  background: #f3f4f5;
+}
+.metricCard .metricLabel {
+  font-size: 16px;
+  color: #373c40;
+  font-weight: 480;
+}
+.metricCard strong {
+  font-size: 40px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.funnelView {
+  display: flex;
+  flex-direction: column;
+}
+.firmStats .drill {
+  width: min(490px, calc(100% - 28px));
+  max-height: 85dvh;
+  padding: 24px 26px 14px;
+  color: #0d151b;
+}
+.firmStats .drill .sectionTitle {
+  margin: 0;
+  position: relative;
+  padding-right: 38px;
+}
+.firmStats .drill .sectionTitle h2 {
+  font-size: 25px;
+  line-height: 1.22;
+}
+.firmStats .drill .sectionTitle button {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background: none;
+  color: #1b262c;
+}
+.firmStats .drill .sectionTitle button:hover {
+  background: #edf2f4;
+}
+.firmStats .drill .sectionTitle button svg {
+  width: 18px;
+  height: 18px;
+}
+.firmStats .drill p {
+  margin: 5px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #19242a;
+}
+.firmStats .drill .drillSummary {
+  margin-top: 10px;
+  font-size: 15px;
+  color: #425058;
+}
+.firmStats .drillList {
+  margin-top: 18px;
+}
+.firmStats .drillLead {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  font-size: 16px;
+  font-weight: 500;
+  border-top: 1px solid #c7d0d5;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.firmStats .drillLead > svg:last-child {
+  width: 18px;
+  height: 18px;
+  color: #35414a;
+}
+.firmStats .drillLead small {
+  font-size: 14px;
+  text-align: right;
+}
+.firmStats :is(.statsPanel, button.metricCard) {
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+}
+.firmStats .comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  font-size: 14px;
+  color: var(--sub);
+  margin-top: auto;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.comparison b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.comparison svg {
+  flex: none;
+}
+.firmStats .gain {
+  color: #087653;
+}
+.firmStats .loss {
+  color: #bd5048;
+}
+.firmStats button.metricCard {
+  justify-content: flex-start;
+}
+.firmStats .metricLabel {
+  font-size: 16px;
+}
+.firmStats .funnelView {
+  container-type: inline-size;
+}
+.funnelView .statsTitle {
+  flex-wrap: wrap;
+}
+.firmStats button.firstCallBar {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  background: #f2f4f5;
+  font-size: 14px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 0;
+  margin-left: auto;
+}
+.funnelList {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  text-align: center;
+}
+.funnelList {
+  margin-top: 54px;
+  flex: 1;
+}
+.firmStats button.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  color: var(--ink);
+  gap: 10px;
+  overflow: visible;
+  border-radius: 0;
+}
+.barBox {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 145px;
+  flex: 1;
+  width: 100%;
+}
+.stageBar {
+  background: linear-gradient(#345873, #52758e 46%, #9db3c2);
+  width: min(60%, calc(100% - 53px));
+}
+.firmStats .barBox strong {
+  position: absolute;
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+.firmStats .stageRate {
+  position: absolute;
+  right: 0;
+  transform: translate(50%, 50%);
+  font-size: clamp(11px, 2cqw, 14px);
+  background: #eff2f4;
+  padding: 4px 6px;
+  border-radius: 25px;
+  color: #304351;
+  z-index: 1;
+  pointer-events: none;
+}
+.stageText {
+  font-size: 15px;
+  font-weight: 480;
+}
+.firmStats button.stage:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.firmStats .stage:hover .stageBar[data-filled="true"] {
+  outline: 2px solid #7590a2;
+  outline-offset: 2px;
+}
+.firmStats .drill {
+  background: var(--canvas);
+  border-radius: 0;
+  border: 1px solid var(--line);
+}
+.firmStats .drillLead {
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  margin-top: 7px;
+  box-shadow: var(--panel-shadow);
+}
+@container (max-width:600px) {
+  .firmStats button.firstCallBar {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .stageBar {
+    width: calc(100% - 38px);
+  }
+  .firmStats .stageRate {
+    padding: 3px;
+    font-size: 11px;
+  }
+  .firmStats .stageText {
+    font-size: clamp(10px, 3.4cqw, 14px);
+    letter-spacing: -0.04em;
+  }
+  .firmStats .barBox strong {
+    font-size: 18px;
+  }
+}
+@container (max-width:340px) {
+  .firmStats .stageRate {
+    font-size: 10px;
+    padding: 2px;
+  }
+  .stageBar {
+    width: calc(100% - 32px);
+  }
+  .firmStats .stageText {
+    font-size: 9.5px;
+  }
+  .firmStats .funnelView h2 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 1080px) {
+  .metricCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1240px) {
+  .firmStats button.metricCard {
+    padding: 16px 12px;
+  }
+  .firmStats .metricLabel {
+    font-size: 14px;
+  }
+  .metricCard strong {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 620px) {
+  .firmStats {
+    --gap: 12px;
+    --pad: 13px;
+  }
+  .funnelCaption {
+    display: none;
+  }
+  .firmStats button.metricCard {
+    padding: 13px 10px;
+  }
+  .metricCard strong {
+    font-size: clamp(22px, 6vw, 30px);
+  }
+  .firmStats .comparison {
+    font-size: 12px;
+    gap: 2px 4px;
+  }
+  .firmStats .metricLabel {
+    min-height: 2.5em;
+  }
+  .firmStats .comparison svg {
+    width: 14px;
+  }
+}
+.firmStats .comparison b,
+.firmStats .firstCallBar b {
+  background: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: inherit;
+}
+.firmStats .stage .barBox strong {
+  color: var(--ink);
+}
+@media (max-width: 620px) {
+  .firmStats .metricLabel {
+    min-height: 0;
+  }
+  .firmStats .metricCard strong {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .firmStats .comparison {
+    margin-top: 0;
+  }
+}
+
+.firmStats .drill {
+  margin: auto;
+}
+.firmStats .drill::backdrop {
+  background: #12191f52;
+}
+.firmStats .drillLead,
+.firmStats .drill .sectionTitle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.firmStats .drillLead i {
+  flex: 1;
+}
+.firmStats .drillLead:hover {
+  background: #f3f4f5;
+}
+/* The personal funnel has six stages instead of five. */
+.firmStats .stageText {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+@container (max-width: 460px) {
+  .firmStats .stageBar {
+    width: max(20%, calc(100% - 32px));
+  }
+  .firmStats .stageText {
+    font-size: clamp(9px, 3cqw, 12px);
+  }
+}

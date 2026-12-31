@@ -64,7 +64,7 @@ function CallEditor({ call, lead, busy, save, zone, now }: Props & { call: Call 
         );
       }}
     >
-      <b>{results[call.result][0]}</b> · {call.when}
+      <b>{results[call.result][0]}</b> {call.when}
       <label>
         Triage
         <select name="triage" defaultValue={call.triage == null ? "unknown" : call.triage ? "yes" : "no"}>
@@ -112,7 +112,7 @@ export function InboundActivity(props: Props) {
     <>
       <details>
         <summary className="cursor-pointer">
-          First response · {response ? appointment(response, zone) : "Record time"}
+          First response {response ? appointment(response, zone) : "Record time"}
         </summary>
         <form
           className="ib-edit"
@@ -157,7 +157,7 @@ export function InboundActivity(props: Props) {
         c.result === "booked" ? (
           <details key={c.id} open={!c.attendance || c.attendance === "scheduled"}>
             <summary className="cursor-pointer font-medium">
-              Closing call · {c.attendance ? labels[c.attendance] : "Record attendance"}
+              Closing call {c.attendance ? labels[c.attendance] : "Record attendance"}
             </summary>
             <CallEditor {...props} call={c} key={zone} />
           </details>
@@ -173,7 +173,7 @@ export function InboundActivity(props: Props) {
                 <CallEditor {...props} call={c} key={c.id} />
               ) : (
                 <p key={c.id}>
-                  {results[c.result][0]} · {c.when}
+                  {results[c.result][0]} {c.when}
                 </p>
               ),
             )}

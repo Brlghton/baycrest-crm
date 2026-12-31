@@ -99,8 +99,5 @@ export function report<T extends Activity>(leads: T[], days: number, now: number
   const previous = days
     ? stats(leads.filter((l) => l.created >= start - days * day && l.created < start))
     : null;
-  const n = days === 7 ? 7 : days === 30 ? 10 : 15;
-  const bins: T[][] = Array.from({ length: n }, () => []);
-  rows.forEach((l) => bins[Math.min(n - 1, Math.floor(((l.created - start) * n) / (now - start)))].push(l));
-  return { rows, previous, current: stats(rows), trend: bins.map((bin) => stats(bin).values) };
+  return { rows, previous, current: stats(rows) };
 }

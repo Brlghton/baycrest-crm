@@ -1,3 +1,4 @@
+import "../../inbound-overview.css";
 import "../../inbound.css";
 import { desc, eq } from "drizzle-orm";
 import { Inbound } from "@/components/inbound";
