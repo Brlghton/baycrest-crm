@@ -48,14 +48,14 @@ const terms: DraftTerms = {
   qualificationCriteria: "",
 };
 
-test("default deal totals $7,000: $5,000 ad and setup fund plus 10 x $200 fee per lead", () => {
+test("default deal totals $6,000: $4,000 ad and setup fund plus 10 x $200 fee per lead", () => {
   assert.equal(DEFAULT_CONSULTATIONS_PER_BATCH, 10);
   assert.equal(DEFAULT_PRICE_PER_CONSULTATION, 200);
-  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 5000);
+  assert.equal(DEFAULT_AD_AND_SETUP_FUND, 4000);
   assert.equal(DEFAULT_DELIVERY_WINDOW_DAYS, 60);
-  assert.equal(totalDue(terms), 7000);
-  assert.equal(formatUsd(totalDue(terms)), "$7,000 USD");
-  assert.equal(totalDue({ ...terms, batches: 2 }), 14000);
+  assert.equal(totalDue(terms), 6000);
+  assert.equal(formatUsd(totalDue(terms)), "$6,000 USD");
+  assert.equal(totalDue({ ...terms, batches: 2 }), 12000);
   assert.equal(totalDue(terms), CONTRACT_PLANS.upfront.linkTotal);
 });
 
@@ -100,9 +100,9 @@ test("submission request keeps order, skips blanks, auto dates", () => {
   assert.equal(f.completed_redirect_url, undefined);
   assert.equal(b.completed_redirect_url, undefined);
   const byName = Object.fromEntries(b.fields.map((x) => [x.name, x]));
-  assert.equal(byName["Total Due"].default_value, "7,000");
+  assert.equal(byName["Total Due"].default_value, "6,000");
   assert.equal(byName["Fee per Lead"].default_value, "200");
-  assert.equal(byName["Ad and Setup Fund"].default_value, "5,000");
+  assert.equal(byName["Ad and Setup Fund"].default_value, "4,000");
   assert.equal(byName["Delivery Window"].default_value, "60");
   assert.equal(byName["Price per Consultation"], undefined);
   assert.equal(byName["Consultations per Batch"], undefined);
@@ -214,7 +214,7 @@ test("webhook submission id", () => {
 });
 
 test("partial plan uses its own template and charges only the fund at signing", () => {
-  assert.equal(totalDue(terms, "partial"), 5000);
+  assert.equal(totalDue(terms, "partial"), 4300);
   assert.equal(totalDue(terms, "partial"), CONTRACT_PLANS.partial.linkTotal);
   const req = buildSubmissionRequest({
     terms,
@@ -226,21 +226,21 @@ test("partial plan uses its own template and charges only the fund at signing", 
   });
   assert.equal(req.template_id, 7432349);
   const byName = Object.fromEntries(req.submitters[0].fields.map((x) => [x.name, x.default_value]));
-  assert.equal(byName["Total Due"], "5,000");
-  assert.equal(byName["Fee per Lead"], "200");
+  assert.equal(byName["Total Due"], "4,300");
+  assert.equal(byName["Fee per Lead"], "170");
 });
 
 test("a plan link that charges the wrong amount is caught", () => {
-  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 7000), false);
-  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "upfront", 7000), true);
-  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 14000), true);
-  assert.equal(wrongPaymentLink("https://buy.stripe.com/test_example", "partial", 5000), false);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 6000), false);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "upfront", 6000), true);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront", 12000), true);
+  assert.equal(wrongPaymentLink("https://buy.stripe.com/test_example", "partial", 4300), false);
   assert.equal(
-    wrongPaymentLink(`${CONTRACT_PLANS.upfront.paymentLink}?client_reference_id=draft-1`, "upfront", 7000),
+    wrongPaymentLink(`${CONTRACT_PLANS.upfront.paymentLink}?client_reference_id=draft-1`, "upfront", 6000),
     false,
   );
   assert.equal(
-    wrongPaymentLink(`${CONTRACT_PLANS.partial.paymentLink}?client_reference_id=draft-1`, "upfront", 7000),
+    wrongPaymentLink(`${CONTRACT_PLANS.partial.paymentLink}?client_reference_id=draft-1`, "upfront", 6000),
     true,
   );
 });
@@ -307,7 +307,7 @@ test("a plan can only be sent once it has its own template and Stripe link", () 
 test("payment link checks cover the reduced plan and still allow a blank link on the other plans", () => {
   assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "reduced", 5500), true);
   assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "reduced", 5500), true);
-  assert.equal(wrongPaymentLink("", "upfront", 7000), false);
-  assert.equal(wrongPaymentLink("", "partial", 5000), false);
+  assert.equal(wrongPaymentLink("", "upfront", 6000), false);
+  assert.equal(wrongPaymentLink("", "partial", 4300), false);
   assert.equal(canonicalPaymentLink(""), "");
 });

@@ -40,7 +40,7 @@ export const REDUCED_PLAN_SETUP: {
 
 /** Shown on the upfront contract. Partial still uses the $200 per delivered lead fee. */
 export const UPFRONT_REFUND_RULE =
-  "If fewer than 10 qualified leads are delivered within 60 days, the firm gets back a share for each missing lead. Each share is one tenth of the full payment after subtracting actual ad spend and media costs (the media buyer's cost).";
+  "If fewer than 10 qualified leads are delivered within 60 days, Baycrest refunds $200 for each missing lead.";
 export const BAYCREST_ROLE = "Baycrest";
 export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
@@ -52,7 +52,9 @@ export const DEFAULT_PRICE_PER_CONSULTATION = 200;
  * Ad and setup fund per batch: $5,000. Plus the $2,000 fee (10 leads x $200),
  * one batch totals $7,000.
  */
-export const DEFAULT_AD_AND_SETUP_FUND = 5000;
+export const DEFAULT_AD_AND_SETUP_FUND = 4000;
+export const PARTIAL_AD_AND_SETUP_FUND = 4300;
+export const PARTIAL_FEE_PER_LEAD = 170;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /**
@@ -63,21 +65,21 @@ export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
  */
 export const CONTRACT_PLANS = {
   upfront: {
-    label: "Upfront: $7,000",
+    label: "Upfront: $6,000",
     templateId: DOCUSEAL_TEMPLATE_ID,
-    paymentLink: "https://buy.stripe.com/4gM4gz6F413L9oQdXi48005",
-    paymentLinkId: "plink_1Ukx3wEtRdOHgeyqo4ogFX1C",
-    linkTotal: 7000,
+    paymentLink: "https://buy.stripe.com/dRmdR97J8cMtcB2bPa48008",
+    paymentLinkId: "plink_1Ut1WpEtRdOHgeyqUF4BKjli",
+    linkTotal: 6000,
   },
   partial: {
-    label: "Partial: $5,000 + $200 per lead",
+    label: "Partial: $4,300 + $170 per lead",
     templateId: DOCUSEAL_PARTIAL_TEMPLATE_ID,
-    paymentLink: "https://buy.stripe.com/7sY28r8NcaEl9oQdXi48006",
-    paymentLinkId: "plink_1Ukx3yEtRdOHgeyqbMQnCmKI",
-    linkTotal: 5000,
+    paymentLink: "https://buy.stripe.com/9B69AT9Rg13LfNe4mI48009",
+    paymentLinkId: "plink_1Ut1WuEtRdOHgeyqGHmluuP2",
+    linkTotal: 4300,
   },
   reduced: {
-    label: "Reduced: $5,500",
+    label: "Reduced (legacy): $5,500",
     templateId: REDUCED_PLAN_SETUP.templateId,
     paymentLink: REDUCED_PLAN_SETUP.paymentLink,
     paymentLinkId: REDUCED_PLAN_SETUP.paymentLinkId,
@@ -263,9 +265,13 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
 
 /** The fund and lead fee written on the contract. The $5,500 plan has its own split and ignores the draft's stored fee. */
 export function planSplit(terms: Pick<DraftTerms, "pricePerConsultation">, plan: ContractPlan) {
-  return plan === "reduced"
-    ? { fund: REDUCED_PLAN_SETUP.adAndSetupFund, feePerLead: REDUCED_PLAN_SETUP.feePerLead }
-    : { fund: DEFAULT_AD_AND_SETUP_FUND, feePerLead: terms.pricePerConsultation };
+  if (plan === "reduced") {
+    return { fund: REDUCED_PLAN_SETUP.adAndSetupFund, feePerLead: REDUCED_PLAN_SETUP.feePerLead };
+  }
+  if (plan === "partial") {
+    return { fund: PARTIAL_AD_AND_SETUP_FUND, feePerLead: PARTIAL_FEE_PER_LEAD };
+  }
+  return { fund: DEFAULT_AD_AND_SETUP_FUND, feePerLead: terms.pricePerConsultation };
 }
 
 /** Due at signing. Upfront and reduced are the fund plus every lead fee; partial is the fund only, with lead fees invoiced later. */
@@ -326,7 +332,6 @@ export function baycrestFieldValues(terms: DraftTerms, effectiveDate: string, pl
     "Delivery Window": String(DEFAULT_DELIVERY_WINDOW_DAYS),
     "Total Due": formatAmount(totalDue(terms, plan)),
     "Payment Link": terms.paymentLink,
-    "Exclusivity Area": terms.exclusivityArea,
     "Special Terms": terms.specialTerms,
     "Qualification Criteria": terms.qualificationCriteria,
   };

@@ -318,9 +318,6 @@ export function ContractPanel({
             className="min-h-20 break-all font-normal"
           />
         </Field>
-        <Field label="Exclusivity area" wide>
-          {input("exclusivityArea", { placeholder: "e.g. Harris County, Texas" })}
-        </Field>
         <Field label="Qualification criteria" wide>
           <Textarea
             value={form.qualificationCriteria}
