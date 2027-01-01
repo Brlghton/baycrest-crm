@@ -15,6 +15,7 @@ import {
   buildSubmissionRequest,
   clampInt,
   contractStage,
+  canChoosePlan,
   hasBracketedBlanks,
   isContractPlan,
   isEmail,
@@ -238,7 +239,7 @@ export async function startOverContract(inquiryId: string): Promise<ContractResu
 export async function chooseContractPlan(inquiryId: string, plan: string): Promise<ContractResult> {
   const found = await load(inquiryId);
   if (!found) return { ok: false, error: "Inquiry not found." };
-  if (!isContractPlan(plan)) return { ok: false, error: "Unknown contract type.", draft: found.draft };
+  if (!canChoosePlan(plan, found.draft.plan)) return { ok: false, error: "This contract type is not available.", draft: found.draft };
   if (locked(found.draft)) return { ok: false, error: "Already sent. Start over to change it.", draft: found.draft };
   const [draft] = await db
     .update(contractDrafts)
