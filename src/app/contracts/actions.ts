@@ -244,6 +244,7 @@ export async function chooseContractPlan(inquiryId: string, plan: string): Promi
     .update(contractDrafts)
     .set({
       plan,
+      consultationsPerBatch: CONTRACT_PLANS[plan].leadsPerBatch,
       paymentLink: withClientReferenceId(CONTRACT_PLANS[plan].paymentLink, found.draft.id),
       updatedAt: new Date(),
     })

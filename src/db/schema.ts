@@ -303,8 +303,8 @@ export const contractDrafts = pgTable(
     /** Retired from the contract. Nullable so older drafts keep their stored values. */
     callHours: text("call_hours"),
     paymentLink: text("payment_link").notNull().default(""),
-    /** "upfront", "partial" or "reduced". Null until chosen on the contract screen. */
-    plan: text("plan").$type<"upfront" | "partial" | "reduced">(),
+    /** "upfront15", "partial15", "upfront", "partial" or "reduced". Null until chosen on the contract screen. */
+    plan: text("plan").$type<"upfront15" | "partial15" | "upfront" | "partial" | "reduced">(),
     exclusivityArea: text("exclusivity_area").notNull().default(""),
     specialTerms: text("special_terms").notNull().default(""),
     qualificationCriteria: text("qualification_criteria").notNull().default(""),

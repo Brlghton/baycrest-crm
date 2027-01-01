@@ -3,14 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { chooseContractPlan } from "@/app/contracts/actions";
-import { CONTRACT_PLANS, type ContractPlan } from "@/lib/contracts";
+import { CONTRACT_PLANS, PLAN_ORDER } from "@/lib/contracts";
 
 export function PlanChooser({ inquiryId }: { inquiryId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      {(Object.keys(CONTRACT_PLANS) as ContractPlan[]).map((plan) => (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {PLAN_ORDER.map((plan) => (
         <button
           key={plan}
           type="button"
