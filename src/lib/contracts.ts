@@ -1,15 +1,18 @@
 /** Pure contract helpers. No server or browser imports so tests can run them directly. */
 
 /**
- * Offer (2026-12-09): $7,000 USD upfront for 10 qualified leads ($700 each).
- * A qualified lead is a person who submits the form and meets the firm's agreed criteria. It counts even if the firm never reaches or books them.
- * A lead that does not fit is replaced free if the firm flags it within 5 business days with a reason.
- * Upfront refund (2026-12-19): if fewer than 10 qualified leads are delivered within 60 days, refund, for each missing lead, one tenth of the full payment after subtracting actual ad spend and media costs (prorated since 2026-12-20).
- * Never promise that 10 will be delivered.
- * Follow up texting is not built, so it is not part of the offer.
+ * Offer (2027-01-01): 15 qualified leads first, for $9,000 USD upfront ($600 each).
+ * The 15-lead backup is $6,450 upfront plus $170 per delivered qualified lead.
+ * Step-down options for 10 qualified leads: $6,000 upfront, or $4,300 upfront plus $170 per delivered qualified lead.
+ * Every delivered lead counts toward the batch unless the firm flags it and the flag is upheld, including leads the firm never reaches.
+ * Upfront refund: if fewer than the batch's qualified leads are delivered within 60 days, refund $200 for each missing lead. This is the only refund for short delivery.
+ * Partial plans: no refund of the upfront amount after launch, and no $170 fee for undelivered leads.
+ * Cancellation before ads launch: Baycrest keeps $1,000 and refunds the rest of the upfront payment.
+ * Never promise that every lead in the batch will be delivered.
  *
- * DocuSeal template: v4, 7393700 (https://docuseal.com/templates/7393700), for $7,000 upfront for 10 qualified leads.
- * Partial plan template: 7432349, for $5,000 plus $200 per lead delivered.
+ * Upfront 10-lead template: 7393700 (https://docuseal.com/templates/7393700), for $6,000 upfront for 10 qualified leads.
+ * Partial 10-lead template: 7432349, for $4,300 plus $170 per lead delivered.
+ * 15-lead templates: 7724650 ($9,000 upfront) and 7724651 ($6,450 plus $170 per lead delivered).
  * Same field names as v3 (7393642): "Leads per Batch" and "Fee per Lead", and no "Booking Calendar" field.
  * Call Window and Call Hours are not on v4 and are not sent.
  * The old v2 draft for the earlier $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
@@ -18,7 +21,7 @@ export const DOCUSEAL_TEMPLATE_ID = 7393700;
 export const DOCUSEAL_PARTIAL_TEMPLATE_ID = 7432349;
 
 /**
- * SETUP FOR THE $5,500 PLAN. Sending is blocked if templateId or paymentLink is missing.
+ * SETUP FOR THE RETIRED $5,500 PLAN. Kept only for existing drafts, records and payment matching. Sending is blocked if templateId or paymentLink is missing.
  * templateId: the DocuSeal template number, same field names as 7393700.
  * paymentLink: the https://buy.stripe.com/... URL with no query string.
  * paymentLinkId: its plink_... ID. Optional for sending. It helps match a payment that arrives without a contract ID.
@@ -38,7 +41,7 @@ export const REDUCED_PLAN_SETUP: {
   feePerLead: 200,
 };
 
-/** Shown on the upfront contract. Partial still uses the $200 per delivered lead fee. */
+/** Shown on the 10-lead upfront contract. */
 export const UPFRONT_REFUND_RULE =
   "If fewer than 10 qualified leads are delivered within 60 days, Baycrest refunds $200 for each missing lead.";
 export const BAYCREST_ROLE = "Baycrest";
@@ -46,11 +49,11 @@ export const FIRM_ROLE = "Firm";
 export const DEFAULT_BATCHES = 1;
 /** Leads per batch: up to 10 qualified leads. */
 export const DEFAULT_CONSULTATIONS_PER_BATCH = 10;
-/** Partial plan fee per delivered lead: $200. Upfront still stores 200 so DocuSeal "Fee per Lead" stays filled. */
+/** Upfront fee per lead: $200. Partial plans use PARTIAL_FEE_PER_LEAD. */
 export const DEFAULT_PRICE_PER_CONSULTATION = 200;
 /**
- * Ad and setup fund per batch: $5,000. Plus the $2,000 fee (10 leads x $200),
- * one batch totals $7,000.
+ * Ad and setup fund for the 10-lead upfront plan: $4,000. Plus the $2,000 fee (10 leads x $200),
+ * one batch totals $6,000.
  */
 export const DEFAULT_AD_AND_SETUP_FUND = 4000;
 export const PARTIAL_AD_AND_SETUP_FUND = 4300;
@@ -58,10 +61,10 @@ export const PARTIAL_FEE_PER_LEAD = 170;
 /** Calendar days from payment to deliver up to the batch size. */
 export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
 /**
- * The ways a firm can pay for 10 qualified leads. Each has its own DocuSeal template and live Stripe link.
- * upfront: $7,000 at signing. Short delivery refunds, for each missing lead, an equal share of the payment minus actual ad spend and media costs.
- * partial: $5,000 at signing, then $200 invoiced per lead delivered.
- * reduced: $5,500 at signing with no dedicated media buyer. Last resort when a firm objects to the total price.
+ * The 10-lead plans. Each has its own DocuSeal template and live Stripe link.
+ * upfront: $6,000 at signing. Short delivery refunds $200 for each missing qualified lead.
+ * partial: $4,300 at signing, then $170 invoiced per lead delivered.
+ * reduced: retired $5,500 plan. Not offered for selection; kept so existing drafts and records still render and match payments.
  */
 /**
  * 15-lead offer (Brighton, 2027-01-01): pitched first.
@@ -124,8 +127,8 @@ export const CONTRACT_PLANS = {
   },
 } as const;
 
-/** Plan order on the contract screen: 15-lead plans first. */
-export const PLAN_ORDER = Object.keys(CONTRACT_PLANS) as ContractPlan[];
+/** Selectable plans on the contract screen: 15-lead plans first. The retired reduced plan is not selectable. */
+export const PLAN_ORDER: ContractPlan[] = (Object.keys(CONTRACT_PLANS) as ContractPlan[]).filter((plan) => plan !== "reduced");
 /** The plan a draft falls back to when none is stored. */
 export const DEFAULT_PLAN: ContractPlan = "upfront15";
 
@@ -150,6 +153,11 @@ export type ContractPlan = keyof typeof CONTRACT_PLANS;
 
 export function isContractPlan(value: unknown): value is ContractPlan {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(CONTRACT_PLANS, value);
+}
+
+/** The retired plan can only stay on a draft that already uses it. */
+export function canChoosePlan(plan: unknown, current: unknown): plan is ContractPlan {
+  return isContractPlan(plan) && (PLAN_ORDER.includes(plan) || (plan === "reduced" && current === "reduced"));
 }
 
 export const PLAN_NOT_READY = "The $5,500 contract isn't ready to send yet.";

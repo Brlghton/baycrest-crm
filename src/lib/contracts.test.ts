@@ -4,6 +4,7 @@ import {
   CONTRACT_PLANS,
   DEFAULT_PLAN,
   PLAN_ORDER,
+  canChoosePlan,
   PLAN_NOT_READY,
   REDUCED_PLAN_SETUP,
   baycrestFieldValues,
@@ -315,6 +316,22 @@ test("payment link checks cover the reduced plan and still allow a blank link on
   assert.equal(wrongPaymentLink("", "upfront", 6000), false);
   assert.equal(wrongPaymentLink("", "partial", 4300), false);
   assert.equal(canonicalPaymentLink(""), "");
+});
+
+test("retired reduced plan cannot be chosen, but existing reduced contracts keep their terms", () => {
+  assert.deepEqual(PLAN_ORDER, ["upfront15", "partial15", "upfront", "partial"]);
+  assert.equal(canChoosePlan("reduced", null), false);
+  for (const current of PLAN_ORDER) {
+    assert.equal(canChoosePlan("reduced", current), false);
+    assert.equal(canChoosePlan(current, null), true);
+    assert.equal(canChoosePlan(current, "reduced"), true);
+  }
+  assert.equal(canChoosePlan("reduced", "reduced"), true);
+  assert.equal(canChoosePlan("nope", null), false);
+  assert.equal(isContractPlan("reduced"), true);
+  assert.equal(CONTRACT_PLANS.reduced.label, "Reduced (legacy): $5,500");
+  assert.equal(totalDue(terms, "reduced"), 5500);
+  assert.equal(baycrestFieldValues(terms, "2026-12-21", "reduced")["Total Due"], "5,500");
 });
 
 test("15-lead plans: $9,000 upfront and $6,450 + $170 per lead, listed first", () => {

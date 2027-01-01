@@ -202,12 +202,12 @@ export function ContractPanel({
   return (
     <div className="grid gap-5">
       <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Contract type">
-        {PLAN_ORDER.map((key) => (
+        {(plan === "reduced" ? [...PLAN_ORDER, plan] : PLAN_ORDER).map((key) => (
           <button
             key={key}
             type="button"
             aria-pressed={key === plan}
-            disabled={locked || pending}
+            disabled={locked || pending || key === "reduced"}
             onClick={() => choosePlan(key)}
             className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${
               key === plan ? "border-ink bg-ink text-canvas" : "border-ink/15 bg-card hover:border-ink/40 disabled:opacity-40"
