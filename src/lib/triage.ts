@@ -1,5 +1,5 @@
 export const results = {
-  reception: ["Gatekeeper", "Please find a direct line for the owner."],
+  reception: ["Gatekeeper", "Find number or follow up by email."],
   missed: ["No answer", "Please follow up by email."],
   interested: ["Interested", "We spoke. Coordinate the next step with me."],
   undecided: ["No decision", "We spoke. Follow up by email."],
