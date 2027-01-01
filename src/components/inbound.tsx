@@ -77,13 +77,21 @@ const campaignFields = [
   "Initial Email",
 ];
 const primaryFields = ["Phone Source", "Firm Phone", "Firm Phone Source", "Title", "Wants", "Next Step"];
+function formatReplyTime(value: string, zone: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const day = date.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: zone });
+  const time = date.toLocaleTimeString("en-US", { timeStyle: "short", timeZone: zone });
+  return day + " at " + time;
+}
+
 function Facts({ answers }: { answers: Lead["answers"] }) {
   return (
     <dl>
       {answers.map(({ label, value }) => {
         const url = label === "Website" || /^https?:\/\//i.test(value) ? safeWebUrl(value) : null;
         return (
-          <div className={value.length > 45 || label === "Initial Email" ? "wide" : ""} key={label}>
+          <div className={value.length > 45 || label === "Initial Email" || label === "Reply Time" ? "wide" : ""} key={label}>
             <dt>
               {label === "Sender Account"
                 ? "Sending inbox"
@@ -212,7 +220,11 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
   const all = lead.answers.map((a) => ({ ...a, label: a.label.replace(/^Skyline · /, "") }));
   const group = (keys: string[]) => keys.flatMap((k) => all.filter((a) => a.label === k));
   const firm = skyline ? group(firmFields) : [];
-  const campaign = skyline ? group(campaignFields) : [];
+  const campaign = skyline
+    ? group(campaignFields).map((answer) =>
+        answer.label === "Reply Time" ? { ...answer, value: formatReplyTime(answer.value, zone) } : answer,
+      )
+    : [];
   const extra = skyline
     ? all.filter((a) => ![...primaryFields, ...firmFields, ...campaignFields].includes(a.label))
     : all;
