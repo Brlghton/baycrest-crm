@@ -8,6 +8,7 @@ import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { InboundReport } from "./inbound-report";
 import { appointment, InboundActivity, CallEditor, useLocalTime } from "./inbound-activity";
 import {
+  inactive,
   firstResponse,
   nextCall,
   queue,
@@ -43,9 +44,10 @@ function stateLabel(l: Lead, now: number) {
   if (l.signed) return "Signed";
   const latest = l.calls[0];
   if (l.status === "not_a_fit") return latest ? results[latest.result][0] : "Closed";
+  if (latest?.closingResult && inactive(l)) return latest.closingResult;
   if (nextCall(l, now)) return "Booked";
   if (latest?.result === "booked") {
-    if (latest.attendance === "attended") return "Attended";
+    if (latest.attendance === "attended") return latest.closingResult || "Attended";
     if (latest.attendance === "no_show") return "No-show";
     if (latest.attendance === "cancelled") return "Cancelled";
     if (latest.attendance === "rescheduled") return "Rescheduling";
@@ -106,7 +108,7 @@ function Facts({ answers }: { answers: Lead["answers"] }) {
   );
 }
 function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now: number; zone: string }) {
-  const next = lead.signed || lead.status === "not_a_fit" ? null : nextCall(lead, now);
+  const next = inactive(lead) ? null : nextCall(lead, now);
   const pending = lead.calls.find(
     (c) => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"),
   );
@@ -127,7 +129,7 @@ function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now:
               {next === lead.discovery ? "Discovery" : "Closing"} {appointment(next, zone)}
             </p>
           )}
-          {!lead.signed && !next && pending && <p className="ib-bad">Record closing call outcome</p>}
+          {!inactive(lead) && !next && pending && <p className="ib-bad">Record closing call outcome</p>}
           {lead.signed && <p className="ib-good">Contract signed</p>}
           {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
         </div>
@@ -215,7 +217,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
     : all;
   const direct = lead.phone !== office ? lead.phone : null;
   const call = tel || officeHref;
-  const next = lead.signed || lead.status === "not_a_fit" ? null : nextCall(lead, now);
+  const next = inactive(lead) ? null : nextCall(lead, now);
   const logForm = (
     <form
       onSubmit={(event) => {
@@ -252,7 +254,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
       {result && reached(result) && (
         <label className="ib-field" key={result}>
           Did you complete triage?
-          <select name="triage" required defaultValue="">
+          <select name="triage" required defaultValue={result === "booked" ? "yes" : ""}>
             <option value="">Choose one</option>
             <option value="yes">Yes, finished qualification</option>
             <option value="no">No, only made contact</option>
@@ -428,7 +430,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
               {c.triage && <p>Triage completed</p>}
               {c.closing && (
                 <p>
-                  {appointment(c.closing, zone)} {c.attendance?.replace("_", " ")}
+                  {appointment(c.closing, zone)} {c.attendance?.replace("_", " ")} {c.closingResult}
                 </p>
               )}
             </div>
@@ -522,7 +524,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
     </dialog>
   );
 }
-const tabs = ["All leads", "Needs attention", "Follow-up required", "Upcoming calls"] as const;
+const tabs = ["All leads", "New", "In progress", "Upcoming calls"] as const;
 const sourceName = (lead: Lead) => lead.source?.trim() || "Other";
 export function Inbound({
   items,

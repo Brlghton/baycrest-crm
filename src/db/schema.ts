@@ -358,6 +358,7 @@ export const inboundCalls = pgTable("inbound_calls", {
   inquiryId: uuid("inquiry_id").notNull().references(() => inquiries.id, { onDelete: "cascade" }),
   triageCompleted: boolean("triage_completed"),
   closingAt: timestamp("closing_at", { withTimezone: true }),
+  closingResult: text("closing_result").$type<import("../lib/inbound-metrics").ClosingResult>(),
   attendance: text("attendance").$type<import("../lib/inbound-metrics").Attendance>(),
   result: text("result").$type<import("../lib/triage").Result>().notNull(),
   loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),

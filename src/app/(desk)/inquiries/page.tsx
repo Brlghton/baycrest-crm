@@ -53,6 +53,7 @@ export default async function InquiriesPage() {
       triage: c.triageCompleted,
       closing: c.closingAt?.getTime() ?? null,
       attendance: c.attendance,
+      closingResult: c.closingResult,
     });
     history.set(c.inquiryId, entries);
   }

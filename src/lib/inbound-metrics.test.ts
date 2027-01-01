@@ -114,8 +114,8 @@ test("shorter previous months include the final day without spilling into March"
   assert.equal(r.rows.length, 1);
 });
 test("queues separate untouched leads, follow-ups and actual upcoming meetings", () => {
-  assert.equal(queue(lead(), now), "Needs attention");
-  assert.equal(queue(lead([call({ result: "missed", attendance: null })]), now), "Follow-up required");
+  assert.equal(queue(lead(), now), "New");
+  assert.equal(queue(lead([call({ result: "missed", attendance: null })]), now), "In progress");
   assert.equal(queue(lead([], { discovery: now + day }), now), "Upcoming calls");
   assert.equal(nextCall(lead([call({ closing: now + day, attendance: "scheduled" })]), now), now + day);
   assert.equal(nextCall(lead([call({ closing: now + day, attendance: "cancelled" })]), now), null);
@@ -127,6 +127,30 @@ test("a signed or disqualified lead stays out of the active queues even with a f
   for (const fields of [{ signed: true }, { status: "not_a_fit" }]) {
     assert.equal(queue(lead([], { ...fields, discovery: now + day }), now), null);
   }
-  assert.equal(queue(lead([], { response: now - 30000 }), now), "Follow-up required");
-  assert.equal(queue(lead([call({ attendance: "no_show" })]), now), "Follow-up required");
+  assert.equal(queue(lead([], { response: now - 30000 }), now), "In progress");
+  assert.equal(queue(lead([call({ attendance: "no_show" })]), now), "In progress");
+});
+
+test("closing outcome changes the work queue without erasing attendance", () => {
+  for (const closingResult of [
+    "Closed lost",
+    "Not qualified",
+    "Contract sent",
+    "Follow-up needed",
+  ] as const) {
+    const row = lead([call({ closingResult })], { status: "booked" });
+    assert.equal(
+      queue(row, now),
+      ["Closed lost", "Not qualified"].includes(closingResult) ? null : "In progress",
+    );
+    assert.deepEqual(stats([row]).counts, [1, 1, 1, 1, 1, 0]);
+    assert.equal(queue({ ...row, signed: true }, now), null);
+  }
+});
+test("a no-show preserves the booking and an explicit rebooking returns to upcoming", () => {
+  const missed = call({ attendance: "no_show" });
+  const rebooked = call({ id: "b", attendance: "scheduled", closing: now + day });
+  assert.equal(queue(lead([missed]), now), "In progress");
+  assert.equal(queue(lead([rebooked, missed]), now), "Upcoming calls");
+  assert.deepEqual(stats([lead([rebooked, missed])]).counts, [1, 1, 1, 1, 0, 0]);
 });

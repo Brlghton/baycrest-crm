@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { recordResponse, updateCall } from "@/app/inquiries/log";
 import {
+  closingResults,
+  type ClosingResult,
   firstResponse,
   outcomes,
   reached,
@@ -67,6 +69,9 @@ export function CallEditor({ call, lead, busy, save, zone, now }: Props & { call
             triage === "unknown" ? null : triage === "yes",
             time,
             booked ? attendance : null,
+            booked && attendance === "attended"
+              ? ((fields.get("closingResult") || null) as ClosingResult | null)
+              : null,
           ),
         );
       }}
@@ -102,6 +107,17 @@ export function CallEditor({ call, lead, busy, save, zone, now }: Props & { call
               ))}
             </select>
           </label>
+          {attendance === "attended" && (
+            <label>
+              Closing outcome
+              <select name="closingResult" defaultValue={call.closingResult ?? ""}>
+                <option value="">Select outcome</option>
+                {closingResults.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <small>
             To move the call, change its time and keep Scheduled. Use Rescheduled if the new time is still
             unknown.
@@ -165,7 +181,7 @@ export function InboundActivity(props: Props) {
           <details key={c.id} open={!c.attendance || c.attendance === "scheduled"}>
             <summary className="cursor-pointer font-medium">
               {c.attendance
-                ? "Closing call (" + labels[c.attendance] + ")"
+                ? "Closing call (" + (c.closingResult || labels[c.attendance]) + ")"
                 : "Record closing call attendance"}
             </summary>
             <CallEditor {...props} call={c} key={zone} />

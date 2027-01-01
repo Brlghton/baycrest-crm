@@ -7,7 +7,13 @@ import { inquiries, inboundCalls } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { isUuid } from "@/lib/text";
 import { results, stage, type Result } from "@/lib/triage";
-import { outcomes, reached, type Attendance } from "@/lib/inbound-metrics";
+import {
+  closingResults,
+  type ClosingResult,
+  outcomes,
+  reached,
+  type Attendance,
+} from "@/lib/inbound-metrics";
 
 const validTime = (t: number) => Number.isSafeInteger(t) && t > 0 && t < 8640000000000000;
 
@@ -74,9 +80,12 @@ export async function updateCall(
   triage: boolean | null,
   closing: number | null,
   attendance: Attendance | null,
+  closingResult: ClosingResult | null = null,
 ) {
   await requireSession();
   if (!isUuid(id) || !isUuid(callId) || (triage !== null && typeof triage !== "boolean"))
+    return { ok: false };
+  if (closingResult !== null && (attendance !== "attended" || !closingResults.includes(closingResult)))
     return { ok: false };
   const where = and(eq(inboundCalls.id, callId), eq(inboundCalls.inquiryId, id));
   const [call] = await db.select({ result: inboundCalls.result }).from(inboundCalls).where(where);
@@ -93,7 +102,12 @@ export async function updateCall(
   } else if (closing !== null || attendance !== null) return { ok: false };
   const changed = await db
     .update(inboundCalls)
-    .set({ triageCompleted: triage, closingAt: closing ? new Date(closing) : null, attendance })
+    .set({
+      triageCompleted: triage,
+      closingAt: closing ? new Date(closing) : null,
+      attendance,
+      closingResult,
+    })
     .where(where)
     .returning({ id: inboundCalls.id });
   revalidatePath("/inquiries");

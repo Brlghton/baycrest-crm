@@ -2,6 +2,8 @@ import type { Result } from "./triage";
 
 export const outcomes = ["scheduled", "attended", "no_show", "cancelled", "rescheduled"] as const;
 export type Attendance = (typeof outcomes)[number];
+export const closingResults = ["Contract sent", "Follow-up needed", "Closed lost", "Not qualified"] as const;
+export type ClosingResult = (typeof closingResults)[number];
 export type Call = {
   id: string;
   result: Result;
@@ -9,6 +11,7 @@ export type Call = {
   at: number;
   triage: boolean | null;
   closing: number | null;
+  closingResult?: ClosingResult | null;
   attendance: Attendance | null;
 };
 export type Activity = {
@@ -38,11 +41,20 @@ export function nextCall(l: Activity, now: number) {
   if (l.discovery && l.discovery > now) times.push(l.discovery);
   return times.length ? Math.min(...times) : null;
 }
+export function inactive(l: Activity) {
+  const last = l.calls[0];
+  return (
+    l.signed ||
+    l.status === "not_a_fit" ||
+    (last?.attendance === "attended" &&
+      (last.closingResult === "Closed lost" || last.closingResult === "Not qualified"))
+  );
+}
 export function queue(l: Activity, now: number) {
-  if (l.signed || l.status === "not_a_fit") return null;
+  if (inactive(l)) return null;
   if (nextCall(l, now)) return "Upcoming calls";
-  if (!l.calls.length && !l.response && l.status === "new" && !l.discovery) return "Needs attention";
-  return "Follow-up required";
+  if (!l.calls.length && !l.response && l.status === "new" && !l.discovery) return "New";
+  return "In progress";
 }
 export const ratio = (a: number, b: number) => (b ? a / b : null);
 export function stats(rows: Activity[]) {

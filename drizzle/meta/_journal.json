@@ -260,6 +260,13 @@
       "when": 1798761600000,
       "tag": "0037_inbound_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798761700000,
+      "tag": "0038_closing_result",
+      "breakpoints": true
     }
   ]
 }
