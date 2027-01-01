@@ -39,8 +39,8 @@ export function nextCall(l: Activity, now: number) {
   return times.length ? Math.min(...times) : null;
 }
 export function queue(l: Activity, now: number) {
-  if (nextCall(l, now)) return "Upcoming calls";
   if (l.signed || l.status === "not_a_fit") return null;
+  if (nextCall(l, now)) return "Upcoming calls";
   if (!l.calls.length && !l.response && l.status === "new" && !l.discovery) return "Needs attention";
   return "Follow-up required";
 }

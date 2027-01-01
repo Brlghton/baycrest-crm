@@ -167,3 +167,267 @@
     font-size: 16px;
   }
 }
+
+.ib-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 20px;
+  text-align: left;
+}
+.ib-open > svg {
+  flex: none;
+}
+.ib-state {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+  background: #f2f4f5;
+  color: #253f52;
+  padding: 5px 9px;
+}
+html:has(.ib-profile[open]) {
+  overflow: hidden;
+}
+.ib-profile {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(680px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: #f2f4f5;
+  color: #161d22;
+  font-size: 14px;
+  line-height: 1.4;
+  --gutter: 36px;
+}
+.ib-profile[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ib-profile::backdrop {
+  background: #12191f52;
+}
+.ib-profile > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  min-height: 61px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--gutter);
+  flex: none;
+}
+.ib-profile > header h2 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+  font-weight: 560;
+  margin-right: auto;
+}
+.ib-profile > header span {
+  font-size: 13px;
+  max-width: 45%;
+}
+.ib-profile > header button {
+  background: #f2f4f5;
+  border-radius: 5px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.ib-profile article {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter) max(20px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.ib-profile article > section,
+.ib-profile article > details {
+  margin: 12px 0;
+  background: white;
+  padding: 16px;
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+}
+.ib-profile .identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ib-profile .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #eef2f5;
+  color: #39444b;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ib-profile h3 {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 590;
+  letter-spacing: -0.025em;
+}
+.ib-profile .identity p {
+  margin: 3px 0 5px;
+}
+.ib-profile small {
+  display: block;
+  font-size: 13px;
+  color: #596772;
+}
+.ib-profile .contacts {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.ib-profile .contacts div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+}
+.ib-profile .contacts svg {
+  color: #51616a;
+}
+.ib-profile .contacts a:hover,
+.ib-profile dd a {
+  text-decoration: underline;
+}
+.ib-profile .quickContact {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.ib-profile .quickContact a,
+.ib-profile .openContract,
+.ib-profile form button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 46px;
+  border-radius: 5px;
+  background: #192127;
+  color: white;
+  font-weight: 500;
+  padding: 9px 12px;
+}
+.ib-profile .quickContact a + a,
+.ib-profile .ib-edit button {
+  color: #192127;
+  background: #eef1f3;
+}
+.ib-profile .reply {
+  background: #f2f4f5;
+  padding: 12px;
+  margin-top: 14px;
+  border-radius: 5px;
+}
+.ib-profile .reply p {
+  white-space: pre-wrap;
+  margin-top: 4px;
+}
+.ib-profile .openContract {
+  margin: 12px 0;
+}
+.ib-profile .callControls > details {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid #dfe5e8;
+}
+.ib-profile summary {
+  cursor: pointer;
+  font-weight: 520;
+}
+.ib-profile .ib-edit {
+  padding: 0;
+  background: white;
+}
+.ib-profile .callControls > .ib-edit {
+  margin: 0;
+}
+.ib-profile form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ib-profile form :is(select, input, textarea) {
+  display: block;
+  appearance: auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  background: white;
+  margin-top: 6px;
+  border: 1px solid #d7dde0;
+  border-radius: 5px;
+  font-size: 16px;
+  font-weight: 415;
+  padding: 9px;
+}
+.ib-profile form button {
+  min-height: 42px;
+  margin-top: 12px;
+}
+.ib-profile h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.ib-profile dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.ib-profile .wide {
+  grid-column: 1/-1;
+}
+.ib-profile dt {
+  color: #596772;
+  margin-bottom: 3px;
+}
+.ib-profile dd {
+  font-weight: 490;
+  white-space: pre-wrap;
+}
+.ib-profile .event {
+  padding: 12px 0;
+  border-bottom: 1px solid #dfe5e8;
+}
+.ib-profile .event:last-child {
+  border-bottom: 0;
+}
+@media (max-width: 620px) {
+  .ib-profile {
+    --gutter: 16px;
+  }
+  .ib-profile .contacts {
+    font-size: 13px;
+  }
+  .ib-open {
+    padding: 14px 12px;
+    gap: 7px;
+  }
+  .ib-open .ib-state {
+    max-width: 30%;
+  }
+}

@@ -41,8 +41,15 @@ export function appointment(t: number, zone: string) {
   });
 }
 type Save = (action: () => Promise<{ ok: boolean }>) => Promise<void>;
-type Props = { lead: Activity & { id: string }; busy: boolean; save: Save; zone: string; now: number };
-function CallEditor({ call, lead, busy, save, zone, now }: Props & { call: Call }) {
+type Props = {
+  editing?: string;
+  lead: Activity & { id: string };
+  busy: boolean;
+  save: Save;
+  zone: string;
+  now: number;
+};
+export function CallEditor({ call, lead, busy, save, zone, now }: Props & { call: Call }) {
   const booked = call.result === "booked";
   const [attendance, setAttendance] = useState<Attendance>(call.attendance ?? "scheduled");
   return (
@@ -112,7 +119,7 @@ export function InboundActivity(props: Props) {
     <>
       <details>
         <summary className="cursor-pointer">
-          First response {response ? appointment(response, zone) : "Record time"}
+          {response ? "First response on " + appointment(response, zone) : "Record first response"}
         </summary>
         <form
           className="ib-edit"
@@ -154,10 +161,12 @@ export function InboundActivity(props: Props) {
         </form>
       </details>
       {lead.calls.map((c) =>
-        c.result === "booked" ? (
+        c.result === "booked" && c.id !== props.editing ? (
           <details key={c.id} open={!c.attendance || c.attendance === "scheduled"}>
             <summary className="cursor-pointer font-medium">
-              Closing call {c.attendance ? labels[c.attendance] : "Record attendance"}
+              {c.attendance
+                ? "Closing call (" + labels[c.attendance] + ")"
+                : "Record closing call attendance"}
             </summary>
             <CallEditor {...props} call={c} key={zone} />
           </details>

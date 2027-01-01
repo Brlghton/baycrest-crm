@@ -3,11 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Search, Trash2 } from "lucide-react";
+import { ChevronRight, ClipboardList, Mail, Phone, Search, Trash2, X } from "lucide-react";
 import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { InboundReport } from "./inbound-report";
-import { appointment, InboundActivity, useLocalTime } from "./inbound-activity";
-import { nextCall, queue, reached, report, type Period, type Activity } from "@/lib/inbound-metrics";
+import { appointment, InboundActivity, CallEditor, useLocalTime } from "./inbound-activity";
+import {
+  firstResponse,
+  nextCall,
+  queue,
+  reached,
+  report,
+  type Period,
+  type Activity,
+} from "@/lib/inbound-metrics";
 import { logCall } from "@/app/inquiries/log";
 import { results, type Result } from "@/lib/triage";
 import { INQUIRY_STATUS_LABEL, type InquiryStatus } from "@/lib/inquiries";
@@ -28,11 +36,131 @@ type Lead = Activity & {
   answers: { label: string; value: string }[];
 };
 
-function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string }) {
-  const next = nextCall(lead, now);
+function fieldValue(lead: Lead, key: string) {
+  return lead.answers.find((a) => a.label === "Skyline · " + key)?.value;
+}
+function stateLabel(l: Lead, now: number) {
+  if (l.signed) return "Signed";
+  const latest = l.calls[0];
+  if (l.status === "not_a_fit") return latest ? results[latest.result][0] : "Closed";
+  if (nextCall(l, now)) return "Booked";
+  if (latest?.result === "booked") {
+    if (latest.attendance === "attended") return "Attended";
+    if (latest.attendance === "no_show") return "No-show";
+    if (latest.attendance === "cancelled") return "Cancelled";
+    if (latest.attendance === "rescheduled") return "Rescheduling";
+    return "Outcome due";
+  }
+  if (latest?.triage) return "Triaged";
+  if (latest) return results[latest.result][0];
+  if (l.response) return "Contact attempted";
+  if (l.discovery) return "Outcome due";
+  return INQUIRY_STATUS_LABEL[l.status];
+}
+const firmFields = [
+  "City",
+  "State",
+  "Website",
+  "LinkedIn URL",
+  "Attorneys",
+  "Practice Areas",
+  "About the Firm",
+];
+const campaignFields = [
+  "Campaign",
+  "Sender Account",
+  "Reply Time",
+  "Email Step",
+  "Subject",
+  "Slack Thread",
+  "Initial Email",
+];
+const primaryFields = ["Phone Source", "Firm Phone", "Firm Phone Source", "Title", "Wants", "Next Step"];
+function Facts({ answers }: { answers: Lead["answers"] }) {
+  return (
+    <dl>
+      {answers.map(({ label, value }) => {
+        const url = label === "Website" || /^https?:\/\//i.test(value) ? safeWebUrl(value) : null;
+        return (
+          <div className={value.length > 45 || label === "Initial Email" ? "wide" : ""} key={label}>
+            <dt>
+              {label === "Sender Account"
+                ? "Sending inbox"
+                : label === "Initial Email"
+                  ? "Original email"
+                  : label}
+            </dt>
+            <dd>
+              {url ? (
+                <a href={url} target="_blank" rel="noreferrer">
+                  {value}
+                </a>
+              ) : (
+                value
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now: number; zone: string }) {
+  const next = lead.signed || lead.status === "not_a_fit" ? null : nextCall(lead, now);
   const pending = lead.calls.find(
     (c) => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"),
   );
+  const skyline = lead.source === "Skyline";
+  const wants = fieldValue(lead, "Wants");
+  return (
+    <li>
+      <button className="ib-open" type="button" aria-haspopup="dialog" onClick={open}>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold tracking-tight">
+            {lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}
+          </p>
+          <p className="truncate text-sm text-ink/60">
+            {[lead.name && lead.firm, skyline ? "Email" : lead.source, lead.when].filter(Boolean).join(", ")}
+          </p>
+          {next && (
+            <p className="ib-good">
+              {next === lead.discovery ? "Discovery" : "Closing"} {appointment(next, zone)}
+            </p>
+          )}
+          {!lead.signed && !next && pending && <p className="ib-bad">Record closing call outcome</p>}
+          {lead.signed && <p className="ib-good">Contract signed</p>}
+          {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
+        </div>
+        <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">
+          {lead.email || lead.phone}
+        </span>
+        <span data-status={lead.status} className="ib-state">
+          {stateLabel(lead, now)}
+        </span>
+        <ChevronRight size={17} />
+      </button>
+    </li>
+  );
+}
+function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: string; close: () => void }) {
+  const panel = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = panel.current!;
+    el.showModal();
+    return () => {
+      el.close();
+    };
+  }, []);
+  const pending = lead.calls.find(
+    (c) => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"),
+  );
+  const name = lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead";
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join("")
+    .toUpperCase();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, choose] = useState<Result | "">("");
@@ -45,8 +173,10 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
     setDeleteError("");
     try {
       const outcome = await removeInquiry(lead.id);
-      if (outcome.ok) dialog.current?.close();
-      else if (outcome.reason === "contract")
+      if (outcome.ok) {
+        dialog.current?.close();
+        close();
+      } else if (outcome.reason === "contract")
         setDeleteError("This lead has a linked contract or draft. It can’t be deleted.");
       else setDeleteError("This lead is unavailable. Refresh Inbound and try again.");
     } catch {
@@ -75,279 +205,323 @@ function LeadRow({ lead, now, zone }: { lead: Lead; now: number; zone: string })
       setBusy(false);
     }
   }
+
+  const all = lead.answers.map((a) => ({ ...a, label: a.label.replace(/^Skyline · /, "") }));
+  const group = (keys: string[]) => keys.flatMap((k) => all.filter((a) => a.label === k));
+  const firm = skyline ? group(firmFields) : [];
+  const campaign = skyline ? group(campaignFields) : [];
+  const extra = skyline
+    ? all.filter((a) => ![...primaryFields, ...firmFields, ...campaignFields].includes(a.label))
+    : all;
+  const direct = lead.phone !== office ? lead.phone : null;
+  const call = tel || officeHref;
+  const next = lead.signed || lead.status === "not_a_fit" ? null : nextCall(lead, now);
+  const logForm = (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!result || busy) return;
+        const fields = new FormData(event.currentTarget);
+        const triage = fields.get("triage") === "yes";
+        const closing = result === "booked" ? Date.parse(String(fields.get("closing"))) : null;
+        const attempt = crypto.randomUUID();
+        void save(async () => {
+          const response = await logCall(lead.id, result, attempt, triage, closing);
+          if (response.ok) choose("");
+          return response;
+        });
+      }}
+    >
+      <label>
+        Call outcome
+        <select
+          required
+          disabled={busy}
+          value={result}
+          onChange={(e) => choose(e.target.value as Result | "")}
+          className="mt-1 block w-full rounded-xl border bg-canvas p-3 text-base"
+        >
+          <option value="">Select outcome</option>
+          {(Object.keys(results) as Result[]).map((key) => (
+            <option key={key} value={key}>
+              {results[key][0]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {result && reached(result) && (
+        <label className="ib-field" key={result}>
+          Did you complete triage?
+          <select name="triage" required defaultValue="">
+            <option value="">Choose one</option>
+            <option value="yes">Yes, finished qualification</option>
+            <option value="no">No, only made contact</option>
+          </select>
+        </label>
+      )}
+      {result === "booked" && (
+        <label className="ib-field">
+          Closing call ({zone})
+          <input name="closing" type="datetime-local" required />
+        </label>
+      )}
+      <button
+        disabled={busy || !result}
+        className="mt-3 cursor-pointer rounded-full bg-ink px-4 py-3 text-white disabled:opacity-40"
+      >
+        Log call
+      </button>
+      {result === "booked" && (
+        <p className="mt-2">Log an already scheduled meeting. This does not send a calendar invite.</p>
+      )}
+    </form>
+  );
   return (
-    <li className="px-4 py-1 sm:px-5">
-      <details id={"lead-" + lead.id} className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold tracking-tight">
-              {lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}
-            </p>
-            <p className="truncate text-sm text-ink/60">
-              {[lead.name && lead.firm, skyline ? "Email" : lead.source, lead.when]
+    <dialog
+      className="ib-profile"
+      aria-labelledby="profileHeading"
+      ref={panel}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <header>
+        <h2 id="profileHeading">Lead profile</h2>
+        <span role="status">{message}</span>
+        <button aria-label="Close lead profile" onClick={close}>
+          <X size={18} />
+        </button>
+      </header>
+      <article>
+        <section>
+          <div className="identity">
+            <span className="avatar">{initials}</span>
+            <div>
+              <h3>{name}</h3>
+              <p>{[field("Title"), lead.name && lead.firm].filter(Boolean).join(", ")}</p>
+              <span className="ib-state" data-status={lead.status}>
+                {stateLabel(lead, now)}
+              </span>
+              <small>Received {lead.when}</small>
+            </div>
+          </div>
+          <div className="contacts">
+            {direct && (
+              <div>
+                <Phone size={14} />
+                {tel ? <a href={tel}>{direct}</a> : direct}
+                <small>{field("Phone Source") || "Direct"}</small>
+              </div>
+            )}
+            {office && (
+              <div>
+                <Phone size={14} />
+                {officeHref ? <a href={officeHref}>{office}</a> : office}
+                <small>Firm line{field("Firm Phone Source") ? ", " + field("Firm Phone Source") : ""}</small>
+              </div>
+            )}
+            {lead.email && (
+              <div>
+                <Mail size={14} />
+                {email ? <a href={email}>{lead.email}</a> : lead.email}
+              </div>
+            )}
+          </div>
+          <div className="quickContact">
+            {call && (
+              <a href={call}>
+                <Phone size={17} />
+                {direct ? "Call" : "Call firm"}
+              </a>
+            )}
+            {email && (
+              <a href={email}>
+                <Mail size={17} />
+                Email
+              </a>
+            )}
+          </div>
+          {lead.caseDetails && (
+            <div className="reply">
+              <strong>{wants || (skyline ? "Latest reply" : "Inquiry")}</strong>
+              <p>{lead.caseDetails}</p>
+            </div>
+          )}
+        </section>
+        <section className="callControls">
+          {next === lead.discovery && next && <p>Discovery call {appointment(next, zone)}</p>}
+          {pending && (
+            <CallEditor
+              lead={lead}
+              call={pending}
+              key={pending.id + zone}
+              busy={busy}
+              save={save}
+              zone={zone}
+              now={now}
+            />
+          )}
+          {(lead.status === "booked" || lead.signed || pending) && (
+            <Link className="openContract" href={"/contracts/" + lead.id} prefetch={false}>
+              {lead.signed ? "View signed contract" : "Open contract"}
+            </Link>
+          )}
+          {!lead.signed &&
+            (pending || lead.status === "not_a_fit" || latest?.attendance === "attended" ? (
+              <details>
+                <summary>Log another call</summary>
+                {logForm}
+              </details>
+            ) : (
+              logForm
+            ))}
+          <InboundActivity now={now} lead={lead} busy={busy} save={save} zone={zone} editing={pending?.id} />
+        </section>
+        {(firm.length > 0 || extra.length > 0) && (
+          <section>
+            <h4>
+              <ClipboardList size={18} />
+              {skyline ? "Firm information" : "Lead information"}
+            </h4>
+            <Facts answers={[...firm, ...extra]} />
+          </section>
+        )}
+        {skyline && (campaign.length > 0 || field("Next Step")) && (
+          <details>
+            <summary>Campaign and original email</summary>
+            <Facts answers={[...campaign, ...group(["Next Step"])]} />
+          </details>
+        )}
+        <section>
+          {" "}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const notes = String(new FormData(event.currentTarget).get("notes") ?? "");
+              void save(() => saveInquiryNotes(lead.id, notes));
+            }}
+          >
+            <label>
+              Notes
+              <textarea
+                name="notes"
+                maxLength={20000}
+                defaultValue={lead.notes}
+                rows={3}
+                className="mt-1 block w-full rounded-xl border p-3 text-base"
+                onChange={() => setMessage("")}
+              />
+            </label>
+            <button disabled={busy} className="mt-2 cursor-pointer rounded-full bg-deep px-4 py-3">
+              Save notes
+            </button>
+          </form>
+        </section>
+        <details>
+          <summary>Activity</summary>
+          {lead.signed && <p>Contract signed</p>}
+          {lead.calls.map((c) => (
+            <div className="event" key={c.id}>
+              <strong>{results[c.result][0]}</strong>
+              <small>{c.when}</small>
+              {c.triage && <p>Triage completed</p>}
+              {c.closing && (
+                <p>
+                  {appointment(c.closing, zone)} {c.attendance?.replace("_", " ")}
+                </p>
+              )}
+            </div>
+          ))}
+          {firstResponse(lead) != null && (
+            <div className="event">
+              First response <small>{appointment(firstResponse(lead)!, zone)}</small>
+            </div>
+          )}
+          {lead.booking && (
+            <div className="event">
+              Discovery call <small>{lead.booking}</small>
+            </div>
+          )}
+          <div className="event">
+            Received from {lead.source || "Inbound"}
+            <small>{lead.when}</small>
+          </div>
+        </details>
+        <details>
+          <summary>Notify Lucas (preview only)</summary>{" "}
+          {(result || latest) && (
+            <p className="my-2">
+              {[
+                lead.name,
+                lead.firm,
+                results[result || latest.result][0],
+                results[result || latest.result][1],
+              ]
                 .filter(Boolean)
                 .join(", ")}
             </p>
-            {next && (
-              <p className="ib-good">
-                {next === lead.discovery ? "Discovery" : "Closing"} {appointment(next, zone)}
-              </p>
-            )}
-            {!next && pending && <p className="ib-bad">Record closing call outcome</p>}
-            {lead.signed && <p className="ib-good">Contract signed</p>}
-            {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
-          </div>
-          <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">
-            {lead.email || lead.phone}
-          </span>
-          <span data-status={lead.status} className="rounded-md bg-deep px-2.5 py-1 text-xs font-medium">
-            {latest && lead.status !== "booked"
-              ? results[latest.result][0]
-              : INQUIRY_STATUS_LABEL[lead.status]}
-          </span>
-          <ChevronDown size={16} className="group-open:rotate-180" />
-        </summary>
-        <div className="grid gap-4 pb-5 text-sm [overflow-wrap:anywhere] sm:grid-cols-2 sm:gap-8">
-          <div className="grid min-w-0 content-start gap-3">
-            {lead.email &&
-              (email ? (
-                <a className="underline" href={email}>
-                  {lead.email}
-                </a>
-              ) : (
-                lead.email
-              ))}
-            {lead.phone && lead.phone !== office && (
-              <p>
-                {skyline && (field("Phone Source") || "Phone") + " "}
-                {tel ? (
-                  <a className="underline" href={tel}>
-                    {lead.phone}
-                  </a>
-                ) : (
-                  lead.phone
-                )}
-              </p>
-            )}
-            {office && (
-              <p>
-                Firm line{field("Firm Phone Source") && " (" + field("Firm Phone Source") + ")"}{" "}
-                {officeHref ? (
-                  <a className="underline" href={officeHref}>
-                    {office}
-                  </a>
-                ) : (
-                  office
-                )}
-              </p>
-            )}
-            {lead.booking && <p>Intro call {lead.booking}</p>}
-            {lead.caseDetails && (
-              <div className="rounded-lg bg-canvas p-4">
-                {lead.source === "Skyline" && (
-                  <p className="mb-2 font-medium text-[#087653]">Positive reply</p>
-                )}
-                <p className="whitespace-pre-wrap">{lead.caseDetails}</p>
-              </div>
-            )}
-            {lead.answers
-              .filter(
-                (a) =>
-                  !skyline ||
-                  !(
-                    a.label === "Skyline · Firm Phone" ||
-                    (office && a.label === "Skyline · Firm Phone Source") ||
-                    (lead.phone && a.label === "Skyline · Phone Source")
-                  ),
-              )
-              .map(({ label, value }, index) => (
-                <div key={index}>
-                  <p className="text-ink/60">{label.replace(/^Skyline · /, "")}</p>
-                  {label === "Skyline · Website" && safeWebUrl(value) ? (
-                    <a className="underline" href={safeWebUrl(value)!} target="_blank" rel="noreferrer">
-                      {value}
-                    </a>
-                  ) : /^https?:\/\/[^\s]+$/i.test(value) ? (
-                    <a className="underline" href={value} target="_blank" rel="noreferrer">
-                      {value}
-                    </a>
-                  ) : (
-                    <span className="whitespace-pre-wrap">{value}</span>
-                  )}
-                </div>
-              ))}
-            {lead.status === "booked" && (
-              <Link
-                href={"/contracts/" + lead.id}
-                prefetch={false}
-                className="w-fit rounded-full bg-ink px-4 py-3 text-white"
-              >
-                Open contract
-              </Link>
-            )}
-          </div>
-          <div className="grid min-w-0 content-start gap-3">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!result || busy) return;
-                const fields = new FormData(event.currentTarget);
-                const triage = fields.get("triage") === "yes";
-                const closing = result === "booked" ? Date.parse(String(fields.get("closing"))) : null;
-                const attempt = crypto.randomUUID();
-                void save(async () => {
-                  const response = await logCall(lead.id, result, attempt, triage, closing);
-                  if (response.ok) choose("");
-                  return response;
-                });
-              }}
-            >
-              <label>
-                Triage call
-                <select
-                  required
-                  disabled={busy}
-                  value={result}
-                  onChange={(e) => choose(e.target.value as Result | "")}
-                  className="mt-1 block w-full rounded-xl border bg-canvas p-3 text-base"
-                >
-                  <option value="">Choose a result</option>
-                  {(Object.keys(results) as Result[]).map((key) => (
-                    <option key={key} value={key}>
-                      {results[key][0]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {result && reached(result) && (
-                <label className="ib-field" key={result}>
-                  Did you complete triage?
-                  <select name="triage" required defaultValue="">
-                    <option value="">Choose one</option>
-                    <option value="yes">Yes, finished qualification</option>
-                    <option value="no">No, only made contact</option>
-                  </select>
-                </label>
-              )}
-              {result === "booked" && (
-                <label className="ib-field">
-                  Closing call ({zone})
-                  <input name="closing" type="datetime-local" required />
-                </label>
-              )}
-              <button
-                disabled={busy || !result}
-                className="mt-3 cursor-pointer rounded-full bg-ink px-4 py-3 text-white disabled:opacity-40"
-              >
-                Log call
-              </button>
-              {result === "booked" && (
-                <p className="mt-2">
-                  Log an already scheduled meeting. This does not send a calendar invite.
-                </p>
-              )}
-              <div className="my-3 rounded-2xl bg-canvas p-4">
-                <p className="font-semibold">Notify Lucas (preview only)</p>
-                {(result || latest) && (
-                  <p className="my-2">
-                    {[
-                      lead.name,
-                      lead.firm,
-                      results[result || latest.result][0],
-                      results[result || latest.result][1],
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                )}
-                <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
-              </div>
-            </form>
-            <InboundActivity now={now} lead={lead} busy={busy} save={save} zone={zone} />
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const notes = String(new FormData(event.currentTarget).get("notes") ?? "");
-                void save(() => saveInquiryNotes(lead.id, notes));
-              }}
-            >
-              <label>
-                Notes
-                <textarea
-                  name="notes"
-                  maxLength={20000}
-                  defaultValue={lead.notes}
-                  rows={3}
-                  className="mt-1 block w-full rounded-xl border p-3 text-base"
-                  onChange={() => setMessage("")}
-                />
-              </label>
-              <button disabled={busy} className="mt-2 cursor-pointer rounded-full bg-deep px-4 py-3">
-                Save notes
-              </button>
-            </form>
-            <span role="status">{message}</span>
+          )}
+          <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
+        </details>
+        <button
+          type="button"
+          disabled={busy || deleting}
+          className="flex w-fit cursor-pointer items-center gap-2 px-2 py-3 text-red-800 hover:bg-red-50 disabled:opacity-50"
+          onClick={() => {
+            setDeleteError("");
+            dialog.current?.showModal();
+          }}
+        >
+          <Trash2 size={16} /> Delete lead
+        </button>
+        <dialog
+          ref={dialog}
+          aria-labelledby={`delete-${lead.id}`}
+          aria-describedby={`warning-${lead.id}`}
+          onCancel={(event) => {
+            if (deleting) event.preventDefault();
+          }}
+          className="fixed m-auto w-[min(420px,92vw)] rounded-xl border bg-white p-6 text-ink shadow-xl backdrop:bg-black/40"
+        >
+          <h2 id={`delete-${lead.id}`} className="text-xl font-semibold">
+            Delete {lead.name || lead.firm || lead.email || lead.phone || "this lead"}?
+          </h2>
+          <p className="mt-1 text-sm text-ink/70">
+            {[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(", ")}
+          </p>
+          <p id={`warning-${lead.id}`} className="mt-4">
+            This permanently removes the lead, notes, call history and stored texts from the CRM. It won’t
+            cancel external meetings. This can’t be undone.
+          </p>
+          {deleteError && (
+            <p role="alert" className="mt-3 text-red-800">
+              {deleteError}
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button
               type="button"
-              disabled={busy || deleting}
-              className="flex w-fit cursor-pointer items-center gap-2 px-2 py-3 text-red-800 hover:bg-red-50 disabled:opacity-50"
-              onClick={() => {
-                setDeleteError("");
-                dialog.current?.showModal();
-              }}
+              disabled={deleting}
+              onClick={() => dialog.current?.close()}
+              className="cursor-pointer border px-4 py-3"
             >
-              <Trash2 size={16} /> Delete lead
+              Cancel
             </button>
-            <dialog
-              ref={dialog}
-              aria-labelledby={`delete-${lead.id}`}
-              aria-describedby={`warning-${lead.id}`}
-              onCancel={(event) => {
-                if (deleting) event.preventDefault();
-              }}
-              className="fixed m-auto w-[min(420px,92vw)] rounded-xl border bg-white p-6 text-ink shadow-xl backdrop:bg-black/40"
+            <button
+              type="button"
+              disabled={deleting || !!deleteError}
+              onClick={confirmDelete}
+              className="cursor-pointer bg-red-800 px-4 py-3 text-white disabled:opacity-50"
             >
-              <h2 id={`delete-${lead.id}`} className="text-xl font-semibold">
-                Delete {lead.name || lead.firm || lead.email || lead.phone || "this lead"}?
-              </h2>
-              <p className="mt-1 text-sm text-ink/70">
-                {[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(", ")}
-              </p>
-              <p id={`warning-${lead.id}`} className="mt-4">
-                This permanently removes the lead, notes, call history and stored texts from the CRM. It won’t
-                cancel external meetings. This can’t be undone.
-              </p>
-              {deleteError && (
-                <p role="alert" className="mt-3 text-red-800">
-                  {deleteError}
-                </p>
-              )}
-              <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => dialog.current?.close()}
-                  className="cursor-pointer border px-4 py-3"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting || !!deleteError}
-                  onClick={confirmDelete}
-                  className="cursor-pointer bg-red-800 px-4 py-3 text-white disabled:opacity-50"
-                >
-                  {deleting ? "Deleting…" : "Delete lead"}
-                </button>
-              </div>
-            </dialog>
+              {deleting ? "Deleting…" : "Delete lead"}
+            </button>
           </div>
-        </div>
-      </details>
-    </li>
+        </dialog>
+      </article>
+    </dialog>
   );
 }
-
 const tabs = ["All leads", "Needs attention", "Follow-up required", "Upcoming calls"] as const;
 const sourceName = (lead: Lead) => lead.source?.trim() || "Other";
 export function Inbound({
@@ -366,10 +540,12 @@ export function Inbound({
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) tick(Date.now());
-      if (!document.hidden && !document.querySelector("main li > details[open]")) router.refresh();
+      if (!document.hidden && !document.querySelector("main .ib-profile[open]")) router.refresh();
     }, 60000);
     return () => clearInterval(timer);
   }, [router]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const profile = items.find((l) => l.id === selected);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<(typeof tabs)[number]>("All leads");
   const [period, setPeriod] = useState<Period>("Monthly");
@@ -407,21 +583,10 @@ export function Inbound({
           ))}
         </div>
       </div>
-      <InboundReport
-        onLead={(id) => {
-          setQuery("");
-          setActive("All leads");
-          requestAnimationFrame(() => {
-            const row = document.getElementById("lead-" + id) as HTMLDetailsElement | null;
-            if (!row) return;
-            row.open = true;
-            row.querySelector("summary")?.focus({ preventScroll: true });
-            row.scrollIntoView({ block: "start" });
-          });
-        }}
-        data={data}
-        skyline={source.toLowerCase() === "skyline"}
-      />
+      {profile && (
+        <Profile key={profile.id} lead={profile} now={now} zone={zone} close={() => setSelected(null)} />
+      )}
+      <InboundReport onLead={setSelected} data={data} skyline={source.toLowerCase() === "skyline"} />
       <div className="ib-leads">
         <div className="ib-line">
           <h2>Leads</h2>
@@ -450,7 +615,7 @@ export function Inbound({
       {visible.length ? (
         <ul className="desk-register">
           {visible.map((lead) => (
-            <LeadRow key={lead.id} lead={lead} now={now} zone={zone} />
+            <LeadRow open={() => setSelected(lead.id)} key={lead.id} lead={lead} now={now} zone={zone} />
           ))}
         </ul>
       ) : (

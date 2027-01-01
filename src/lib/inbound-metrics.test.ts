@@ -122,3 +122,11 @@ test("queues separate untouched leads, follow-ups and actual upcoming meetings",
   assert.equal(queue(lead([], { status: "not_a_fit" }), now), null);
   assert.equal(queue(lead([call()], { signed: true }), now), null);
 });
+
+test("a signed or disqualified lead stays out of the active queues even with a future discovery", () => {
+  for (const fields of [{ signed: true }, { status: "not_a_fit" }]) {
+    assert.equal(queue(lead([], { ...fields, discovery: now + day }), now), null);
+  }
+  assert.equal(queue(lead([], { response: now - 30000 }), now), "Follow-up required");
+  assert.equal(queue(lead([call({ attendance: "no_show" })]), now), "Follow-up required");
+});
