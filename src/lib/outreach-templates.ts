@@ -1,7 +1,7 @@
 /**
  * Every outreach template in one place. PLACEHOLDER COPY: Brighton rewrites it here.
  * Placeholders: {firstName} {firm} {loomUrl} {callTime} {opener}
- * Copy rules: plain and concrete, no filler, no dashes. Offer (2026-12-09): $7,000 USD upfront for 10 qualified leads.
+ * Copy rules: plain and concrete, no filler, no dashes. Offer (2027-01-01): $9,000 USD upfront for 15 qualified leads, with 10 qualified leads for $6,000 as the step-down option.
  */
 
 export type OutreachType = "interview" | "pitch";

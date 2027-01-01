@@ -15,31 +15,9 @@
  * 15-lead templates: 7724650 ($9,000 upfront) and 7724651 ($6,450 plus $170 per lead delivered).
  * Same field names as v3 (7393642): "Leads per Batch" and "Fee per Lead", and no "Booking Calendar" field.
  * Call Window and Call Hours are not on v4 and are not sent.
- * The old v2 draft for the earlier $6,500 offer is 7251007 and v1 is 7088861. Both are kept in DocuSeal.
  */
 export const DOCUSEAL_TEMPLATE_ID = 7393700;
 export const DOCUSEAL_PARTIAL_TEMPLATE_ID = 7432349;
-
-/**
- * SETUP FOR THE RETIRED $5,500 PLAN. Kept only for existing drafts, records and payment matching. Sending is blocked if templateId or paymentLink is missing.
- * templateId: the DocuSeal template number, same field names as 7393700.
- * paymentLink: the https://buy.stripe.com/... URL with no query string.
- * paymentLinkId: its plink_... ID. Optional for sending. It helps match a payment that arrives without a contract ID.
- * adAndSetupFund and feePerLead: how the contract splits the $5,500 (3,500 + 200 x 10). Matches the defaults on the DocuSeal template.
- */
-export const REDUCED_PLAN_SETUP: {
-  templateId: number | null;
-  paymentLink: string;
-  paymentLinkId: string;
-  adAndSetupFund: number;
-  feePerLead: number;
-} = {
-  templateId: 7607059,
-  paymentLink: "https://buy.stripe.com/7sY7sL8Nc6o544w4mI48007",
-  paymentLinkId: "plink_1UpM7zEtRdOHgeyqV7mk5IaC",
-  adAndSetupFund: 3500,
-  feePerLead: 200,
-};
 
 /** Shown on the 10-lead upfront contract. */
 export const UPFRONT_REFUND_RULE =
@@ -118,9 +96,10 @@ export const CONTRACT_PLANS = {
   },
   reduced: {
     label: "Reduced (legacy): $5,500",
-    templateId: REDUCED_PLAN_SETUP.templateId,
-    paymentLink: REDUCED_PLAN_SETUP.paymentLink,
-    paymentLinkId: REDUCED_PLAN_SETUP.paymentLinkId,
+    // Historical records only. The DocuSeal template is archived; Stripe identifiers remain so earlier payments still match.
+    templateId: null,
+    paymentLink: "https://buy.stripe.com/7sY7sL8Nc6o544w4mI48007",
+    paymentLinkId: "plink_1UpM7zEtRdOHgeyqV7mk5IaC",
     linkTotal: 5500,
     leadsPerBatch: 10,
     kind: "reduced",
@@ -155,16 +134,16 @@ export function isContractPlan(value: unknown): value is ContractPlan {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(CONTRACT_PLANS, value);
 }
 
-/** The retired plan can only stay on a draft that already uses it. */
-export function canChoosePlan(plan: unknown, current: unknown): plan is ContractPlan {
-  return isContractPlan(plan) && (PLAN_ORDER.includes(plan) || (plan === "reduced" && current === "reduced"));
+/** Only current plans can be chosen. */
+export function canChoosePlan(plan: unknown): plan is ContractPlan {
+  return isContractPlan(plan) && PLAN_ORDER.includes(plan);
 }
 
-export const PLAN_NOT_READY = "The $5,500 contract isn't ready to send yet.";
+export const PLAN_NOT_READY = "This contract plan can't be sent. Choose a current plan.";
 
-/** False until the plan has both its own DocuSeal template and its own Stripe link. */
+/** False for retired plans, or until the plan has both its own DocuSeal template and its own Stripe link. */
 export function isPlanReady(plan: ContractPlan, setup: { templateId: number | null; paymentLink: string } = CONTRACT_PLANS[plan]) {
-  return setup.templateId !== null && setup.paymentLink.trim() !== "";
+  return PLAN_ORDER.includes(plan) && setup.templateId !== null && setup.paymentLink.trim() !== "";
 }
 
 /** Stripe Payment Link client_reference_id: letters, digits, dashes, underscores, up to 200 chars. */
@@ -334,7 +313,7 @@ export function clampInt(value: unknown, min: number, max: number, fallback: num
 /** The fund and lead fee written on the contract. The $5,500 plan has its own split and ignores the draft's stored fee. */
 export function planSplit(terms: Pick<DraftTerms, "pricePerConsultation">, plan: ContractPlan) {
   if (plan === "reduced") {
-    return { fund: REDUCED_PLAN_SETUP.adAndSetupFund, feePerLead: REDUCED_PLAN_SETUP.feePerLead };
+    return { fund: 3500, feePerLead: 200 };
   }
   if (plan === "partial") {
     return { fund: PARTIAL_AD_AND_SETUP_FUND, feePerLead: PARTIAL_FEE_PER_LEAD };

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { CONTRACT_PLANS, isPlanReady, type ContractPlan } from "@/lib/contracts";
+import { CONTRACT_PLANS, PLAN_ORDER, isPlanReady } from "@/lib/contracts";
 import { docusealConnected, getTemplate } from "@/lib/docuseal";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export async function GET() {
   await requireSession();
   if (!docusealConnected()) return NextResponse.json({ ok: false, connected: false });
   const templates = [];
-  const plans = Object.keys(CONTRACT_PLANS) as ContractPlan[];
+  const plans = PLAN_ORDER;
   const notReady = plans.filter((plan) => !isPlanReady(plan));
   for (const plan of plans) {
     const id = CONTRACT_PLANS[plan].templateId;
