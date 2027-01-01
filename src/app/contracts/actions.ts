@@ -109,9 +109,6 @@ export async function sendContract(
   const { plan } = found.draft;
   if (!isContractPlan(plan)) return { ok: false, error: "Choose a contract type first.", draft: found.draft };
   if (!isPlanReady(plan)) return { ok: false, error: PLAN_NOT_READY, draft: found.draft };
-  if (plan === "reduced" && !terms.paymentLink) {
-    return { ok: false, error: "Add the payment link first.", draft: found.draft };
-  }
   if (!isEmail(terms.signerEmail)) return { ok: false, error: "Add the signer email first.", draft: found.draft };
   if (hasBracketedBlanks(terms.qualificationCriteria)) {
     return { ok: false, error: "Fill in the [bracketed] parts of the criteria.", draft: found.draft };
@@ -239,7 +236,7 @@ export async function startOverContract(inquiryId: string): Promise<ContractResu
 export async function chooseContractPlan(inquiryId: string, plan: string): Promise<ContractResult> {
   const found = await load(inquiryId);
   if (!found) return { ok: false, error: "Inquiry not found." };
-  if (!canChoosePlan(plan, found.draft.plan)) return { ok: false, error: "This contract type is not available.", draft: found.draft };
+  if (!canChoosePlan(plan)) return { ok: false, error: "This contract type is not available.", draft: found.draft };
   if (locked(found.draft)) return { ok: false, error: "Already sent. Start over to change it.", draft: found.draft };
   const [draft] = await db
     .update(contractDrafts)

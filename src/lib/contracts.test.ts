@@ -6,7 +6,6 @@ import {
   PLAN_ORDER,
   canChoosePlan,
   PLAN_NOT_READY,
-  REDUCED_PLAN_SETUP,
   baycrestFieldValues,
   isContractPlan,
   isPlanReady,
@@ -285,29 +284,26 @@ test("reduced plan is $5,500 per batch, all upfront, whatever lead fee the draft
 });
 
 test("a plan can only be sent once it has its own template and Stripe link", () => {
-  const paymentLink = "https://buy.stripe.com/test_reduced";
-  assert.equal(isPlanReady("upfront"), true);
-  assert.equal(isPlanReady("partial"), true);
-  assert.equal(isPlanReady("reduced", { templateId: null, paymentLink: "" }), false);
-  assert.equal(isPlanReady("reduced", { templateId: 1, paymentLink: "" }), false);
-  assert.equal(isPlanReady("reduced", { templateId: null, paymentLink }), false);
-  assert.equal(isPlanReady("reduced", { templateId: 1, paymentLink }), true);
+  const paymentLink = "https://buy.stripe.com/test_plan";
+  for (const plan of PLAN_ORDER) assert.equal(isPlanReady(plan), true);
+  assert.equal(isPlanReady("upfront", { templateId: null, paymentLink: "" }), false);
+  assert.equal(isPlanReady("upfront", { templateId: 1, paymentLink: "" }), false);
+  assert.equal(isPlanReady("upfront", { templateId: null, paymentLink }), false);
+  assert.equal(isPlanReady("upfront", { templateId: 1, paymentLink }), true);
 
-  const build = () =>
-    buildSubmissionRequest({
-      terms,
-      effectiveDate: "2026-12-21",
-      draftId: "d5",
-      baycrestEmail: "brighton@baycrestgrowth.com",
-      baycrestName: "Brighton Christensen",
-      plan: "reduced",
-    });
-  if (isPlanReady("reduced")) assert.equal(build().template_id, REDUCED_PLAN_SETUP.templateId);
-  else assert.throws(build, { message: PLAN_NOT_READY });
-
-  const others = [CONTRACT_PLANS.upfront, CONTRACT_PLANS.partial];
-  assert.ok(!others.some((p) => p.templateId === CONTRACT_PLANS.reduced.templateId));
-  assert.ok(!others.some((p) => p.paymentLink === CONTRACT_PLANS.reduced.paymentLink));
+  assert.equal(isPlanReady("reduced"), false);
+  assert.throws(
+    () =>
+      buildSubmissionRequest({
+        terms,
+        effectiveDate: "2026-12-21",
+        draftId: "d5",
+        baycrestEmail: "brighton@baycrestgrowth.com",
+        baycrestName: "Brighton Christensen",
+        plan: "reduced",
+      }),
+    { message: PLAN_NOT_READY },
+  );
 });
 
 test("payment link checks cover the reduced plan and still allow a blank link on the other plans", () => {
@@ -320,14 +316,12 @@ test("payment link checks cover the reduced plan and still allow a blank link on
 
 test("retired reduced plan cannot be chosen, but existing reduced contracts keep their terms", () => {
   assert.deepEqual(PLAN_ORDER, ["upfront15", "partial15", "upfront", "partial"]);
-  assert.equal(canChoosePlan("reduced", null), false);
+  assert.equal(canChoosePlan("reduced"), false);
   for (const current of PLAN_ORDER) {
-    assert.equal(canChoosePlan("reduced", current), false);
-    assert.equal(canChoosePlan(current, null), true);
-    assert.equal(canChoosePlan(current, "reduced"), true);
+    assert.equal(canChoosePlan("reduced"), false);
+    assert.equal(canChoosePlan(current), true);
   }
-  assert.equal(canChoosePlan("reduced", "reduced"), true);
-  assert.equal(canChoosePlan("nope", null), false);
+  assert.equal(canChoosePlan("nope"), false);
   assert.equal(isContractPlan("reduced"), true);
   assert.equal(CONTRACT_PLANS.reduced.label, "Reduced (legacy): $5,500");
   assert.equal(totalDue(terms, "reduced"), 5500);

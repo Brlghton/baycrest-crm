@@ -43,8 +43,7 @@ import { formatWhen } from "@/lib/dates";
 type Form = Record<keyof DraftTerms, string>;
 
 function toForm(d: ContractDraft, today: string): Form {
-  // A $5,500 draft made before its Stripe link existed picks the link up once it is set.
-  const paymentLink = d.paymentLink || (d.plan === "reduced" ? CONTRACT_PLANS.reduced.paymentLink : "");
+  const paymentLink = d.paymentLink || "";
   return {
     firmName: d.firmName,
     firmAddress: d.firmAddress,
