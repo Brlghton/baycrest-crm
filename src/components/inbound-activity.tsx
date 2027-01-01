@@ -4,7 +4,6 @@ import {
   closingResults,
   type ClosingResult,
   outcomes,
-  reached,
   type Attendance,
   type Call,
   type Activity,
@@ -142,22 +141,6 @@ export function InboundActivity(props: Props) {
             <CallEditor {...props} call={c} key={zone} />
           </details>
         ) : null,
-      )}
-      {lead.calls.some((c) => c.result !== "booked") && (
-        <details>
-          <summary className="cursor-pointer">Triage history</summary>
-          {lead.calls
-            .filter((c) => c.result !== "booked")
-            .map((c) =>
-              reached(c.result) ? (
-                <CallEditor {...props} call={c} key={c.id} />
-              ) : (
-                <p key={c.id}>
-                  {results[c.result][0]} {c.when}
-                </p>
-              ),
-            )}
-        </details>
       )}
     </>
   );
