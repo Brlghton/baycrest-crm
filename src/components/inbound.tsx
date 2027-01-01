@@ -9,7 +9,6 @@ import { InboundReport } from "./inbound-report";
 import { appointment, InboundActivity, CallEditor, useLocalTime } from "./inbound-activity";
 import {
   inactive,
-  firstResponse,
   nextCall,
   queue,
   reached,
@@ -18,7 +17,7 @@ import {
   type Activity,
 } from "@/lib/inbound-metrics";
 import { logCall } from "@/app/inquiries/log";
-import { results, type Result } from "@/lib/triage";
+import { callOptions, results, type Result } from "@/lib/triage";
 import { INQUIRY_STATUS_LABEL, type InquiryStatus } from "@/lib/inquiries";
 import { mailtoHref, telHref, safeWebUrl } from "@/lib/links";
 
@@ -122,7 +121,7 @@ function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now:
             {lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}
           </p>
           <p className="truncate text-sm text-ink/60">
-            {[lead.name && lead.firm, skyline ? "Email" : lead.source, lead.when].filter(Boolean).join(", ")}
+            {[lead.name && lead.firm, !skyline && lead.source !== "Email" && lead.source, lead.when].filter(Boolean).join(", ")}
           </p>
           {next && (
             <p className="ib-good">
@@ -188,6 +187,8 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
     }
   }
   const latest = lead.calls[0];
+  const [preview, setPreview] = useState(false);
+  const outcome = result || latest?.result;
   const tel = telHref(lead.phone);
   const skyline = lead.source === "Skyline";
   const field = (key: string) => lead.answers.find((a) => a.label === "Skyline · " + key)?.value;
@@ -215,7 +216,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
   const extra = skyline
     ? all.filter((a) => ![...primaryFields, ...firmFields, ...campaignFields].includes(a.label))
     : all;
-  const direct = lead.phone !== office ? lead.phone : null;
+  const direct = tel !== officeHref ? lead.phone : null;
   const call = tel || officeHref;
   const next = inactive(lead) ? null : nextCall(lead, now);
   const logForm = (
@@ -244,7 +245,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
           className="mt-1 block w-full rounded-xl border bg-canvas p-3 text-base"
         >
           <option value="">Select outcome</option>
-          {(Object.keys(results) as Result[]).map((key) => (
+          {callOptions.map((key) => (
             <option key={key} value={key}>
               {results[key][0]}
             </option>
@@ -313,14 +314,14 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
               <div>
                 <Phone size={14} />
                 {tel ? <a href={tel}>{direct}</a> : direct}
-                <small>{field("Phone Source") || "Direct"}</small>
+                <small>Direct line</small>
               </div>
             )}
             {office && (
               <div>
                 <Phone size={14} />
                 {officeHref ? <a href={officeHref}>{office}</a> : office}
-                <small>Firm line{field("Firm Phone Source") ? ", " + field("Firm Phone Source") : ""}</small>
+                <small>Firm line</small>
               </div>
             )}
             {lead.email && (
@@ -378,6 +379,26 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
             ) : (
               logForm
             ))}
+          {skyline && (
+            <div className="mt-3">
+              <button
+                type="button"
+                disabled={!outcome || busy}
+                aria-expanded={preview && !!outcome}
+                onClick={() => setPreview(!preview)}
+                className="cursor-pointer rounded-full border px-4 py-2 disabled:opacity-50"
+              >
+                Notify Lucas · Preview only
+              </button>
+              {preview && outcome && (
+                <div role="status" className="reply">
+                  <strong>{result ? "Selected outcome" : "Last logged outcome"}</strong>
+                  <p>{[lead.name, lead.firm, ...results[outcome]].filter(Boolean).join(", ")}</p>
+                  <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
+                </div>
+              )}
+            </div>
+          )}
           <InboundActivity now={now} lead={lead} busy={busy} save={save} zone={zone} editing={pending?.id} />
         </section>
         {(firm.length > 0 || extra.length > 0) && (
@@ -389,10 +410,10 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
             <Facts answers={[...firm, ...extra]} />
           </section>
         )}
-        {skyline && (campaign.length > 0 || field("Next Step")) && (
+        {skyline && campaign.length > 0 && (
           <details>
             <summary>Campaign and original email</summary>
-            <Facts answers={[...campaign, ...group(["Next Step"])]} />
+            <Facts answers={campaign} />
           </details>
         )}
         <section>
@@ -420,52 +441,6 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
             </button>
           </form>
         </section>
-        <details>
-          <summary>Activity</summary>
-          {lead.signed && <p>Contract signed</p>}
-          {lead.calls.map((c) => (
-            <div className="event" key={c.id}>
-              <strong>{results[c.result][0]}</strong>
-              <small>{c.when}</small>
-              {c.triage && <p>Triage completed</p>}
-              {c.closing && (
-                <p>
-                  {appointment(c.closing, zone)} {c.attendance?.replace("_", " ")} {c.closingResult}
-                </p>
-              )}
-            </div>
-          ))}
-          {firstResponse(lead) != null && (
-            <div className="event">
-              First response <small>{appointment(firstResponse(lead)!, zone)}</small>
-            </div>
-          )}
-          {lead.booking && (
-            <div className="event">
-              Discovery call <small>{lead.booking}</small>
-            </div>
-          )}
-          <div className="event">
-            Received from {lead.source || "Inbound"}
-            <small>{lead.when}</small>
-          </div>
-        </details>
-        <details>
-          <summary>Notify Lucas (preview only)</summary>{" "}
-          {(result || latest) && (
-            <p className="my-2">
-              {[
-                lead.name,
-                lead.firm,
-                results[result || latest.result][0],
-                results[result || latest.result][1],
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-          )}
-          <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
-        </details>
         <button
           type="button"
           disabled={busy || deleting}
@@ -524,7 +499,7 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
     </dialog>
   );
 }
-const tabs = ["All leads", "New", "In progress", "Upcoming calls"] as const;
+const tabs = ["All", "New", "In progress", "Upcoming calls"] as const;
 const sourceName = (lead: Lead) => lead.source?.trim() || "Other";
 export function Inbound({
   items,
@@ -549,22 +524,22 @@ export function Inbound({
   const [selected, setSelected] = useState<string | null>(null);
   const profile = items.find((l) => l.id === selected);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState<(typeof tabs)[number]>("All leads");
-  const [period, setPeriod] = useState<Period>("Monthly");
+  const [active, setActive] = useState<(typeof tabs)[number]>("All");
+  const [period, setPeriod] = useState<Period>("Weekly");
   const [source, setSource] = useState("");
   const pool = useMemo(() => items.filter((l) => !source || sourceName(l) === source), [items, source]);
   const data = useMemo(() => report(pool, period, now, timeZone), [pool, period, now, timeZone]);
   const sources = Array.from(new Set([...items.map(sourceName), source].filter(Boolean))).sort();
   const visible = pool.filter(
     (l) =>
-      (active === "All leads" || queue(l, now) === active) &&
+      (active === "All" || queue(l, now) === active) &&
       [l.name, l.firm, l.phone, l.email, l.source, l.caseDetails, ...l.answers.map((a) => a.value)]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
   if (active === "Upcoming calls") visible.sort((a, b) => nextCall(a, now)! - nextCall(b, now)!);
-  else if (active !== "All leads") visible.sort((a, b) => a.created - b.created);
+  else if (active !== "All") visible.sort((a, b) => a.created - b.created);
   return (
     <div className="desk-directory ib-desk">
       <div className="ib-heading">
@@ -592,13 +567,12 @@ export function Inbound({
       <div className="ib-leads">
         <div className="ib-line">
           <h2>Leads</h2>
-          <span>{source || "All sources"} across all dates</span>
         </div>
         <div className="ib-tabs">
           {tabs.map((tab) => (
             <button key={tab} type="button" aria-pressed={active === tab} onClick={() => setActive(tab)}>
               {tab}{" "}
-              <b>{tab === "All leads" ? pool.length : pool.filter((l) => queue(l, now) === tab).length}</b>
+              <b>{tab === "All" ? pool.length : pool.filter((l) => queue(l, now) === tab).length}</b>
             </button>
           ))}
         </div>
@@ -629,7 +603,7 @@ export function Inbound({
               onClick={() => {
                 setSource("");
                 setQuery("");
-                setActive("All leads");
+                setActive("All");
               }}
             >
               Show all leads

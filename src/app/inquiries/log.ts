@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { inquiries, inboundCalls } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { isUuid } from "@/lib/text";
-import { results, stage, type Result } from "@/lib/triage";
+import { callOptions, stage, type Result } from "@/lib/triage";
 import {
   closingResults,
   type ClosingResult,
@@ -28,7 +28,7 @@ export async function logCall(
   if (
     !isUuid(id) ||
     !isUuid(attempt) ||
-    !Object.hasOwn(results, result) ||
+    !callOptions.some((key) => key === result) ||
     typeof triage !== "boolean" ||
     (triage && !reached(result)) ||
     (result === "booked" ? !closing || !validTime(closing) : closing !== null)
@@ -60,18 +60,6 @@ export async function logCall(
   revalidatePath("/inquiries");
   revalidatePath("/contracts");
   return { ok: true };
-}
-
-export async function recordResponse(id: string, at: number | null) {
-  await requireSession();
-  if (!isUuid(id) || (at !== null && (!validTime(at) || at > Date.now()))) return { ok: false };
-  const updated = await db
-    .update(inquiries)
-    .set({ firstResponseAt: at ? new Date(at) : null })
-    .where(and(eq(inquiries.id, id), at ? lte(inquiries.createdAt, new Date(at)) : undefined))
-    .returning({ id: inquiries.id });
-  revalidatePath("/inquiries");
-  return { ok: updated.length === 1 };
 }
 
 export async function updateCall(

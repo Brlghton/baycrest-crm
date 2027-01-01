@@ -23,7 +23,7 @@ export type Activity = {
   status: string;
 };
 export function reached(result: Result) {
-  return result !== "missed" && result !== "wrong";
+  return result !== "missed" && result !== "wrong" && result !== "reception";
 }
 export function firstResponse(l: Activity) {
   return l.response ?? l.calls.reduce<number | null>((v, c) => (v == null ? c.at : Math.min(v, c.at)), null);

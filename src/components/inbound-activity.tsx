@@ -1,9 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
-import { recordResponse, updateCall } from "@/app/inquiries/log";
+import { updateCall } from "@/app/inquiries/log";
 import {
   closingResults,
   type ClosingResult,
-  firstResponse,
   outcomes,
   reached,
   type Attendance,
@@ -129,53 +128,9 @@ export function CallEditor({ call, lead, busy, save, zone, now }: Props & { call
   );
 }
 export function InboundActivity(props: Props) {
-  const { lead, busy, save, zone, now } = props;
-  const response = firstResponse(lead);
+  const { lead, zone } = props;
   return (
     <>
-      <details>
-        <summary className="cursor-pointer">
-          {response ? "First response on " + appointment(response, zone) : "Record first response"}
-        </summary>
-        <form
-          className="ib-edit"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const v = new FormData(e.currentTarget).get("time");
-            void save(() =>
-              recordResponse(lead.id, v ? Math.max(lead.created, Date.parse(String(v))) : null),
-            );
-          }}
-        >
-          <label>
-            First response ({zone})
-            <input
-              key={String(lead.response) + zone}
-              type="datetime-local"
-              name="time"
-              defaultValue={local(lead.response, zone)}
-              min={local(lead.created, zone)}
-              max={local(now, zone)}
-            />
-          </label>
-          <small>
-            Leave blank to use the first logged call. For email or text, enter the actual time of your first
-            reply.
-          </small>
-          <div className="flex flex-wrap gap-2">
-            <button disabled={busy}>Save response</button>
-            {!response && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void save(() => recordResponse(lead.id, Date.now()))}
-              >
-                Responded now
-              </button>
-            )}
-          </div>
-        </form>
-      </details>
       {lead.calls.map((c) =>
         c.result === "booked" && c.id !== props.editing ? (
           <details key={c.id} open={!c.attendance || c.attendance === "scheduled"}>

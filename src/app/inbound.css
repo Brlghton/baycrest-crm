@@ -24,6 +24,10 @@
   padding: 0 12px;
   cursor: pointer;
 }
+.ib-heading select,
+.ib-period {
+  height: 44px;
+}
 .ib-heading select {
   max-width: 190px;
 }
@@ -140,6 +144,7 @@
   }
   .ib-heading select {
     min-width: 0;
+    max-width: none;
     flex: 1;
     padding: 0 5px;
   }
