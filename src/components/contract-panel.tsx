@@ -18,17 +18,22 @@ import type { ContractDraft } from "@/db/schema";
 import {
   CONTRACT_PLANS,
   DEFAULT_CONSULTATIONS_PER_BATCH,
+  DEFAULT_PLAN,
+  PARTIAL_FEE_PER_LEAD,
+  PLAN_ORDER,
   DEFAULT_PRICE_PER_CONSULTATION,
   PLAN_NOT_READY,
   STAGE_LABEL,
-  UPFRONT_REFUND_RULE,
   clampInt,
   contractStage,
   formatUsd,
   isEmail,
   isLive,
+  isPartialPlan,
   isPlanReady,
+  isUpfrontPlan,
   totalDue,
+  upfrontRefundRule,
   withClientReferenceId,
   type ContractPlan,
   type DraftTerms,
@@ -93,7 +98,7 @@ export function ContractPanel({
 
   const stage = contractStage(draft);
   const locked = isLive(stage);
-  const plan: ContractPlan = draft.plan ?? "upfront";
+  const plan: ContractPlan = draft.plan ?? DEFAULT_PLAN;
   const planReady = isPlanReady(plan);
   const total = useMemo(
     () =>
@@ -196,8 +201,8 @@ export function ContractPanel({
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Contract type">
-        {(Object.keys(CONTRACT_PLANS) as ContractPlan[]).map((key) => (
+      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Contract type">
+        {PLAN_ORDER.map((key) => (
           <button
             key={key}
             type="button"
@@ -296,14 +301,18 @@ export function ContractPanel({
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
-        {plan === "upfront" ? (
-          <Field label="Refund if fewer than 10 leads" wide>
-            <p className="rounded-xl border border-ink/10 bg-deep px-3 py-3 text-sm font-normal leading-5">{UPFRONT_REFUND_RULE}</p>
+        {isUpfrontPlan(plan) ? (
+          <Field label={"Refund if fewer than " + CONTRACT_PLANS[plan].leadsPerBatch + " leads"} wide>
+            <p className="rounded-xl border border-ink/10 bg-deep px-3 py-3 text-sm font-normal leading-5">{upfrontRefundRule(plan)}</p>
           </Field>
-        ) : plan === "partial" ? (
-          <Field label="Fee per delivered lead (USD)">{input("pricePerConsultation", { inputMode: "numeric" })}</Field>
+        ) : isPartialPlan(plan) ? (
+          <Field label="Fee per delivered lead (USD)">
+            <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
+              {formatUsd(PARTIAL_FEE_PER_LEAD)}
+            </div>
+          </Field>
         ) : null}
-        <Field label={plan === "partial" ? "Due at signing" : "Total due"} wide>
+        <Field label={isPartialPlan(plan) ? "Due at signing" : "Total due"} wide>
           <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>

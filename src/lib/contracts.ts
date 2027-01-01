@@ -63,20 +63,55 @@ export const DEFAULT_DELIVERY_WINDOW_DAYS = 60;
  * partial: $5,000 at signing, then $200 invoiced per lead delivered.
  * reduced: $5,500 at signing with no dedicated media buyer. Last resort when a firm objects to the total price.
  */
+/**
+ * 15-lead offer (Brighton, 2027-01-01): pitched first.
+ * upfront15: $9,000 at signing for up to 15 qualified leads ($6,000 fund + 15 x $200). Refund $200 per undelivered qualified lead.
+ * partial15: $6,450 at signing, then $170 invoiced per delivered qualified lead ($9,000 at 15). No fee owed for undelivered leads.
+ * Templates: DocuSeal 7724650 and 7724651. The 10-lead plans stay as step-down options.
+ */
+export const DOCUSEAL_UPFRONT_15_TEMPLATE_ID = 7724650;
+export const DOCUSEAL_PARTIAL_15_TEMPLATE_ID = 7724651;
+export const UPFRONT_15_AD_AND_SETUP_FUND = 6000;
+export const PARTIAL_15_AD_AND_SETUP_FUND = 6450;
+/** Leads per batch on the 15-lead plans. */
+export const LEADS_PER_BATCH_15 = 15;
+
 export const CONTRACT_PLANS = {
+  upfront15: {
+    label: "15 leads, upfront: $9,000",
+    templateId: DOCUSEAL_UPFRONT_15_TEMPLATE_ID,
+    paymentLink: "https://buy.stripe.com/28EaEX3sS27P1Wof1m4800a",
+    paymentLinkId: "plink_1UtBtgEtRdOHgeyqvbnqfzvR",
+    linkTotal: 9000,
+    leadsPerBatch: 15,
+    kind: "upfront",
+  },
+  partial15: {
+    label: "15 leads, partial: $6,450 + $170 per lead",
+    templateId: DOCUSEAL_PARTIAL_15_TEMPLATE_ID,
+    paymentLink: "https://buy.stripe.com/8x228r9Rg8wd44w5qM4800b",
+    paymentLinkId: "plink_1UtBtmEtRdOHgeyqPyhQs4fr",
+    linkTotal: 6450,
+    leadsPerBatch: 15,
+    kind: "partial",
+  },
   upfront: {
-    label: "Upfront: $6,000",
+    label: "10 leads, upfront: $6,000",
     templateId: DOCUSEAL_TEMPLATE_ID,
     paymentLink: "https://buy.stripe.com/dRmdR97J8cMtcB2bPa48008",
     paymentLinkId: "plink_1Ut1WpEtRdOHgeyqUF4BKjli",
     linkTotal: 6000,
+    leadsPerBatch: 10,
+    kind: "upfront",
   },
   partial: {
-    label: "Partial: $4,300 + $170 per lead",
+    label: "10 leads, partial: $4,300 + $170 per lead",
     templateId: DOCUSEAL_PARTIAL_TEMPLATE_ID,
     paymentLink: "https://buy.stripe.com/9B69AT9Rg13LfNe4mI48009",
     paymentLinkId: "plink_1Ut1WuEtRdOHgeyqGHmluuP2",
     linkTotal: 4300,
+    leadsPerBatch: 10,
+    kind: "partial",
   },
   reduced: {
     label: "Reduced (legacy): $5,500",
@@ -84,12 +119,37 @@ export const CONTRACT_PLANS = {
     paymentLink: REDUCED_PLAN_SETUP.paymentLink,
     paymentLinkId: REDUCED_PLAN_SETUP.paymentLinkId,
     linkTotal: 5500,
+    leadsPerBatch: 10,
+    kind: "reduced",
   },
 } as const;
+
+/** Plan order on the contract screen: 15-lead plans first. */
+export const PLAN_ORDER = Object.keys(CONTRACT_PLANS) as ContractPlan[];
+/** The plan a draft falls back to when none is stored. */
+export const DEFAULT_PLAN: ContractPlan = "upfront15";
+
+export function planKind(plan: ContractPlan) {
+  return CONTRACT_PLANS[plan].kind;
+}
+
+export function isPartialPlan(plan: ContractPlan) {
+  return planKind(plan) === "partial";
+}
+
+export function isUpfrontPlan(plan: ContractPlan) {
+  return planKind(plan) === "upfront";
+}
+
+/** Refund line shown on upfront plans, using that plan's batch size. */
+export function upfrontRefundRule(plan: ContractPlan) {
+  const n = CONTRACT_PLANS[plan].leadsPerBatch;
+  return "If fewer than " + n + " qualified leads are delivered within 60 days, Baycrest refunds $200 for each missing lead.";
+}
 export type ContractPlan = keyof typeof CONTRACT_PLANS;
 
 export function isContractPlan(value: unknown): value is ContractPlan {
-  return value === "upfront" || value === "partial" || value === "reduced";
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(CONTRACT_PLANS, value);
 }
 
 export const PLAN_NOT_READY = "The $5,500 contract isn't ready to send yet.";
@@ -271,6 +331,12 @@ export function planSplit(terms: Pick<DraftTerms, "pricePerConsultation">, plan:
   if (plan === "partial") {
     return { fund: PARTIAL_AD_AND_SETUP_FUND, feePerLead: PARTIAL_FEE_PER_LEAD };
   }
+  if (plan === "partial15") {
+    return { fund: PARTIAL_15_AD_AND_SETUP_FUND, feePerLead: PARTIAL_FEE_PER_LEAD };
+  }
+  if (plan === "upfront15") {
+    return { fund: UPFRONT_15_AD_AND_SETUP_FUND, feePerLead: terms.pricePerConsultation };
+  }
   return { fund: DEFAULT_AD_AND_SETUP_FUND, feePerLead: terms.pricePerConsultation };
 }
 
@@ -280,7 +346,7 @@ export function totalDue(
   plan: ContractPlan = "upfront",
 ) {
   const { fund, feePerLead } = planSplit(terms, plan);
-  const leadFees = plan === "partial" ? 0 : terms.consultationsPerBatch * feePerLead;
+  const leadFees = isPartialPlan(plan) ? 0 : terms.consultationsPerBatch * feePerLead;
   return terms.batches * (fund + leadFees);
 }
 

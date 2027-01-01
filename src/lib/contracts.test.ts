@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CONTRACT_PLANS,
+  DEFAULT_PLAN,
+  PLAN_ORDER,
   PLAN_NOT_READY,
   REDUCED_PLAN_SETUP,
   baycrestFieldValues,
@@ -18,6 +20,9 @@ import {
   hasBracketedBlanks,
   contractStage,
   isHttpUrl,
+  isPartialPlan,
+  isUpfrontPlan,
+  upfrontRefundRule,
   needsStatusRefresh,
   formatUsd,
   prefillFromInquiry,
@@ -310,4 +315,51 @@ test("payment link checks cover the reduced plan and still allow a blank link on
   assert.equal(wrongPaymentLink("", "upfront", 6000), false);
   assert.equal(wrongPaymentLink("", "partial", 4300), false);
   assert.equal(canonicalPaymentLink(""), "");
+});
+
+test("15-lead plans: $9,000 upfront and $6,450 + $170 per lead, listed first", () => {
+  assert.deepEqual(PLAN_ORDER.slice(0, 2), ["upfront15", "partial15"]);
+  assert.equal(DEFAULT_PLAN, "upfront15");
+  assert.equal(isContractPlan("upfront15"), true);
+  assert.equal(isContractPlan("partial15"), true);
+  assert.equal(isContractPlan("nope"), false);
+  const fifteen = { ...terms, consultationsPerBatch: 15 };
+  assert.equal(totalDue(fifteen, "upfront15"), 9000);
+  assert.equal(totalDue(fifteen, "upfront15"), CONTRACT_PLANS.upfront15.linkTotal);
+  assert.equal(totalDue(fifteen, "partial15"), 6450);
+  assert.equal(totalDue(fifteen, "partial15"), CONTRACT_PLANS.partial15.linkTotal);
+  assert.equal(totalDue({ ...fifteen, batches: 2 }, "upfront15"), 18000);
+  // 10-lead step-down plans are unchanged.
+  assert.equal(totalDue(terms, "upfront"), 6000);
+  assert.equal(totalDue(terms, "partial"), 4300);
+
+  const up = buildSubmissionRequest({ terms: { ...fifteen, paymentLink: CONTRACT_PLANS.upfront15.paymentLink }, effectiveDate: "2027-01-01", draftId: "d15", baycrestEmail: "brighton@baycrestgrowth.com", baycrestName: "Brighton Christensen", plan: "upfront15" });
+  assert.equal(up.template_id, 7724650);
+  const upFields = Object.fromEntries(up.submitters[0].fields.map((x) => [x.name, x.default_value]));
+  assert.equal(upFields["Leads per Batch"], "15");
+  assert.equal(upFields["Ad and Setup Fund"], "6,000");
+  assert.equal(upFields["Fee per Lead"], "200");
+  assert.equal(upFields["Total Due"], "9,000");
+  assert.ok(upFields["Payment Link"].startsWith(CONTRACT_PLANS.upfront15.paymentLink));
+
+  const part = buildSubmissionRequest({ terms: fifteen, effectiveDate: "2027-01-01", draftId: "d15b", baycrestEmail: "brighton@baycrestgrowth.com", baycrestName: "Brighton Christensen", plan: "partial15" });
+  assert.equal(part.template_id, 7724651);
+  const partFields = Object.fromEntries(part.submitters[0].fields.map((x) => [x.name, x.default_value]));
+  assert.equal(partFields["Leads per Batch"], "15");
+  assert.equal(partFields["Ad and Setup Fund"], "6,450");
+  assert.equal(partFields["Fee per Lead"], "170");
+  assert.equal(partFields["Total Due"], "6,450");
+
+  assert.equal(upfrontRefundRule("upfront15"), "If fewer than 15 qualified leads are delivered within 60 days, Baycrest refunds $200 for each missing lead.");
+  assert.equal(upfrontRefundRule("upfront"), "If fewer than 10 qualified leads are delivered within 60 days, Baycrest refunds $200 for each missing lead.");
+  assert.equal(isPartialPlan("partial15"), true);
+  assert.equal(isUpfrontPlan("upfront15"), true);
+
+  // Payment link checks tell the 15-lead and 10-lead links apart.
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront15.paymentLink, "upfront15", 9000), false);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront.paymentLink, "upfront15", 9000), true);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.upfront15.paymentLink, "upfront", 6000), true);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial15.paymentLink, "partial15", 6450), false);
+  assert.equal(wrongPaymentLink(CONTRACT_PLANS.partial.paymentLink, "partial15", 6450), true);
+  assert.equal(canonicalPaymentLink(CONTRACT_PLANS.partial15.paymentLinkId), CONTRACT_PLANS.partial15.paymentLink);
 });
