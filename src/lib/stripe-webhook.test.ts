@@ -29,7 +29,7 @@ test("checkout.session.completed reads email, amount, and metadata", () => {
       object: {
         id: "cs_test_1",
         customer_email: "Pat@Firm.Example",
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLink,
         metadata: { inquiry_id: "inq-1" },
@@ -39,7 +39,7 @@ test("checkout.session.completed reads email, amount, and metadata", () => {
   assert.ok(payment);
   assert.equal(payment.sessionId, "cs_test_1");
   assert.equal(payment.email, "pat@firm.example");
-  assert.equal(payment.amountCents, 700000);
+  assert.equal(payment.amountCents, 600000);
   assert.equal(payment.inquiryId, "inq-1");
   assert.equal(payment.clientReferenceId, null);
   assert.equal(payment.paid, true);
@@ -53,7 +53,7 @@ test("checkout.session.completed reads client_reference_id and a plink_ payment 
       object: {
         id: "cs_ref_1",
         customer_details: { email: "billing@other.example" },
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLinkId,
         client_reference_id: "draft-upfront",
@@ -90,7 +90,7 @@ test("payment matching prefers metadata, then a unique email", () => {
   ];
   const payment = parseCheckoutCompleted({
     type: "checkout.session.completed",
-    data: { object: { id: "cs_2", customer_details: { email: "pat@firm.example" }, amount_total: 700000, payment_status: "paid" } },
+    data: { object: { id: "cs_2", customer_details: { email: "pat@firm.example" }, amount_total: 600000, payment_status: "paid" } },
   });
   assert.equal(matchCheckoutPayment(payment!, rows)?.draftId, "d1");
   assert.equal(
@@ -127,7 +127,7 @@ test("client_reference_id matches the contract even when the payer email is diff
       object: {
         id: "cs_diff_email",
         customer_details: { email: "accounts.payable@billing.example" },
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLinkId,
         client_reference_id: "draft-a",
@@ -159,7 +159,7 @@ test("plink_ ID maps to the buy.stripe.com URL when client_reference_id is absen
       object: {
         id: "cs_plink",
         customer_details: { email: "accounts.payable@billing.example" },
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLinkId,
       },
@@ -190,7 +190,7 @@ test("shared payment links stay unmatched when several unpaid contracts could fi
       object: {
         id: "cs_ambiguous",
         customer_details: { email: "accounts.payable@billing.example" },
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLinkId,
       },
@@ -222,7 +222,7 @@ test("duplicate checkout.session.completed deliveries stay on the same paid cont
       object: {
         id: "cs_dup",
         customer_details: { email: "accounts.payable@billing.example" },
-        amount_total: 700000,
+        amount_total: 600000,
         payment_status: "paid",
         payment_link: CONTRACT_PLANS.upfront.paymentLinkId,
         client_reference_id: "draft-paid",
