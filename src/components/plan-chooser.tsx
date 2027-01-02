@@ -1,16 +1,15 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { chooseContractPlan } from "@/app/contracts/actions";
+import { useState } from "react";
 import { CONTRACT_PLANS, DEFAULT_PLAN, PARTIAL_FEE_PER_LEAD, PLAN_ORDER, formatAmount, type ContractPlan } from "@/lib/contracts";
 
 const batchSizes = [...new Set(PLAN_ORDER.map((key) => CONTRACT_PLANS[key].leadsPerBatch))];
 
-export function PlanOptions({ plan, pending, onChoose }: {
+export function PlanOptions({ plan, pending, saving, onChoose }: {
   plan?: ContractPlan;
   pending: boolean;
+  saving: boolean;
   onChoose: (key: ContractPlan) => void;
 }) {
   const [initialSize, setInitialSize] = useState(CONTRACT_PLANS[DEFAULT_PLAN].leadsPerBatch);
@@ -27,10 +26,10 @@ export function PlanOptions({ plan, pending, onChoose }: {
   }
 
   return (
-    <section className="contract-panel grid gap-3" aria-busy={pending}>
+    <section className="contract-panel grid gap-3" aria-busy={pending || saving}>
       <div className="flex items-center justify-between gap-2">
         <h2>{plan ? "Contract plan" : "Choose a plan"}</h2>
-        <span className="text-[13px] text-[var(--quiet)]">USD per batch</span>
+        <span className="text-[13px] text-[var(--quiet)]" role="status">{saving ? "Saving…" : "USD per batch"}</span>
       </div>
       {plan === "reduced" && <p className="text-sm">Current plan — {CONTRACT_PLANS[plan].label}</p>}
       <div role="group" aria-label="Batch size" className="flex border border-[var(--line)] p-[3px]">
@@ -66,26 +65,5 @@ export function PlanOptions({ plan, pending, onChoose }: {
         })}
       </div>
     </section>
-  );
-}
-
-export function PlanChooser({ inquiryId }: { inquiryId: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  function choose(plan: ContractPlan) {
-    start(async () => {
-      const result = await chooseContractPlan(inquiryId, plan);
-      if (result.ok) router.refresh();
-      else setError(result.error);
-    });
-  }
-
-  return (
-    <>
-      <PlanOptions pending={pending} onChoose={choose} />
-      {error && <p role="alert" className="mt-3 text-sm text-[#a50e0e]">{error}</p>}
-    </>
   );
 }

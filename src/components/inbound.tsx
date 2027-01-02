@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, Mail, Phone, Search, Trash2, X } from "lucide-react";
+import { LinkProgress } from "./link-progress";
+import { CalendarDays, ChevronRight, Clock, Mail, Phone, Search, Trash2, X } from "lucide-react";
 import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { InboundReport } from "./inbound-report";
 import { appointment, InboundActivity, CallEditor, useLocalTime } from "./inbound-activity";
@@ -38,7 +39,6 @@ type Lead = Activity & {
   notes: string;
   status: InquiryStatus;
   when: string;
-  booking: string;
   prospectZone: string;
   answers: { label: string; value: string }[];
 };
@@ -121,62 +121,61 @@ function Facts({ answers }: { answers: Lead["answers"] }) {
     </dl>
   );
 }
-function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now: number; zone: string }) {
+function leadName(lead: Lead) {
+  return lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead";
+}
+
+function scheduledClosing(lead: Lead) {
+  return lead.calls.find(c => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"));
+}
+
+const LeadRow = memo(function LeadRow({ lead, now, zone, open }: {
+  open: (id: string) => void; lead: Lead; now: number; zone: string;
+}) {
   const next = inactive(lead) ? null : nextCall(lead, now);
-  const pending = lead.calls.find(
-    (c) => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"),
-  );
-  const skyline = lead.source === "Skyline";
-  const wants = fieldValue(lead, "Wants");
+  const overdue = !inactive(lead) && !next && scheduledClosing(lead);
+  const status = stateLabel(lead, now);
+  const latest = lead.calls[0];
+  const summary = latest?.recap || latest?.callNotes || fieldValue(lead, "Wants") || lead.caseDetails;
+  const label = next === lead.discovery ? "Discovery" : "Closing";
   return (
     <li>
-      <button className="ib-open" type="button" aria-haspopup="dialog" onClick={open}>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold tracking-tight">
-            {lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead"}
-          </p>
-          <p className="truncate text-sm text-ink/60">
-            {[lead.name && lead.firm, !skyline && lead.source !== "Email" && lead.source, lead.when].filter(Boolean).join(", ")}
-          </p>
-          {next && (
-            <p className="ib-good">
-              {next === lead.discovery ? "Discovery" : "Closing"} {appointment(next, zone)}
-            </p>
+      <button className="ib-open" type="button" aria-haspopup="dialog" onClick={() => open(lead.id)}>
+        <span className="ib-row-title">
+          <strong>{leadName(lead)}</strong>
+          <span data-status={lead.status} className="ib-state">{status}</span>
+          <ChevronRight size={17} aria-hidden="true" />
+        </span>
+        {lead.name && lead.firm && lead.name !== lead.firm && <span className="ib-firm">{lead.firm}</span>}
+        {summary && <span className="ib-summary">{summary}</span>}
+        <span className="ib-row-action">
+          {next ? (
+            <><CalendarDays size={15} />{label} call {appointment(next, zone)}</>
+          ) : overdue ? (
+            <><Clock size={15} />Record closing outcome</>
+          ) : latest ? (
+            <><Phone size={14} />Last call {latest.calledAt ? appointment(latest.calledAt, zone) : latest.when}</>
+          ) : (
+            <><Clock size={15} />Received {lead.when}</>
           )}
-          {!inactive(lead) && !next && pending && <p className="ib-bad">Record closing call outcome</p>}
-          {lead.signed && <p className="ib-good">Contract signed</p>}
-          {skyline && <p className="mt-1 truncate text-sm">{wants || lead.caseDetails}</p>}
-        </div>
-        <span className="hidden max-w-[35%] truncate text-sm text-ink/70 md:inline">
-          {lead.email || lead.phone}
+          {lead.source && <span>{lead.source}</span>}
         </span>
-        <span data-status={lead.status} className="ib-state">
-          {stateLabel(lead, now)}
-        </span>
-        <ChevronRight size={17} />
       </button>
     </li>
   );
-}
+});
+
 function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: number; zone: string; slackReady: boolean; close: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = panel.current!;
     el.showModal();
     return () => {
       el.close();
     };
   }, []);
-  const pending = lead.calls.find(
-    (c) => c.result === "booked" && (!c.attendance || c.attendance === "scheduled"),
-  );
-  const name = lead.name || lead.firm || lead.email || lead.phone || "Unnamed lead";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
+  const pending = scheduledClosing(lead);
+  const name = leadName(lead);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, choose] = useState<Result | "">("");
@@ -206,7 +205,7 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
   const notifyCall = loggedCall ? lead.calls.find((c) => c.id === loggedCall) : latest;
   const tel = telHref(lead.phone);
   const skyline = lead.source === "Skyline";
-  const field = (key: string) => lead.answers.find((a) => a.label === "Skyline · " + key)?.value;
+  const field = (key: string) => fieldValue(lead, key);
   const office = skyline ? field("Firm Phone") : undefined;
   const officeHref = telHref(office);
   const wants = skyline ? field("Wants") : undefined;
@@ -235,8 +234,7 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
   const extra = skyline
     ? all.filter((a) => ![...primaryFields, ...firmFields, ...campaignFields].includes(a.label))
     : all;
-  const direct = tel !== officeHref ? lead.phone : null;
-  const call = tel || officeHref;
+  const direct = tel && tel === officeHref ? null : lead.phone;
   const next = inactive(lead) ? null : nextCall(lead, now);
   const logForm = (
     <form
@@ -350,77 +348,47 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
         </button>
       </header>
       <article>
-        <section>
-          <div className="identity">
-            <span className="avatar">{initials}</span>
-            <div>
-              <h3>{name}</h3>
-              <p>{[field("Title"), lead.name && lead.firm].filter(Boolean).join(", ")}</p>
-              <span className="ib-state" data-status={lead.status}>
-                {stateLabel(lead, now)}
-              </span>
-              <small>Received {lead.when}</small>
-            </div>
+        <section className="ib-identity">
+          <div className="ib-title-line">
+            <h3>{name}</h3>
+            <span className="ib-state" data-status={lead.status}>{stateLabel(lead, now)}</span>
           </div>
-          <div className="contacts">
-            {direct && (
-              <div>
-                <Phone size={14} />
-                {tel ? <a href={tel}>{direct}</a> : direct}
-                <small>Direct line</small>
-              </div>
-            )}
-            {office && (
-              <div>
-                <Phone size={14} />
-                {officeHref ? <a href={officeHref}>{office}</a> : office}
-                <small>Firm line</small>
-              </div>
-            )}
-            {lead.email && (
-              <div>
-                <Mail size={14} />
-                {email ? <a href={email}>{lead.email}</a> : lead.email}
-              </div>
-            )}
-          </div>
-          <div className="quickContact">
-            {call && (
-              <a href={call}>
-                <Phone size={17} />
-                {direct ? "Call" : "Call firm"}
-              </a>
-            )}
-            {email && (
-              <a href={email}>
-                <Mail size={17} />
-                Email
-              </a>
-            )}
-          </div>
-          {lead.caseDetails && (
-            <div className="reply">
-              <strong>{wants || (skyline ? "Latest reply" : "Inquiry")}</strong>
-              <p>{lead.caseDetails}</p>
+          {lead.name && lead.firm && lead.name !== lead.firm && <p className="ib-firm">{lead.firm}</p>}
+          <small>{[field("Title"), [field("City"), field("State")].filter(Boolean).join(", ")].filter(Boolean).join(" — ")}</small>
+          {(direct || office || lead.email) && (
+            <div className="contacts">
+              {direct && (tel ? (
+                <a href={tel}><Phone size={16} /><span>{direct}</span><b>Call direct</b></a>
+              ) : <span>{direct}</span>)}
+              {office && (officeHref ? (
+                <a href={officeHref}><Phone size={16} /><span>{office}</span><b>Call firm</b></a>
+              ) : <span>{office}</span>)}
+              {lead.email && (email ? (
+                <a href={email}><Mail size={16} /><span>{lead.email}</span><b>Email</b></a>
+              ) : <span>{lead.email}</span>)}
             </div>
           )}
         </section>
         <section className="callControls">
-          {next === lead.discovery && next && <p>Discovery call {appointment(next, zone)}</p>}
+          {next && (
+            <div className="ib-appointment">
+              <CalendarDays size={19} />
+              <div>
+                <h4>{next === lead.discovery ? "Discovery call" : "Closing call"}</h4>
+                <p>{appointment(next, zone)}</p>
+              </div>
+            </div>
+          )}
           {pending && (
-            <CallEditor
-              lead={lead}
-              call={pending}
-              key={pending.id + zone}
-              busy={busy}
-              save={save}
-              zone={zone}
-              now={now}
-            />
+            <details key={pending.id} open={!pending.closing || pending.closing <= now}>
+              <summary>{pending.closing && pending.closing > now ? "Edit closing call or record outcome" : "Record closing outcome"}</summary>
+              <CallEditor lead={lead} call={pending} key={pending.id + zone}
+                busy={busy} save={save} zone={zone} now={now} />
+            </details>
           )}
           {(lead.status === "booked" || lead.signed || pending) && (
             <Link className="openContract" href={"/contracts/" + lead.id} prefetch={false}>
-              {lead.signed ? "View signed contract" : "Open contract"}
+              <LinkProgress />{lead.signed ? "View signed contract" : "Open contract"} <ChevronRight size={17} />
             </Link>
           )}
           {!lead.signed &&
@@ -432,34 +400,17 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
             ) : (
               logForm
             ))}
-          {skyline && notifyCall && (
-            <NotifyLucas
-              key={notifyCall.id + (notifyCall.notice?.status ?? "")}
-              lead={lead}
-              call={notifyCall}
-              slackReady={slackReady}
-              zone={zone}
-            />
-          )}
           <InboundActivity now={now} lead={lead} busy={busy} save={save} zone={zone} editing={pending?.id} />
         </section>
-        {(firm.length > 0 || extra.length > 0) && (
-          <section>
-            <h4>
-              <ClipboardList size={18} />
-              {skyline ? "Firm information" : "Lead information"}
-            </h4>
-            <Facts answers={[...firm, ...extra]} />
+        {(lead.caseDetails || wants || field("Next Step")) && (
+          <section className="ib-response">
+            <h4>{skyline ? "Latest reply" : "Inquiry"}</h4>
+            {wants && wants !== lead.caseDetails && <strong>{wants}</strong>}
+            {lead.caseDetails && <p>{lead.caseDetails}</p>}
+            {field("Next Step") && <p><b>Next step</b> {field("Next Step")}</p>}
           </section>
         )}
-        {skyline && campaign.length > 0 && (
-          <details>
-            <summary>Campaign and original email</summary>
-            <Facts answers={campaign} />
-          </details>
-        )}
         <section>
-          {" "}
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -473,7 +424,7 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
                 name="notes"
                 maxLength={20000}
                 defaultValue={lead.notes}
-                rows={3}
+                rows={2}
                 className="mt-1 block w-full rounded-xl border p-3 text-base"
                 onChange={() => setMessage("")}
               />
@@ -483,6 +434,28 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
             </button>
           </form>
         </section>
+        {skyline && notifyCall && (
+          <NotifyLucas
+            key={notifyCall.id + (notifyCall.notice?.status ?? "")}
+            lead={lead}
+            call={notifyCall}
+            slackReady={slackReady}
+            zone={zone}
+          />
+        )}
+        {(firm.length > 0 || extra.length > 0) && (
+          <details>
+            <summary>{skyline ? "Firm information" : "Lead information"}</summary>
+            <Facts answers={[...firm, ...extra]} />
+          </details>
+        )}
+        {skyline && campaign.length > 0 && (
+          <details>
+            <summary>Campaign and original email</summary>
+            <Facts answers={campaign} />
+          </details>
+        )}
+        <small className="ib-received">{lead.source && lead.source + " — "}Received {lead.when}</small>
         <button
           type="button"
           disabled={busy || deleting}
@@ -560,30 +533,19 @@ export function Inbound({
   const now = Math.max(serverTime, clock);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden) tick(Date.now());
-      if (!document.hidden && !document.querySelector("main .ib-profile[open]")) router.refresh();
+      if (document.hidden) return;
+      if (!document.querySelector("main .ib-profile[open]")) router.refresh();
+      else tick(Date.now());
     }, 60000);
     return () => clearInterval(timer);
   }, [router]);
   const [selected, setSelected] = useState<string | null>(null);
-  const profile = items.find((l) => l.id === selected);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState<(typeof tabs)[number]>("All");
+  const profile = selected ? items.find((l) => l.id === selected) : null;
   const [period, setPeriod] = useState<Period>("Weekly");
   const [source, setSource] = useState("");
   const pool = useMemo(() => items.filter((l) => !source || sourceName(l) === source), [items, source]);
   const data = useMemo(() => report(pool, period, now, timeZone), [pool, period, now, timeZone]);
-  const sources = Array.from(new Set([...items.map(sourceName), source].filter(Boolean))).sort();
-  const visible = pool.filter(
-    (l) =>
-      (active === "All" || queue(l, now) === active) &&
-      [l.name, l.firm, l.phone, l.email, l.source, l.caseDetails, ...l.answers.map((a) => a.value)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
-  if (active === "Upcoming calls") visible.sort((a, b) => nextCall(a, now)! - nextCall(b, now)!);
-  else if (active !== "All") visible.sort((a, b) => a.created - b.created);
+  const sources = useMemo(() => Array.from(new Set([...items.map(sourceName), source].filter(Boolean))).sort(), [items, source]);
   return (
     <div className="desk-directory ib-desk">
       <div className="ib-heading">
@@ -608,6 +570,38 @@ export function Inbound({
         <Profile key={profile.id} lead={profile} now={now} zone={zone} slackReady={slackReady} close={() => setSelected(null)} />
       )}
       <InboundReport onLead={setSelected} data={data} skyline={source.toLowerCase() === "skyline"} />
+      <LeadList pool={pool} now={now} zone={zone} open={setSelected}
+        resetSource={setSource} hasLeads={!!items.length} />
+    </div>
+  );
+}
+
+const LeadList = memo(function LeadList({ pool, now, zone, open, resetSource, hasLeads }: {
+  pool: Lead[]; now: number; zone: string; open: (id: string) => void;
+  resetSource: (source: string) => void; hasLeads: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState<(typeof tabs)[number]>("All");
+  const queues = useMemo(() => {
+    const groups: Record<(typeof tabs)[number], Lead[]> = {
+      All: pool, New: [], "In progress": [], "Upcoming calls": [],
+    };
+    for (const lead of pool) {
+      const group = queue(lead, now);
+      if (group) groups[group].push(lead);
+    }
+    groups.New.reverse();
+    groups["In progress"].reverse();
+    groups["Upcoming calls"].sort((a, b) => nextCall(a, now)! - nextCall(b, now)!);
+    return groups;
+  }, [pool, now]);
+  const needle = query.trim().toLowerCase();
+  const visible = needle ? queues[active].filter(l =>
+    [l.name, l.firm, l.phone, l.email, l.source, l.caseDetails, ...l.answers.map(a => a.value)]
+      .join(" ").toLowerCase().includes(needle)
+  ) : queues[active];
+  return (
+    <>
       <div className="ib-leads">
         <div className="ib-line">
           <h2>Leads</h2>
@@ -616,7 +610,7 @@ export function Inbound({
           {tabs.map((tab) => (
             <button key={tab} type="button" aria-pressed={active === tab} onClick={() => setActive(tab)}>
               {tab}{" "}
-              <b>{tab === "All" ? pool.length : pool.filter((l) => queue(l, now) === tab).length}</b>
+              <b>{queues[tab].length}</b>
             </button>
           ))}
         </div>
@@ -635,17 +629,17 @@ export function Inbound({
       {visible.length ? (
         <ul className="desk-register">
           {visible.map((lead) => (
-            <LeadRow open={() => setSelected(lead.id)} key={lead.id} lead={lead} now={now} zone={zone} />
+            <LeadRow open={open} key={lead.id} lead={lead} now={now} zone={zone} />
           ))}
         </ul>
       ) : (
         <p className="desk-empty">
-          {items.length ? "No matching leads." : "New positive replies will appear here."}
-          {!!items.length && (
+          {hasLeads ? "No matching leads." : "New positive replies will appear here."}
+          {hasLeads && (
             <button
               className="ml-2 cursor-pointer underline"
               onClick={() => {
-                setSource("");
+                resetSource("");
                 setQuery("");
                 setActive("All");
               }}
@@ -655,6 +649,6 @@ export function Inbound({
           )}
         </p>
       )}
-    </div>
+    </>
   );
-}
+});

@@ -6,7 +6,7 @@ import { contractDrafts, inquiries } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { bookingFacts } from "@/lib/booked";
 import { refreshLiveDrafts } from "@/lib/contract-store";
-import { contractStage, inquiryTitle } from "@/lib/contracts";
+import { contractStage, inquiryTitle, needsStatusRefresh } from "@/lib/contracts";
 import { appTimeZone, formatWhen } from "@/lib/dates";
 import { docusealConnected, docusealTestMode } from "@/lib/docuseal";
 
@@ -22,22 +22,24 @@ export default async function ContractsPage() {
     .orderBy(desc(inquiries.createdAt))
     .limit(500);
   const connected = docusealConnected();
-  const refreshed = connected
-    ? await refreshLiveDrafts(rows.map(({ draft }) => draft).filter((draft) => draft !== null))
-    : [];
-  const byDraftId = new Map(refreshed.map((draft) => [draft.id, draft]));
+  // Stream only the refreshed status fields. The stored list is usable while DocuSeal responds.
+  const pending = rows.map(({ draft }) => draft).filter((d) => d !== null).filter(needsStatusRefresh);
+  const updates = connected && pending.length
+    ? refreshLiveDrafts(pending).then(drafts => drafts.map(d => ({
+        id: d.inquiryId, stage: contractStage(d), paid: Boolean(d.paidAt),
+      })))
+    : undefined;
   const zone = appTimeZone();
   const items = rows.map(({ inquiry, draft }) => {
-    const current = draft ? (byDraftId.get(draft.id) ?? draft) : draft;
     const booking = bookingFacts(inquiry);
     return {
       id: inquiry.id,
       title: inquiryTitle(inquiry),
-      firm: current?.firmName || inquiry.firm || "",
+      firm: draft?.firmName || inquiry.firm || "",
       email: inquiry.email ?? "",
       when: formatWhen(inquiry.createdAt, zone),
-      stage: current ? contractStage(current) : ("draft" as const),
-      paid: Boolean(current?.paidAt),
+      stage: draft ? contractStage(draft) : ("draft" as const),
+      paid: Boolean(draft?.paidAt),
       phone: inquiry.phone ?? "",
       bookedStart: booking.bookedStart,
       bookedEvent: booking.bookedStart ? "Intro call" : booking.bookedEvent,
@@ -45,7 +47,7 @@ export default async function ContractsPage() {
   });
   return (
     <div className="desk-directory">
-      <ContractsList items={items} connected={connected} testMode={docusealTestMode()} />
+      <ContractsList items={items} updates={updates} connected={connected} testMode={docusealTestMode()} />
     </div>
   );
 }

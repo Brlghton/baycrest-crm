@@ -30,15 +30,17 @@ function local(t: number | null, zone: string) {
   const d = new Date(t);
   return new Date(t - (zone === "UTC" ? 0 : d.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
 }
+const appointmentFormats = new Map<string, Intl.DateTimeFormat>();
 export function appointment(t: number, zone: string) {
-  return new Date(t).toLocaleString("en-US", {
-    timeZone: zone,
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
+  let format = appointmentFormats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone, month: "short", day: "numeric", hour: "numeric",
+      minute: "2-digit", timeZoneName: "short",
+    });
+    appointmentFormats.set(zone, format);
+  }
+  return format.format(t);
 }
 type Save = (action: () => Promise<{ ok: boolean }>) => Promise<void>;
 type Props = {
@@ -74,7 +76,7 @@ export function CallEditor({ call, lead, busy, save, zone, now }: Props & { call
         );
       }}
     >
-      <b>{results[call.result][0]}</b> {call.when}
+      <small>{results[call.result][0]} on {call.when}</small>
       <label>
         Triage
         <select name="triage" defaultValue={call.triage == null ? "unknown" : call.triage ? "yes" : "no"}>

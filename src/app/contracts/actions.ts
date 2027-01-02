@@ -248,8 +248,10 @@ export async function chooseContractPlan(inquiryId: string, plan: string): Promi
     })
     .where(eq(contractDrafts.id, found.draft.id))
     .returning();
-  await db.update(inquiries).set({ contractsRemovedAt: null }).where(eq(inquiries.id, inquiryId));
-  revalidatePath("/contracts");
+  if (found.inquiry.contractsRemovedAt) {
+    await db.update(inquiries).set({ contractsRemovedAt: null }).where(eq(inquiries.id, inquiryId));
+  }
+  if (!found.draft.plan || found.inquiry.contractsRemovedAt) revalidatePath("/contracts");
   return { ok: true, draft };
 }
 

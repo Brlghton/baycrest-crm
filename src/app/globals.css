@@ -349,3 +349,24 @@ body:has(.desk-rail) { padding-left: var(--rail); }
 .contract-panel input { height: 44px; }
 .contract-panel :is(input, textarea):disabled { opacity: 1; background: #f2f4f5; }
 .contract-panel :is(input, textarea):focus-visible { box-shadow: none; }
+
+/* Respond to taps immediately while private page data loads. */
+.desk-rail :is(a, button), .desk-rail + main :is(a, button, summary) {
+  touch-action: manipulation;
+}
+.desk-rail nav a:active { background: #35444e; color: white; }
+.desk-rail nav a:active svg { color: white; }
+.contract-record:active, .ib-tabs button:active, .ib-period button:active { background: #e2e9ed; }
+.desk-rail + main :is(.openContract, .contract-panel button):active { opacity: .74; }
+
+.desk-rail nav a, .ib-profile .openContract { position: relative; }
+.desk-link-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: #158361;
+  animation: desk-pending 1s ease-out forwards;
+  transform-origin: left;
+}
+@keyframes desk-pending { from { transform: scaleX(.12); } to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .desk-link-progress { animation: none; } }

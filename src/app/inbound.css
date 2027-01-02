@@ -173,19 +173,64 @@
   }
 }
 
+.ib-desk .desk-register, .ib-leads {
+  box-shadow: none;
+  border-color: #dfe5e7;
+}
 .ib-open {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 3px;
   width: 100%;
   padding: 16px 20px;
   text-align: left;
+  overflow-wrap: anywhere;
 }
-.ib-open > svg {
-  flex: none;
+.ib-open:active, .ib-profile .contacts a:active { background: #eef3f5; }
+.ib-row-title, .ib-title-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ib-row-title strong, .ib-title-line h3 {
+  margin-right: auto;
+  min-width: 0;
+  font-weight: 590;
+  font-size: 17px;
+  line-height: 1.22;
+  letter-spacing: -.02em;
+}
+.ib-row-title svg, .ib-row-action svg { flex: none; color: #526571; }
+.ib-firm { color: var(--quiet); font-size: 14px; }
+.ib-summary {
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+}
+.ib-row-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e4e9eb;
+  color: #344f61;
+  font-weight: 500;
+  font-size: 13px;
+}
+.ib-row-action span {
+  margin-left: auto;
+  font-weight: 415;
+  color: var(--quiet);
+  max-width: 32%;
 }
 .ib-state {
   display: inline-block;
+  flex: none;
+  max-width: 38%;
   font-size: 12px;
   font-weight: 500;
   border-radius: 4px;
@@ -193,6 +238,7 @@
   color: #253f52;
   padding: 5px 9px;
 }
+.ib-desk .ib-state[data-status="booked"] { color: #065d43; background: #e7f4ee; }
 html:has(.ib-profile[open]) {
   overflow: hidden;
 }
@@ -255,68 +301,41 @@ html:has(.ib-profile[open]) {
   scrollbar-width: thin;
 }
 .ib-profile article > section,
-.ib-profile article > details {
+.ib-profile article > details,
+.ib-profile article > .reply {
   margin: 12px 0;
   background: white;
   padding: 16px;
-  border: 1px solid var(--line);
-  box-shadow: var(--panel-shadow);
+  border: 1px solid #dfe5e7;
+  border-radius: 0;
 }
-.ib-profile .identity {
+.ib-profile h3 { font-size: 22px; }
+.ib-profile .ib-firm { margin: 4px 0; font-size: 15px; color: #273842; }
+.ib-profile small { display: block; font-size: 13px; color: var(--quiet); }
+.ib-profile .contacts { margin: 12px 0 -7px; }
+.ib-profile .contacts > * {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-.ib-profile .avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #eef2f5;
-  color: #39444b;
-  font-size: 17px;
-  font-weight: 600;
-}
-.ib-profile h3 {
-  font-size: 26px;
-  line-height: 1.15;
-  font-weight: 590;
-  letter-spacing: -0.025em;
-}
-.ib-profile .identity p {
-  margin: 3px 0 5px;
-}
-.ib-profile small {
-  display: block;
-  font-size: 13px;
-  color: #596772;
-}
-.ib-profile .contacts {
-  display: grid;
-  gap: 8px;
-  margin: 14px 0;
-}
-.ib-profile .contacts div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 7px;
-}
-.ib-profile .contacts svg {
-  color: #51616a;
-}
-.ib-profile .contacts a:hover,
-.ib-profile dd a {
-  text-decoration: underline;
-}
-.ib-profile .quickContact {
-  display: flex;
   gap: 10px;
-  margin-top: 18px;
+  padding: 7px 0;
+  border-top: 1px solid #e8edef;
+  min-height: 44px;
 }
-.ib-profile .quickContact a,
+.ib-profile .contacts svg { color: #51616a; flex: none; }
+.ib-profile .contacts b {
+  font-weight: 540;
+  font-size: 13px;
+  color: #284c63;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ib-profile .contacts a:hover span, .ib-profile dd a { text-decoration: underline; }
+.ib-appointment { display: flex; gap: 11px; align-items: center; }
+.ib-appointment svg { color: #087653; }
+.ib-appointment p { color: #065d43; font-size: 15px; margin-top: 2px; }
+.ib-response strong { display: block; margin-top: 9px; font-weight: 520; }
+.ib-response p { margin-top: 6px; white-space: pre-wrap; color: #374650; }
+.ib-profile .ib-received { padding: 6px 0; }
 .ib-profile .openContract,
 .ib-profile form button {
   display: flex;
@@ -331,29 +350,24 @@ html:has(.ib-profile[open]) {
   font-weight: 500;
   padding: 9px 12px;
 }
-.ib-profile .quickContact a + a,
 .ib-profile .ib-edit button {
   color: #192127;
   background: #eef1f3;
-}
-.ib-profile .reply {
-  background: #f2f4f5;
-  padding: 12px;
-  margin-top: 14px;
-  border-radius: 5px;
 }
 .ib-profile .reply p {
   white-space: pre-wrap;
   margin-top: 4px;
 }
 .ib-profile .openContract {
-  margin: 12px 0;
+  margin: 12px 0 0;
 }
 .ib-profile .callControls > details {
   padding-top: 12px;
   margin-top: 12px;
   border-top: 1px solid #dfe5e8;
 }
+.ib-profile .callControls details:first-child { margin: 0; padding: 0; border: 0; }
+.ib-profile .callControls details[open] > summary { margin-bottom: 12px; }
 .ib-profile summary {
   cursor: pointer;
   font-weight: 520;
@@ -425,14 +439,11 @@ html:has(.ib-profile[open]) {
   .ib-profile {
     --gutter: 16px;
   }
-  .ib-profile .contacts {
-    font-size: 13px;
-  }
+  .ib-profile article > section, .ib-profile article > details { padding: 13px; }
   .ib-open {
-    padding: 14px 12px;
-    gap: 7px;
+    padding: 14px 13px;
   }
   .ib-open .ib-state {
-    max-width: 30%;
+    max-width: 38%;
   }
 }

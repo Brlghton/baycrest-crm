@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from "react";
+import { memo, useLayoutEffect, type CSSProperties, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, ChevronRight, X } from "lucide-react";
 import { firstResponse, reached, type Activity, type report } from "@/lib/inbound-metrics";
 
@@ -94,7 +94,7 @@ function MetricCards({ data, inspect }: { data: Report; inspect: (i: number) => 
   );
 }
 
-export function InboundReport({
+export const InboundReport = memo(function InboundReport({
   data,
   skyline,
   onLead,
@@ -106,14 +106,15 @@ export function InboundReport({
 }) {
   const { current: c, rows } = data;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, select] = useState(0);
-  const inspect = (i: number) => {
-    select(i);
-    dialog.current?.showModal();
-    if (dialog.current) dialog.current.scrollTop = 0;
-  };
+  const [selected, select] = useState<number | null>(null);
+  const inspect = select;
+  useLayoutEffect(() => {
+    if (selected === null || !dialog.current) return;
+    dialog.current.showModal();
+    dialog.current.scrollTop = 0;
+  }, [selected]);
   const labels = [skyline ? "Positive replies" : stages[0], ...stages.slice(1), titles[1]];
-  const entries = rows.filter((l) => {
+  const entries = selected === null ? [] : rows.filter((l) => {
     switch (selected) {
       case 1:
         return l.calls.some((c) => reached(c.result));
@@ -182,42 +183,44 @@ export function InboundReport({
           })}
         </div>
       </section>
-      <dialog className="drill" ref={dialog} aria-labelledby="stageTitle">
-        <div className="sectionTitle">
-          <h2 id="stageTitle">{labels[selected]}</h2>
-          <button aria-label="Close" onClick={() => dialog.current?.close()}>
-            <X />
-          </button>
-        </div>
-        <p className="drillSummary">
-          {entries.length} {entries.length === 1 ? "lead" : "leads"}
-        </p>
-        {selected > 0 && selected < 6 && (
-          <p>
-            {rateLabels[selected]} {pct(c.rates[selected])}
-          </p>
-        )}
-        <div className="drillList">
-          {entries.map((l) => (
-            <button
-              key={l.id}
-              className="drillLead"
-              onClick={() => {
-                dialog.current?.close();
-                onLead(l.id);
-              }}
-            >
-              {l.name || l.firm || l.email || l.phone || "Unnamed lead"}
-              <i />
-              <small>
-                {selected === 6 ? duration(firstResponse(l)! - l.created) : l.name ? l.firm : l.email}
-              </small>
-              <ChevronRight />
+      <dialog className="drill" ref={dialog} aria-labelledby="stageTitle" onClose={() => select(null)}>
+        {selected !== null && <>
+          <div className="sectionTitle">
+            <h2 id="stageTitle">{labels[selected]}</h2>
+            <button aria-label="Close" onClick={() => dialog.current?.close()}>
+              <X />
             </button>
-          ))}
-          {!entries.length && <p>No matching leads.</p>}
-        </div>
+          </div>
+          <p className="drillSummary">
+            {entries.length} {entries.length === 1 ? "lead" : "leads"}
+          </p>
+          {selected > 0 && selected < 6 && (
+            <p>
+              {rateLabels[selected]} {pct(c.rates[selected])}
+            </p>
+          )}
+          <div className="drillList">
+            {entries.map((l) => (
+              <button
+                key={l.id}
+                className="drillLead"
+                onClick={() => {
+                  dialog.current?.close();
+                  onLead(l.id);
+                }}
+              >
+                {l.name || l.firm || l.email || l.phone || "Unnamed lead"}
+                <i />
+                <small>
+                  {selected === 6 ? duration(firstResponse(l)! - l.created) : l.name ? l.firm : l.email}
+                </small>
+                <ChevronRight />
+              </button>
+            ))}
+            {!entries.length && <p>No matching leads.</p>}
+          </div>
+        </>}
       </dialog>
     </div>
   );
-}
+});

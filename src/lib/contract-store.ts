@@ -13,18 +13,24 @@ import {
 import { getSubmission } from "@/lib/docuseal";
 
 /** Finds the inquiry's draft, making it from the inquiry on first open. Fills blanks later details can fill. */
-export async function ensureDraft(inquiry: Inquiry): Promise<ContractDraft> {
+async function ensureDraft(inquiry: Inquiry, existing: ContractDraft | null): Promise<ContractDraft> {
   const prefill = prefillFromInquiry(inquiry);
-  await db
-    .insert(contractDrafts)
-    .values({
-      inquiryId: inquiry.id,
-      ...prefill,
-      pricePerConsultation: DEFAULT_PRICE_PER_CONSULTATION,
-      qualificationCriteria: DEFAULT_QUALIFICATION_CRITERIA,
-    })
-    .onConflictDoNothing({ target: contractDrafts.inquiryId });
-  const [draft] = await db.select().from(contractDrafts).where(eq(contractDrafts.inquiryId, inquiry.id)).limit(1);
+  let draft = existing;
+  if (!draft) {
+    const [created] = await db
+      .insert(contractDrafts)
+      .values({
+        inquiryId: inquiry.id,
+        ...prefill,
+        pricePerConsultation: DEFAULT_PRICE_PER_CONSULTATION,
+        qualificationCriteria: DEFAULT_QUALIFICATION_CRITERIA,
+      })
+      .onConflictDoNothing({ target: contractDrafts.inquiryId })
+      .returning();
+    if (created) return created;
+    // Another request created the draft after the initial read.
+    [draft] = await db.select().from(contractDrafts).where(eq(contractDrafts.inquiryId, inquiry.id)).limit(1);
+  }
   if (draft.docusealSubmissionId) return draft;
 
   const fill: Partial<ContractDraft> = {};
@@ -41,10 +47,13 @@ export async function ensureDraft(inquiry: Inquiry): Promise<ContractDraft> {
 }
 
 export async function loadInquiryWithDraft(inquiryId: string) {
-  const [inquiry] = await db.select().from(inquiries).where(eq(inquiries.id, inquiryId)).limit(1);
-  if (!inquiry) return null;
-  const draft = await ensureDraft(inquiry);
-  return { inquiry, draft };
+  const [row] = await db.select({ inquiry: inquiries, draft: contractDrafts })
+    .from(inquiries)
+    .leftJoin(contractDrafts, eq(contractDrafts.inquiryId, inquiries.id))
+    .where(eq(inquiries.id, inquiryId))
+    .limit(1);
+  if (!row) return null;
+  return { inquiry: row.inquiry, draft: await ensureDraft(row.inquiry, row.draft) };
 }
 
 /** Reads the submission from DocuSeal and stores its status. Never throws. */

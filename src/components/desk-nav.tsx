@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { LinkProgress } from "./link-progress";
 import { usePathname } from "next/navigation";
 import { FileSignature, Inbox, LogOut } from "lucide-react";
 import { logout } from "@/app/login/actions";
@@ -22,7 +23,7 @@ export function DeskNav() {
       <nav aria-label="Desk">
         {links.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}>
-            <Icon size={21} strokeWidth={1.7} />{label}
+            <LinkProgress /><Icon size={21} strokeWidth={1.7} />{label}
           </Link>
         ))}
       </nav>

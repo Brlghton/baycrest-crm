@@ -5,7 +5,6 @@ import { Inbound } from "@/components/inbound";
 import { db } from "@/db";
 import { inquiries, inboundCalls, lucasNotices, contractDrafts as draft } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { bookingFacts } from "@/lib/booked";
 import { contractStage } from "@/lib/contracts";
 import type { Call } from "@/lib/inbound-metrics";
 import { appTimeZone, formatWhen } from "@/lib/dates";
@@ -16,7 +15,7 @@ import { isHiddenInquiryField, questionAnswerLabel, questionLabel } from "@/lib/
 export default async function InquiriesPage() {
   await requireSession();
   const zone = appTimeZone();
-  const rows = await db
+  const leads = db
     .select({
       id: inquiries.id,
       name: inquiries.name,
@@ -43,8 +42,16 @@ export default async function InquiriesPage() {
     .from(inquiries)
     .leftJoin(draft, eq(draft.inquiryId, inquiries.id))
     .orderBy(desc(inquiries.createdAt));
-  const calls = await db.select().from(inboundCalls).orderBy(desc(inboundCalls.loggedAt));
-  const notices = await db.select().from(lucasNotices);
+  const [rows, calls, notices] = await Promise.all([
+    leads,
+    db.select().from(inboundCalls).orderBy(desc(inboundCalls.loggedAt)),
+    db.select({
+      callId: lucasNotices.callId,
+      status: lucasNotices.status,
+      sentAt: lucasNotices.sentAt,
+      error: lucasNotices.error,
+    }).from(lucasNotices),
+  ]);
   const noticeByCall = new Map(notices.map((n) => [n.callId, n]));
   const history = new Map<string, Call[]>();
   for (const c of calls) {
@@ -85,7 +92,6 @@ export default async function InquiriesPage() {
         discovery: Date.parse(String(formAnswers.booked_start_iso ?? "")) || null,
         calls: history.get(lead.id) ?? [],
         when: formatWhen(createdAt, zone),
-        booking: bookingFacts({ ...lead, formAnswers }).bookedStart,
         prospectZone: prospectTimeZone(
           Object.entries(formAnswers).find(([k]) => k.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^skyline/, "") === "state")?.[1] as string | undefined,
         ),

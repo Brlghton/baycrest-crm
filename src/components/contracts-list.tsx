@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { LinkProgress } from "./link-progress";
 import { CalendarDays, ChevronRight, Phone } from "lucide-react";
-import { useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { DeskOverview } from "@/components/desk-overview";
 import { STAGE_CHIP } from "@/components/contract-stage";
@@ -22,7 +23,7 @@ type Item = {
   bookedEvent: string;
 };
 
-function ContractCard({ item }: { item: Item }) {
+const ContractCard = memo(function ContractCard({ item }: { item: Item }) {
   const phone = telHref(item.phone);
   const name = item.firm || item.title;
   return (
@@ -33,6 +34,7 @@ function ContractCard({ item }: { item: Item }) {
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <h2 className="text-[17px] leading-tight font-semibold tracking-[-0.015em]">
                 <Link href={`/contracts/${item.id}`} className="after:absolute after:inset-0">
+                  <LinkProgress />
                   <span className="sr-only">Open contract for </span>{name}
                 </Link>
               </h2>
@@ -66,9 +68,29 @@ function ContractCard({ item }: { item: Item }) {
       </div>
     </li>
   );
-}
+});
 
-export function ContractsList({ items, connected, testMode }: { items: Item[]; connected: boolean; testMode: boolean }) {
+type StatusUpdate = Pick<Item, "id" | "stage" | "paid">;
+type Updates = Promise<StatusUpdate[]>;
+
+export function ContractsList({ items: stored, updates, connected, testMode }: {
+  items: Item[];
+  updates?: Updates;
+  connected: boolean;
+  testMode: boolean;
+}) {
+  const [fresh, setFresh] = useState<{ source: Updates; items: Item[] } | null>(null);
+  useEffect(() => {
+    if (!updates) return;
+    let active = true;
+    updates.then(changes => {
+      if (!active) return;
+      const byId = new Map(changes.map(change => [change.id, change]));
+      setFresh({ source: updates, items: stored.map(item => ({ ...item, ...byId.get(item.id) })) });
+    });
+    return () => { active = false; };
+  }, [updates, stored]);
+  const items = fresh && fresh.source === updates ? fresh.items : stored;
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const groups = [
@@ -79,11 +101,13 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
     { label: "Paid", matches: (i: Item) => i.paid },
   ];
   const filters = groups.map(({ label, shortLabel, matches }) => ({ label, shortLabel, count: items.filter(matches).length }));
-  const visible = items.filter(groups[active].matches).filter(i =>
-    [i.title, i.firm, i.email, i.phone, i.bookedStart, i.bookedEvent].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
+  const query = q.trim().toLowerCase();
+  const visible = items.filter(groups[active].matches).filter(i => !query ||
+    [i.title, i.firm, i.email, i.phone, i.bookedStart, i.bookedEvent].join(" ").toLowerCase().includes(query),
   );
   return (
     <div className="mx-auto max-w-5xl">
+      {updates && fresh?.source !== updates && <p className="sr-only" role="status">Checking signature status</p>}
       {!connected ? (
         <p className="mb-4 rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
           DocuSeal not connected. Drafts save, sending is off.

@@ -11,16 +11,23 @@ export function todayISO(now = new Date(), timeZone = appTimeZone()) {
   }).format(now);
 }
 
+const whenFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatWhen(value: Date | string, timeZone = appTimeZone()) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  let format = whenFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    whenFormats.set(timeZone, format);
+  }
+  return format.format(date);
 }
 
 export function formatDay(iso: string) {

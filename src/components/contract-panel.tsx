@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { startTransition, useActionState, useOptimistic, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   chooseContractPlan,
   refreshContract,
@@ -89,15 +89,51 @@ export function ContractPanel({
   zone: string;
 }) {
   const [draft, setDraft] = useState(initial);
-  const [form, setForm] = useState<Form>(() => toForm(initial, today));
+  const [savedForm, setForm] = useState<Form>(() => toForm(initial, today));
   const [error, setError] = useState<string | null>(initial.docusealError);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [pending, start] = useTransition();
+  function apply(result: ContractResult) {
+    if (result.draft) setDraft(result.draft);
+    if (result.ok) {
+      setError(result.draft.docusealError ?? null);
+      return true;
+    }
+    setError(result.error);
+    return false;
+  }
+
+  const [planUnconfirmed, setPlanUnconfirmed] = useState(false);
+  const [working, start] = useTransition();
+  const [selection, preview] = useOptimistic(draft.plan);
+  // Queue rapid taps in order, but reflect each choice before its round trip.
+  const [, persistPlan, switching] = useActionState(async (_: null, next: ContractPlan) => {
+    try {
+      const result = await chooseContractPlan(inquiryId, next);
+      setPlanUnconfirmed(!result.ok);
+      if (apply(result) && result.ok) {
+        setForm(f => ({
+          ...f,
+          consultationsPerBatch: String(result.draft.consultationsPerBatch),
+          paymentLink: withClientReferenceId(result.draft.paymentLink, result.draft.id),
+        }));
+      }
+    } catch {
+      setPlanUnconfirmed(true);
+      setError("Couldn’t confirm the plan. Refresh before sending.");
+    }
+    return null;
+  }, null);
+  const pending = working || switching;
   const dirty = useRef(false);
 
   const stage = contractStage(draft);
   const locked = isLive(stage);
-  const plan: ContractPlan = draft.plan ?? DEFAULT_PLAN;
+  const plan: ContractPlan = selection ?? DEFAULT_PLAN;
+  const form = switching ? {
+    ...savedForm,
+    consultationsPerBatch: String(CONTRACT_PLANS[plan].leadsPerBatch),
+    paymentLink: withClientReferenceId(CONTRACT_PLANS[plan].paymentLink, draft.id),
+  } : savedForm;
   const planReady = isPlanReady(plan);
   const total = useMemo(
     () =>
@@ -111,16 +147,6 @@ export function ContractPanel({
       ),
     [form.batches, form.consultationsPerBatch, form.pricePerConsultation, plan],
   );
-
-  function apply(result: ContractResult) {
-    if (result.draft) setDraft(result.draft);
-    if (result.ok) {
-      setError(result.draft.docusealError ?? null);
-      return true;
-    }
-    setError(result.error);
-    return false;
-  }
 
   function set<K extends keyof Form>(key: K, value: string) {
     dirty.current = true;
@@ -160,16 +186,10 @@ export function ContractPanel({
   }
 
   function choosePlan(next: ContractPlan) {
-    if (next === plan) return;
-    start(async () => {
-      const result = await chooseContractPlan(inquiryId, next);
-      if (apply(result) && result.ok) {
-        setForm((f) => ({
-          ...f,
-          consultationsPerBatch: String(result.draft.consultationsPerBatch),
-          paymentLink: withClientReferenceId(result.draft.paymentLink, result.draft.id),
-        }));
-      }
+    if ((next === selection && !planUnconfirmed) || locked || working) return;
+    startTransition(() => {
+      preview(next);
+      persistPlan(next);
     });
   }
 
@@ -194,13 +214,22 @@ export function ContractPanel({
       value={form[key]}
       onChange={(e) => set(key, e.target.value)}
       onBlur={save}
-      disabled={locked}
+      disabled={locked || switching}
       className="font-normal"
       {...props}
     />
   );
 
   const emailOk = isEmail(form.signerEmail);
+
+  if (!selection) {
+    return (
+      <>
+        <PlanOptions pending={working} saving={switching} onChoose={choosePlan} />
+        {error && <p role="alert" className="mt-3 text-sm text-[#a50e0e]">{error}</p>}
+      </>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -210,7 +239,7 @@ export function ContractPanel({
           <p className="mt-2">{CONTRACT_PLANS[plan].label}</p>
         </section>
       ) : (
-        <PlanOptions plan={plan} pending={pending} onChoose={choosePlan} />
+        <PlanOptions plan={plan} pending={working} saving={switching} onChoose={choosePlan} />
       )}
       {draft.paidAt && stage === "draft" ? (
         <section className="contract-panel flex flex-wrap items-center gap-2">
@@ -321,7 +350,7 @@ export function ContractPanel({
             value={form.paymentLink}
             onChange={(e) => set("paymentLink", e.target.value)}
             onBlur={save}
-            disabled={locked}
+            disabled={locked || switching}
             placeholder="Paste the payment link"
             className="min-h-20 break-all font-normal"
           />
@@ -331,7 +360,7 @@ export function ContractPanel({
             value={form.qualificationCriteria}
             onChange={(e) => set("qualificationCriteria", e.target.value)}
             onBlur={save}
-            disabled={locked}
+            disabled={locked || switching}
             placeholder="Type the criteria agreed on the call: case types, injury, timing, location"
             className="min-h-28 font-normal"
           />
@@ -341,7 +370,7 @@ export function ContractPanel({
             value={form.specialTerms}
             onChange={(e) => set("specialTerms", e.target.value)}
             onBlur={save}
-            disabled={locked}
+            disabled={locked || switching}
             className="min-h-24 font-normal"
           />
         </Field>
@@ -353,7 +382,7 @@ export function ContractPanel({
             Open my signing page
           </Button>
         ) : !locked ? (
-          <Button type="button" className="w-full rounded-lg sm:w-auto sm:justify-self-end" onClick={send} disabled={!connected || pending || !emailOk || !planReady}>
+          <Button type="button" className="w-full rounded-lg sm:w-auto sm:justify-self-end" onClick={send} disabled={!connected || pending || planUnconfirmed || !emailOk || !planReady}>
             {pending ? "Working..." : "Send for signature"}
           </Button>
         ) : null}
