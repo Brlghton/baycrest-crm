@@ -33,11 +33,11 @@ export function PlanOptions({ plan, pending, onChoose }: {
         <span className="text-[13px] text-[var(--quiet)]">USD per batch</span>
       </div>
       {plan === "reduced" && <p className="text-sm">Current plan — {CONTRACT_PLANS[plan].label}</p>}
-      <div role="group" aria-label="Batch size" className="flex rounded-lg bg-[#eef1f3] p-1">
+      <div role="group" aria-label="Batch size" className="flex border border-[var(--line)] p-[3px]">
         {batchSizes.map(count => (
           <button key={count} type="button" aria-pressed={size === count} disabled={pending}
             onClick={() => changeSize(count)}
-            className="min-h-10 flex-1 cursor-pointer rounded-md text-sm font-medium text-[var(--quiet)] aria-pressed:bg-[#192127] aria-pressed:text-white disabled:cursor-wait">
+            className="min-h-10 flex-1 cursor-pointer rounded-none text-sm font-medium text-[var(--quiet)] aria-pressed:bg-[#192127] aria-pressed:text-white disabled:cursor-wait">
             {count} leads
           </button>
         ))}
@@ -50,7 +50,7 @@ export function PlanOptions({ plan, pending, onChoose }: {
           return (
             <button key={key} type="button" aria-pressed={selected} disabled={pending}
               onClick={() => onChoose(key)}
-              className="flex cursor-pointer flex-col rounded-lg border border-[var(--line)] p-3 text-left hover:border-[#92a39f] aria-pressed:border-[#087653] aria-pressed:bg-[#eff9f5] aria-pressed:ring-1 aria-pressed:ring-[#087653] disabled:cursor-wait sm:p-4">
+              className="flex cursor-pointer flex-col rounded-none border border-[#dcdfe0] p-3 text-left hover:border-[#92a39f] aria-pressed:border-[#087653] aria-pressed:bg-[#eff9f5] disabled:cursor-wait sm:p-4">
               <span className="flex w-full items-center justify-between gap-1 text-sm font-medium">
                 {partial ? "Partial" : "Upfront"}
                 <span aria-hidden="true" className={`grid size-4 place-items-center rounded-full ${selected ? "bg-[#087653] text-white" : "border border-[#bbc6cc]"}`}>

@@ -286,16 +286,26 @@ body:has(.desk-rail) { padding-left: var(--rail); }
   .desk-directory { --gap: 10px; }
 }
 
+/* Match the Inbound and client CRM overview panels. */
+.contract-filters, .contract-record, .contract-panel {
+  --contract-pad: clamp(19px, 1.65vw, 30px);
+  background: white;
+  border: 1px solid #dfe5e7;
+  border-radius: 0;
+  box-shadow: none;
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .contract-record, .contract-panel { --contract-pad: 13px; }
+}
+.contract-record { padding: var(--contract-pad) var(--contract-pad) 0; }
+.contract-record:hover { border-color: #a9adb1; background: #f3f4f5; }
 .contract-filters {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   padding: 4px;
   margin-bottom: 12px;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--panel-shadow);
 }
 .contract-filters button {
   display: flex;
@@ -304,7 +314,7 @@ body:has(.desk-rail) { padding-left: var(--rail); }
   justify-content: center;
   gap: 2px;
   padding: 9px 0;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: clamp(11px, 3.1vw, 14px);
   font-weight: 480;
   color: var(--quiet);
@@ -323,14 +333,7 @@ body:has(.desk-rail) { padding-left: var(--rail); }
 @media (min-width: 760px) {
   .contract-filters button { flex-direction: row; gap: 10px; padding: 14px 0; }
 }
-.contract-panel {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
-  padding: clamp(16px, 3vw, 24px);
-  box-shadow: var(--panel-shadow);
-  min-width: 0;
-}
+.contract-panel { padding: var(--contract-pad); }
 .contract-panel h2 {
   font-size: 18px;
   font-weight: 600;
@@ -339,9 +342,9 @@ body:has(.desk-rail) { padding-left: var(--rail); }
 }
 .contract-panel :is(input, textarea) {
   border-color: var(--line);
-  border-radius: 7px;
+  border-radius: 6px;
   font-weight: 400;
-  background: #fcfdfd;
+  background: white;
 }
 .contract-panel input { height: 44px; }
 .contract-panel :is(input, textarea):disabled { opacity: 1; background: #f2f4f5; }

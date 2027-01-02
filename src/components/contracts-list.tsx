@@ -26,13 +26,13 @@ function ContractCard({ item }: { item: Item }) {
   const phone = telHref(item.phone);
   const name = item.firm || item.title;
   return (
-    <li className="relative rounded-xl border border-[var(--line)] bg-white px-4 pt-4 shadow-[var(--panel-shadow)] hover:border-[#a9b3ba] sm:px-5">
+    <li className="contract-record relative">
       <div className="flex items-center gap-3 pb-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <h2 className="text-[17px] leading-tight font-semibold tracking-[-0.015em]">
-                <Link href={`/contracts/${item.id}`} className="after:absolute after:inset-0 after:rounded-xl">
+                <Link href={`/contracts/${item.id}`} className="after:absolute after:inset-0">
                   <span className="sr-only">Open contract for </span>{name}
                 </Link>
               </h2>
