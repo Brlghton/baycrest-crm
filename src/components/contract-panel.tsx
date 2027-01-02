@@ -9,6 +9,7 @@ import {
   startOverContract,
   type ContractResult,
 } from "@/app/contracts/actions";
+import { PlanOptions } from "@/components/plan-chooser";
 import { ChipPill } from "@/components/grid/chip";
 import { STAGE_CHIP } from "@/components/contract-stage";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import {
   DEFAULT_CONSULTATIONS_PER_BATCH,
   DEFAULT_PLAN,
   PARTIAL_FEE_PER_LEAD,
-  PLAN_ORDER,
   DEFAULT_PRICE_PER_CONSULTATION,
   PLAN_NOT_READY,
   STAGE_LABEL,
@@ -66,7 +66,7 @@ function toForm(d: ContractDraft, today: string): Form {
 
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <label className={`grid content-start gap-1.5 text-sm font-semibold ${wide ? "sm:col-span-2" : ""}`}>
+    <label className={`grid min-w-0 content-start gap-1.5 text-sm font-medium ${wide ? "sm:col-span-2" : ""}`}>
       {label}
       {children}
     </label>
@@ -164,7 +164,11 @@ export function ContractPanel({
     start(async () => {
       const result = await chooseContractPlan(inquiryId, next);
       if (apply(result) && result.ok) {
-        setForm((f) => ({ ...f, paymentLink: withClientReferenceId(result.draft.paymentLink, result.draft.id) }));
+        setForm((f) => ({
+          ...f,
+          consultationsPerBatch: String(result.draft.consultationsPerBatch),
+          paymentLink: withClientReferenceId(result.draft.paymentLink, result.draft.id),
+        }));
       }
     });
   }
@@ -199,25 +203,17 @@ export function ContractPanel({
   const emailOk = isEmail(form.signerEmail);
 
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Contract type">
-        {(plan === "reduced" ? [...PLAN_ORDER, plan] : PLAN_ORDER).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={key === plan}
-            disabled={locked || pending || key === "reduced"}
-            onClick={() => choosePlan(key)}
-            className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${
-              key === plan ? "border-ink bg-ink text-canvas" : "border-ink/15 bg-card hover:border-ink/40 disabled:opacity-40"
-            }`}
-          >
-            {CONTRACT_PLANS[key].label}
-          </button>
-        ))}
-      </div>
+    <div className="grid grid-cols-1 gap-4">
+      {locked ? (
+        <section className="contract-panel">
+          <h2>Contract plan</h2>
+          <p className="mt-2">{CONTRACT_PLANS[plan].label}</p>
+        </section>
+      ) : (
+        <PlanOptions plan={plan} pending={pending} onChoose={choosePlan} />
+      )}
       {draft.paidAt && stage === "draft" ? (
-        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
+        <section className="contract-panel flex flex-wrap items-center gap-2">
           <ChipPill label="Paid" chip={STAGE_CHIP.signed} />
           <span className="text-xs text-ink/60">
             Paid {formatWhen(draft.paidAt, zone)}
@@ -226,7 +222,7 @@ export function ContractPanel({
         </section>
       ) : null}
       {stage !== "draft" ? (
-        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-card px-4 py-3">
+        <section className="contract-panel flex flex-wrap items-center gap-2">
           <ChipPill label={STAGE_LABEL[stage]} chip={STAGE_CHIP[stage]} />
           {draft.paidAt ? <ChipPill label="Paid" chip={STAGE_CHIP.signed} /> : null}
           {draft.paidAt ? (
@@ -277,14 +273,18 @@ export function ContractPanel({
       {!planReady && !locked ? (
         <p className="rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">{PLAN_NOT_READY}</p>
       ) : null}
-      {error ? <p className="rounded-xl bg-[#fad2cf] px-3 py-2 text-sm text-[#a50e0e]">{error}</p> : null}
-      <section className="grid gap-4 rounded-3xl border border-ink/10 bg-card p-5 sm:grid-cols-2">
-        <h2 className="text-base font-semibold sm:col-span-2">Firm</h2>
+      {error ? <p role="alert" className="rounded-xl bg-[#fad2cf] px-3 py-2 text-sm text-[#a50e0e]">{error}</p> : null}
+      <section className="contract-panel grid gap-4 sm:grid-cols-2">
+        <h2 className="sm:col-span-2">Firm details</h2>
         <Field label="Firm name">{input("firmName")}</Field>
         <Field label="State of practice">{input("state", { placeholder: "e.g. Texas" })}</Field>
         <Field label="Firm address" wide>
           {input("firmAddress", { placeholder: "Street, city, state, ZIP" })}
         </Field>
+      </section>
+
+      <section className="contract-panel grid gap-4 sm:grid-cols-2">
+        <h2 className="sm:col-span-2">Signer</h2>
         <Field label="Signer name">{input("signerName")}</Field>
         <Field label="Signer title">{input("signerTitle", { placeholder: "e.g. Managing Partner" })}</Field>
         <Field label="Signer email">
@@ -295,24 +295,24 @@ export function ContractPanel({
         </Field>
       </section>
 
-      <section className="grid gap-4 rounded-3xl border border-ink/10 bg-card p-5 sm:grid-cols-2">
-        <h2 className="text-base font-semibold sm:col-span-2">Terms</h2>
+      <section className="contract-panel grid gap-4 sm:grid-cols-2">
+        <h2 className="sm:col-span-2">Contract terms</h2>
         <Field label="Effective date">{input("effectiveDate", { type: "date" })}</Field>
         <Field label="Number of batches">{input("batches", { inputMode: "numeric" })}</Field>
         <Field label="Qualified leads per batch (up to)">{input("consultationsPerBatch", { inputMode: "numeric" })}</Field>
         {isUpfrontPlan(plan) ? (
           <Field label={"Refund if fewer than " + CONTRACT_PLANS[plan].leadsPerBatch + " leads"} wide>
-            <p className="rounded-xl border border-ink/10 bg-deep px-3 py-3 text-sm font-normal leading-5">{upfrontRefundRule(plan)}</p>
+            <p className="rounded-lg bg-[#f2f4f5] px-3 py-3 text-sm font-normal leading-5">{upfrontRefundRule(plan)}</p>
           </Field>
         ) : isPartialPlan(plan) ? (
           <Field label="Fee per delivered lead (USD)">
-            <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
+            <div className="flex h-11 items-center rounded-lg bg-[#f2f4f5] px-3 text-base font-semibold">
               {formatUsd(PARTIAL_FEE_PER_LEAD)}
             </div>
           </Field>
         ) : null}
         <Field label={isPartialPlan(plan) ? "Due at signing" : "Total due"} wide>
-          <div className="flex h-12 items-center rounded-xl border border-ink/10 bg-deep px-3 text-base font-semibold">
+          <div className="flex h-11 items-center rounded-lg bg-[#f2f4f5] px-3 text-base font-semibold">
             {formatUsd(total)}
           </div>
         </Field>
@@ -349,11 +349,11 @@ export function ContractPanel({
 
       <section className="grid gap-3">
         {stage === "awaiting_baycrest" ? (
-          <Button type="button" className="justify-self-start" onClick={openSigning} disabled={!draft.baycrestSignUrl}>
+          <Button type="button" className="w-full rounded-lg sm:w-auto sm:justify-self-end" onClick={openSigning} disabled={!draft.baycrestSignUrl}>
             Open my signing page
           </Button>
         ) : !locked ? (
-          <Button type="button" className="justify-self-start" onClick={send} disabled={!connected || pending || !emailOk || !planReady}>
+          <Button type="button" className="w-full rounded-lg sm:w-auto sm:justify-self-end" onClick={send} disabled={!connected || pending || !emailOk || !planReady}>
             {pending ? "Working..." : "Send for signature"}
           </Button>
         ) : null}

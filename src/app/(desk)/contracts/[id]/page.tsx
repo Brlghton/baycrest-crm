@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContractPanel } from "@/components/contract-panel";
@@ -22,14 +23,12 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const zone = appTimeZone();
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <Link href="/contracts" className="text-sm text-ink/60 underline-offset-4 hover:underline">
-        Contracts
+      <Link href="/contracts" className="-mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--quiet)] hover:text-ink">
+        <ArrowLeft size={16} aria-hidden="true" /> Contracts
       </Link>
-      <header className="mt-2 mb-5">
-        <h1 className="text-[clamp(1.75rem,6vw,2.5rem)] font-semibold leading-tight tracking-[-0.04em]">
-          Contract for {draft.firmName || inquiryTitle(found.inquiry)}
-        </h1>
-      </header>
+      <h1 className="mb-5 [overflow-wrap:anywhere]">
+        {draft.firmName || inquiryTitle(found.inquiry)}
+      </h1>
       {draft.plan ? (
         <ContractPanel
           key={draft.id}

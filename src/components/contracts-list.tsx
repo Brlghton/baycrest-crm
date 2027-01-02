@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { CalendarDays, ChevronRight, Phone } from "lucide-react";
+import { useState } from "react";
 import { ChipPill } from "@/components/grid/chip";
 import { DeskOverview } from "@/components/desk-overview";
 import { STAGE_CHIP } from "@/components/contract-stage";
@@ -21,34 +22,49 @@ type Item = {
   bookedEvent: string;
 };
 
-function BookingDetails({ item }: { item: Item }) {
-  const href = telHref(item.phone);
-  const parts: ReactNode[] = [];
-  if (item.phone) {
-    parts.push(
-      href ? (
-        <a key="phone" href={href} className="underline underline-offset-2">
-          {item.phone}
-        </a>
-      ) : (
-        <span key="phone">{item.phone}</span>
-      ),
-    );
-  }
-  if (item.bookedStart) parts.push(<span key="start">{item.bookedStart}</span>);
-  if (item.bookedEvent) parts.push(<span key="event">{item.bookedEvent}</span>);
-  if (parts.length === 0) return null;
+function ContractCard({ item }: { item: Item }) {
+  const phone = telHref(item.phone);
+  const name = item.firm || item.title;
   return (
-    <p className="mt-0.5 text-sm leading-5 text-ink">
-      {parts.map((part, index) => (
-        <span
-          key={index}
-          className={index > 0 ? "before:px-1.5 before:text-ink/30 before:content-['·']" : undefined}
-        >
-          {part}
+    <li className="relative rounded-xl border border-[var(--line)] bg-white px-4 pt-4 shadow-[var(--panel-shadow)] hover:border-[#a9b3ba] sm:px-5">
+      <div className="flex items-center gap-3 pb-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <h2 className="text-[17px] leading-tight font-semibold tracking-[-0.015em]">
+                <Link href={`/contracts/${item.id}`} className="after:absolute after:inset-0 after:rounded-xl">
+                  <span className="sr-only">Open contract for </span>{name}
+                </Link>
+              </h2>
+              {item.firm && item.title !== name && (
+                <p className="mt-1 text-sm text-[var(--quiet)]">{item.title}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <ChipPill label={STAGE_LABEL[item.stage]} chip={STAGE_CHIP[item.stage]} />
+              {item.paid && <ChipPill label="Paid" chip={STAGE_CHIP.signed} />}
+            </div>
+          </div>
+          {(item.bookedEvent || item.bookedStart) && (
+            <p className="mt-2 flex items-center gap-2 text-sm [overflow-wrap:anywhere]">
+              <CalendarDays size={15} className="shrink-0" aria-hidden="true" />
+              {item.bookedEvent} {item.bookedStart}
+            </p>
+          )}
+        </div>
+        <ChevronRight size={18} className="shrink-0 text-[var(--quiet)]" aria-hidden="true" />
+      </div>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-t border-[#e6eaec] text-sm [overflow-wrap:anywhere]">
+        {phone ? (
+          <a className="relative flex min-h-11 items-center gap-2 font-medium hover:underline" href={phone}>
+            <Phone size={15} className="shrink-0" aria-hidden="true" />{item.phone}
+          </a>
+        ) : item.phone}
+        <span className="ml-auto py-2 text-[13px] text-[var(--quiet)]">
+          <span className="sr-only">Inquiry received </span>{item.when}
         </span>
-      ))}
-    </p>
+      </div>
+    </li>
   );
 }
 
@@ -67,7 +83,7 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
     [i.title, i.firm, i.email, i.phone, i.bookedStart, i.bookedEvent].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
   );
   return (
-    <div>
+    <div className="mx-auto max-w-5xl">
       {!connected ? (
         <p className="mb-4 rounded-xl border border-[#e3a008]/40 bg-[#fff8e1] px-3 py-2 text-sm">
           DocuSeal not connected. Drafts save, sending is off.
@@ -81,32 +97,8 @@ export function ContractsList({ items, connected, testMode }: { items: Item[]; c
       {visible.length === 0 ? (
         <p className="desk-empty">{items.length ? "No matching contracts." : "No contracts yet."}</p>
       ) : (
-        <ul className="desk-register">
-          {visible.map((i) => (
-            <li
-              key={i.id}
-              className="flex flex-col gap-2 px-4 py-4 sm:px-5 sm:flex-row sm:items-center sm:gap-x-3 sm:gap-y-1"
-            >
-              <div className="min-w-0 sm:flex-1">
-                <p className="truncate font-semibold">{i.firm || i.title}</p>
-                <p className="truncate text-sm text-ink/60">
-                  {i.firm ? `${i.title} · ` : ""}
-                  {i.when}
-                </p>
-                <BookingDetails item={i} />
-              </div>
-              <div className="flex items-center justify-end gap-3">
-                <ChipPill label={STAGE_LABEL[i.stage]} chip={STAGE_CHIP[i.stage]} />
-                {i.paid ? <ChipPill label="Paid" chip={STAGE_CHIP.signed} /> : null}
-                <Link
-                  href={`/contracts/${i.id}`}
-                  className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-canvas hover:bg-ink/85"
-                >
-                  Contract
-                </Link>
-              </div>
-            </li>
-          ))}
+        <ul className="grid gap-3">
+          {visible.map((item) => <ContractCard key={item.id} item={item} />)}
         </ul>
       )}
     </div>
