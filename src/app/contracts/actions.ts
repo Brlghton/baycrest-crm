@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { contractDrafts, inquiries, type ContractDraft } from "@/db/schema";
@@ -117,11 +117,14 @@ export async function sendContract(
     return { ok: false, error: "The payment link does not match the amount due.", draft: found.draft };
   }
 
+  // Mark the send before contacting DocuSeal so a concurrent removal cannot
+  // make this draft look unused. Removing a draft clears its selected plan.
   const [saved] = await db
     .update(contractDrafts)
-    .set({ ...terms, updatedAt: new Date() })
-    .where(eq(contractDrafts.id, found.draft.id))
+    .set({ ...terms, lastEvent: "submission.requested", updatedAt: new Date() })
+    .where(and(eq(contractDrafts.id, found.draft.id), eq(contractDrafts.plan, plan)))
     .returning();
+  if (!saved) return { ok: false, error: "The draft changed. Reopen it before sending." };
 
   const effectiveDate = terms.effectiveDate ?? todayISO(new Date(), appTimeZone());
   const signer = baycrestSigner();

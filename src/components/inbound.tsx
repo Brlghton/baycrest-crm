@@ -191,8 +191,10 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
       if (outcome.ok) {
         dialog.current?.close();
         close();
-      } else if (outcome.reason === "contract")
-        setDeleteError("This lead has a linked contract or draft. It can’t be deleted.");
+      } else if (outcome.reason === "draft")
+        setDeleteError("Remove the draft from Contracts first, then delete this lead.");
+      else if (outcome.reason === "contract")
+        setDeleteError("This lead has contract or payment activity. Its records are protected.");
       else setDeleteError("This lead is unavailable. Refresh Inbound and try again.");
     } catch {
       setDeleteError("Couldn’t confirm deletion. Refresh Inbound before trying again.");
@@ -483,8 +485,8 @@ function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: numb
             {[lead.firm, lead.email || lead.phone, lead.when].filter(Boolean).join(", ")}
           </p>
           <p id={`warning-${lead.id}`} className="mt-4">
-            This permanently removes the lead, notes, call history and stored texts from the CRM. It won’t
-            cancel external meetings. This can’t be undone.
+            This permanently deletes the lead, notes, calls, texts and any unused draft you removed from
+            Contracts. External meetings stay scheduled. This can’t be undone.
           </p>
           {deleteError && (
             <p role="alert" className="mt-3 text-red-800">
