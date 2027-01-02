@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { contractDrafts, inquiries, smsMessages } from "@/db/schema";
 import { setIntakeSwitch } from "@/lib/intake/settings";
 import { requireSession } from "@/lib/auth";
+import { deletionBlock } from "@/lib/inquiry-deletion";
 import { isInquiryStatus } from "@/lib/inquiries";
 import { clip, isUuid } from "@/lib/text";
 
@@ -85,12 +86,15 @@ export async function removeInquiries(ids: string[]) {
   const clean = [...new Set(ids)];
   const result = await db.transaction(async tx => {
     // Lock parents before checking drafts so a concurrent FK insert cannot be cascaded away.
-    const rows = await tx.select({ id: inquiries.id }).from(inquiries)
+    const rows = await tx.select({ id: inquiries.id, removed: inquiries.contractsRemovedAt }).from(inquiries)
       .where(inArray(inquiries.id, clean)).orderBy(inquiries.id).for("update");
     if (rows.length !== clean.length) return { ok: false, reason: "missing" } as const;
-    const [draft] = await tx.select({ id: contractDrafts.id }).from(contractDrafts)
-      .where(inArray(contractDrafts.inquiryId, clean)).limit(1);
-    if (draft) return { ok: false, reason: "contract" } as const;
+    // Hold both locks through the cascade. Any protected draft blocks the entire batch.
+    const drafts = await tx.select().from(contractDrafts)
+      .where(inArray(contractDrafts.inquiryId, clean)).orderBy(contractDrafts.inquiryId).for("update");
+    const removed = new Set(rows.filter(row => row.removed !== null).map(row => row.id));
+    const reason = deletionBlock(removed, drafts);
+    if (reason) return { ok: false, reason } as const;
     await tx.delete(inquiries).where(inArray(inquiries.id, clean));
     return { ok: true } as const;
   });
