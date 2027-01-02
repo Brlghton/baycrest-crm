@@ -7,6 +7,11 @@ import { ChevronRight, ClipboardList, Mail, Phone, Search, Trash2, X } from "luc
 import { removeInquiry, saveInquiryNotes } from "@/app/inquiries/actions";
 import { InboundReport } from "./inbound-report";
 import { appointment, InboundActivity, CallEditor, useLocalTime } from "./inbound-activity";
+
+function localInput(t: number) {
+  const d = new Date(t);
+  return new Date(t - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 import {
   inactive,
   nextCall,
@@ -18,6 +23,7 @@ import {
 } from "@/lib/inbound-metrics";
 import { logCall } from "@/app/inquiries/log";
 import { callOptions, results, type Result } from "@/lib/triage";
+import { NotifyLucas } from "./notify-lucas";
 import { INQUIRY_STATUS_LABEL, type InquiryStatus } from "@/lib/inquiries";
 import { mailtoHref, telHref, safeWebUrl } from "@/lib/links";
 
@@ -33,6 +39,7 @@ type Lead = Activity & {
   status: InquiryStatus;
   when: string;
   booking: string;
+  prospectZone: string;
   answers: { label: string; value: string }[];
 };
 
@@ -151,7 +158,7 @@ function LeadRow({ lead, now, zone, open }: { open: () => void; lead: Lead; now:
     </li>
   );
 }
-function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: string; close: () => void }) {
+function Profile({ lead, now, zone, slackReady, close }: { lead: Lead; now: number; zone: string; slackReady: boolean; close: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = panel.current!;
@@ -195,8 +202,8 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
     }
   }
   const latest = lead.calls[0];
-  const [preview, setPreview] = useState(false);
-  const outcome = result || latest?.result;
+  const [loggedCall, setLoggedCall] = useState<string | null>(null);
+  const notifyCall = loggedCall ? lead.calls.find((c) => c.id === loggedCall) : latest;
   const tel = telHref(lead.phone);
   const skyline = lead.source === "Skyline";
   const field = (key: string) => lead.answers.find((a) => a.label === "Skyline · " + key)?.value;
@@ -240,9 +247,19 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
         const triage = fields.get("triage") === "yes";
         const closing = result === "booked" ? Date.parse(String(fields.get("closing"))) : null;
         const attempt = crypto.randomUUID();
+        const called = String(fields.get("called") ?? "");
+        const details = {
+          receptionist: String(fields.get("receptionist") ?? ""),
+          notes: String(fields.get("callNotes") ?? ""),
+          recap: String(fields.get("recap") ?? ""),
+          calledAt: called && Number.isFinite(Date.parse(called)) ? Date.parse(called) : null,
+        };
         void save(async () => {
-          const response = await logCall(lead.id, result, attempt, triage, closing);
-          if (response.ok) choose("");
+          const response = await logCall(lead.id, result, attempt, triage, closing, details);
+          if (response.ok) {
+            choose("");
+            setLoggedCall(attempt);
+          }
           return response;
         });
       }}
@@ -278,6 +295,30 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
         <label className="ib-field">
           Closing call ({zone})
           <input name="closing" type="datetime-local" required />
+        </label>
+      )}
+      {(result === "missed" || result === "reception" || result === "undecided") && (
+        <label className="ib-field" key={result + "called"}>
+          Called ({zone})
+          <input name="called" type="datetime-local" defaultValue={localInput(now)} />
+        </label>
+      )}
+      {result === "reception" && (
+        <>
+          <label className="ib-field">
+            Receptionist name (optional)
+            <input name="receptionist" maxLength={200} />
+          </label>
+          <label className="ib-field">
+            Notes (optional)
+            <input name="callNotes" maxLength={2000} />
+          </label>
+        </>
+      )}
+      {result === "undecided" && (
+        <label className="ib-field">
+          Recap (optional)
+          <textarea name="recap" maxLength={2000} rows={2} className="mt-1 block w-full rounded-xl border p-3 text-base" />
         </label>
       )}
       <button
@@ -391,25 +432,14 @@ function Profile({ lead, now, zone, close }: { lead: Lead; now: number; zone: st
             ) : (
               logForm
             ))}
-          {skyline && (
-            <div className="mt-3">
-              <button
-                type="button"
-                disabled={!outcome || busy}
-                aria-expanded={preview && !!outcome}
-                onClick={() => setPreview(!preview)}
-                className="cursor-pointer rounded-full border px-4 py-2 disabled:opacity-50"
-              >
-                Notify Lucas · Preview only
-              </button>
-              {preview && outcome && (
-                <div role="status" className="reply">
-                  <strong>{result ? "Selected outcome" : "Last logged outcome"}</strong>
-                  <p>{[lead.name, lead.firm, ...results[outcome]].filter(Boolean).join(", ")}</p>
-                  <p className="text-xs">Slack is off. Nothing will be sent or queued.</p>
-                </div>
-              )}
-            </div>
+          {skyline && notifyCall && (
+            <NotifyLucas
+              key={notifyCall.id + (notifyCall.notice?.status ?? "")}
+              lead={lead}
+              call={notifyCall}
+              slackReady={slackReady}
+              zone={zone}
+            />
           )}
           <InboundActivity now={now} lead={lead} busy={busy} save={save} zone={zone} editing={pending?.id} />
         </section>
@@ -517,10 +547,12 @@ export function Inbound({
   items,
   now: serverTime,
   timeZone,
+  slackReady,
 }: {
   items: Lead[];
   timeZone: string;
   now: number;
+  slackReady: boolean;
 }) {
   const router = useRouter();
   const zone = useLocalTime();
@@ -573,7 +605,7 @@ export function Inbound({
         </div>
       </div>
       {profile && (
-        <Profile key={profile.id} lead={profile} now={now} zone={zone} close={() => setSelected(null)} />
+        <Profile key={profile.id} lead={profile} now={now} zone={zone} slackReady={slackReady} close={() => setSelected(null)} />
       )}
       <InboundReport onLead={setSelected} data={data} skyline={source.toLowerCase() === "skyline"} />
       <div className="ib-leads">

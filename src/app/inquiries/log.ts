@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { inquiries, inboundCalls } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { isUuid } from "@/lib/text";
+import { clip, isUuid } from "@/lib/text";
 import { callOptions, stage, type Result } from "@/lib/triage";
 import {
   closingResults,
@@ -23,6 +23,7 @@ export async function logCall(
   attempt: string,
   triage: boolean,
   closing: number | null,
+  details: { receptionist?: string; notes?: string; recap?: string; calledAt?: number | null } = {},
 ) {
   await requireSession();
   if (
@@ -31,9 +32,14 @@ export async function logCall(
     !callOptions.some((key) => key === result) ||
     typeof triage !== "boolean" ||
     (triage && !reached(result)) ||
-    (result === "booked" ? !closing || !validTime(closing) : closing !== null)
+    (result === "booked" ? !closing || !validTime(closing) : closing !== null) ||
+    !details || typeof details !== "object"
   )
     return { ok: false };
+  const calledAt =
+    typeof details.calledAt === "number" && validTime(details.calledAt) && result !== "booked"
+      ? new Date(details.calledAt)
+      : null;
   await db.transaction(async (tx) => {
     const added = await tx
       .insert(inboundCalls)
@@ -44,6 +50,10 @@ export async function logCall(
         triageCompleted: triage,
         closingAt: closing ? new Date(closing) : null,
         attendance: closing ? "scheduled" : null,
+        receptionist: result === "reception" ? clip(details.receptionist, 200) : null,
+        callNotes: result === "reception" ? clip(details.notes, 2000) : null,
+        recap: result === "undecided" ? clip(details.recap, 2000) : null,
+        calledAt,
       })
       .onConflictDoNothing()
       .returning({ id: inboundCalls.id });

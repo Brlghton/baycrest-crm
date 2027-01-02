@@ -362,4 +362,27 @@ export const inboundCalls = pgTable("inbound_calls", {
   attendance: text("attendance").$type<import("../lib/inbound-metrics").Attendance>(),
   result: text("result").$type<import("../lib/triage").Result>().notNull(),
   loggedAt: timestamp("logged_at", { withTimezone: true }).defaultNow().notNull(),
+  /** Gatekeeper: who answered and what they said. */
+  receptionist: text("receptionist"),
+  callNotes: text("call_notes"),
+  /** No decision: recap for Lucas. */
+  recap: text("recap"),
+  /** When the call happened, if Brighton changed it from the log time. */
+  calledAt: timestamp("called_at", { withTimezone: true }),
 }, t => [index("inbound_calls_by_lead").on(t.inquiryId, t.loggedAt)]);
+
+/** One Notify Lucas message per logged call. status is "sending", "sent" or "failed". */
+export const lucasNotices = pgTable("lucas_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  callId: uuid("call_id").notNull().unique().references(() => inboundCalls.id, { onDelete: "cascade" }),
+  inquiryId: uuid("inquiry_id").notNull().references(() => inquiries.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  status: text("status").$type<"sending" | "sent" | "failed">().notNull(),
+  channel: text("channel"),
+  slackTs: text("slack_ts"),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
