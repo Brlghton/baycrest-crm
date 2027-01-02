@@ -13,6 +13,11 @@ export type Call = {
   closing: number | null;
   closingResult?: ClosingResult | null;
   attendance: Attendance | null;
+  receptionist?: string | null;
+  callNotes?: string | null;
+  recap?: string | null;
+  calledAt?: number | null;
+  notice?: { status: "sending" | "sent" | "failed"; sentAt: number | null; error: string | null } | null;
 };
 export type Activity = {
   created: number;

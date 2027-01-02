@@ -3,12 +3,14 @@ import "../../inbound.css";
 import { desc, eq } from "drizzle-orm";
 import { Inbound } from "@/components/inbound";
 import { db } from "@/db";
-import { inquiries, inboundCalls, contractDrafts as draft } from "@/db/schema";
+import { inquiries, inboundCalls, lucasNotices, contractDrafts as draft } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { bookingFacts } from "@/lib/booked";
 import { contractStage } from "@/lib/contracts";
 import type { Call } from "@/lib/inbound-metrics";
 import { appTimeZone, formatWhen } from "@/lib/dates";
+import { prospectTimeZone } from "@/lib/lucas-message";
+import { slackConfig } from "@/lib/lucas-slack";
 import { isHiddenInquiryField, questionAnswerLabel, questionLabel } from "@/lib/inquiries";
 
 export default async function InquiriesPage() {
@@ -42,6 +44,8 @@ export default async function InquiriesPage() {
     .leftJoin(draft, eq(draft.inquiryId, inquiries.id))
     .orderBy(desc(inquiries.createdAt));
   const calls = await db.select().from(inboundCalls).orderBy(desc(inboundCalls.loggedAt));
+  const notices = await db.select().from(lucasNotices);
+  const noticeByCall = new Map(notices.map((n) => [n.callId, n]));
   const history = new Map<string, Call[]>();
   for (const c of calls) {
     const entries = history.get(c.inquiryId) ?? [];
@@ -54,11 +58,23 @@ export default async function InquiriesPage() {
       closing: c.closingAt?.getTime() ?? null,
       attendance: c.attendance,
       closingResult: c.closingResult,
+      receptionist: c.receptionist,
+      callNotes: c.callNotes,
+      recap: c.recap,
+      calledAt: c.calledAt?.getTime() ?? null,
+      notice: noticeByCall.has(c.id)
+        ? {
+            status: noticeByCall.get(c.id)!.status,
+            sentAt: noticeByCall.get(c.id)!.sentAt?.getTime() ?? null,
+            error: noticeByCall.get(c.id)!.error,
+          }
+        : null,
     });
     history.set(c.inquiryId, entries);
   }
   return (
     <Inbound
+      slackReady={slackConfig().mode !== "off"}
       timeZone={zone}
       now={new Date().getTime()}
       items={rows.map(({ createdAt, formAnswers, firstResponseAt, contract, ...lead }) => ({
@@ -70,6 +86,9 @@ export default async function InquiriesPage() {
         calls: history.get(lead.id) ?? [],
         when: formatWhen(createdAt, zone),
         booking: bookingFacts({ ...lead, formAnswers }).bookedStart,
+        prospectZone: prospectTimeZone(
+          Object.entries(formAnswers).find(([k]) => k.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^skyline/, "") === "state")?.[1] as string | undefined,
+        ),
         answers: Object.entries(formAnswers)
           .filter(([key]) => !isHiddenInquiryField(key) && !key.startsWith("booked"))
           .map(([key, value]) => ({ label: questionLabel(key), value: questionAnswerLabel(key, value) })),

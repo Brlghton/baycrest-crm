@@ -267,6 +267,13 @@
       "when": 1798761700000,
       "tag": "0038_closing_result",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798850000000,
+      "tag": "0039_lucas_notices",
+      "breakpoints": true
     }
   ]
 }
